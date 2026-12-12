@@ -1,0 +1,42 @@
+name: mozaik
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testler:
+    name: Birim testleri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+  dogruluk:
+    name: Doğruluk (bilinen bulgular)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Bütün sistemi bilinen bulgulara karşı çalıştır
+        run: python -m mozaik.validation --out out/rapor
+      - name: Raporu yükle (grafikler + rapor.html)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mozaik-rapor
+          path: out/rapor
