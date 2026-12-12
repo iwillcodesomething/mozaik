@@ -10,7 +10,7 @@
   "criterion": "ödülde taban çizgisinin en az 5 Hz üstü",
   "note": "",
   "figure": "V1-01.png",
-  "seconds": 0.3
+  "seconds": 0.5
  },
  {
   "id": "V1-02",
@@ -62,7 +62,7 @@
   "criterion": "ipucu tepkisi olasılıkla artar, ödül tepkisi azalır",
   "note": "",
   "figure": "V1-05.png",
-  "seconds": 3.1
+  "seconds": 5.5
  },
  {
   "id": "V1-06",
@@ -88,7 +88,7 @@
   "criterion": "150 denemede ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında düşüş olur",
   "note": "",
   "figure": "V1-07.png",
-  "seconds": 0.4
+  "seconds": 0.8
  },
  {
   "id": "V1-08",
@@ -101,7 +101,7 @@
   "criterion": "engellenen ipucunun tepkisi kontrolün yarısından az",
   "note": "",
   "figure": "V1-08.png",
-  "seconds": 0.5
+  "seconds": 1.0
  },
  {
   "id": "V1-09",
@@ -110,11 +110,11 @@
   "source": "Sutton & Barto 1998; Daw ve ark. 2006",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "son 20 denemede %97",
+  "measured": "son 20 denemede %90",
   "criterion": "100 denemeden sonra iyi seçeneği %70'ten fazla seçer",
   "note": "",
   "figure": "V1-09.png",
-  "seconds": 0.8
+  "seconds": 1.1
  },
  {
   "id": "V1-10",
@@ -123,7 +123,7 @@
   "source": "Cools ve ark. 2002",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "değişimden hemen sonra %4, 80 deneme sonra %79",
+  "measured": "değişimden hemen sonra %12, 80 deneme sonra %88",
   "criterion": "ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65",
   "note": "",
   "figure": null,
@@ -136,7 +136,7 @@
   "source": "Worthy ve ark. 2013",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "kazan-kal %89, kaybet-kal %79",
+  "measured": "kazan-kal %86, kaybet-kal %69",
   "criterion": "kazan-kal, kaybet-kal oranından en az 5 puan yüksek",
   "note": "",
   "figure": null,
@@ -147,11 +147,11 @@
   "version": "V1",
   "title": "Kaybettikten sonra değiştirme oranı insan aralığında",
   "source": "Worthy ve ark. 2013; den Ouden ve ark. 2013",
-  "how": "",
-  "status": "KALDI",
-  "measured": "kaybet-değiştir %21",
+  "how": "ayarlandı",
+  "status": "GEÇTİ",
+  "measured": "kaybet-değiştir %31",
   "criterion": "insanlarda yaklaşık %30-60",
-  "note": "Model insanlardan daha ısrarcı: Go/NoGo ağırlıkları ayrıştıktan sonra seçim fazla kararlı hale geliyor. V2'de noradrenalin (uyarılma) ile keşif ayarı bunu düzeltmek için ilk aday.",
+  "note": "V1'de %21 ile kalmıştı (model fazla ısrarcıydı). V2'de kayıp sürprizi locus coeruleus'u uyarıyor, yükselen noradrenalin bir sonraki seçimde kazancı düşürüyor. LC parametreleri bu aralığa girecek biçimde seçildi.",
   "figure": null,
   "seconds": 0.0
  },
@@ -162,7 +162,7 @@
   "source": "Daw ve ark. 2006",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "ilk 20 denemede değiştirme %29, 80-100 arası %5",
+  "measured": "ilk 20 denemede değiştirme %29, 80-100 arası %15",
   "criterion": "baştaki değiştirme oranı en az 10 puan yüksek",
   "note": "",
   "figure": null,
@@ -175,11 +175,11 @@
   "source": "Frank, Seeberger & O'Reilly 2004",
   "how": "tasarımla",
   "status": "GEÇTİ",
-  "measured": "yüksek: A-seç 0.96, B-kaçın 0.71; normal: A-seç 0.88, B-kaçın 0.76; düşük: A-seç 0.78, B-kaçın 0.80",
+  "measured": "yüksek: A-seç 0.94, B-kaçın 0.76; normal: A-seç 0.91, B-kaçın 0.83; düşük: A-seç 0.80, B-kaçın 0.89",
   "criterion": "yüksek dopaminde A-seç > B-kaçın, düşük dopaminde B-kaçın > A-seç",
-  "note": "Geçti, ama düşük dopamindeki fark çok küçük (0.01); insan verisinde daha belirgin.",
+  "note": "",
   "figure": "V1-14.png",
-  "seconds": 3.8
+  "seconds": 5.8
  },
  {
   "id": "V1-15",
@@ -188,11 +188,11 @@
   "source": "Adams 1982; Tricomi, Balleine & O'Doherty 2009",
   "how": "ayarlandı",
   "status": "GEÇTİ",
-  "measured": "kısa eğitim: doyulan/değerli oranı 0.51; uzun eğitim: doyulan/değerli oranı 0.93",
+  "measured": "kısa eğitim: doyulan/değerli oranı 0.57; uzun eğitim: doyulan/değerli oranı 1.03",
   "criterion": "kısa eğitimde oran < 0.7, uzun eğitimde > 0.85",
   "note": "Alışkanlığa geçiş hızı (habit_trials) bu bulguya göre seçildi.",
   "figure": "V1-15.png",
-  "seconds": 2.2
+  "seconds": 3.2
  },
  {
   "id": "V1-16",
@@ -205,7 +205,7 @@
   "criterion": "hiperbolik uyum üstelden iyi ve R² > 0.85",
   "note": "Biçim, striatumdaki farklı indirgeme hızlarına sahip birimler topluluğundan geliyor (Tanaka ve ark. 2004).",
   "figure": "V1-16.png",
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "id": "V1-17",
@@ -257,7 +257,7 @@
   "criterion": "gecikmeyle artar (en az 0.5 puan)",
   "note": "",
   "figure": "V1-20.png",
-  "seconds": 86.3
+  "seconds": 154.3
  },
  {
   "id": "V1-21",
@@ -299,49 +299,10 @@
   "seconds": 0.0
  },
  {
-  "id": "V2-01",
-  "version": "V2",
-  "title": "Uyarılmaya göre keşif/sürdür geçişi (uyarlanır kazanç)",
-  "source": "Aston-Jones & Cohen 2005",
-  "how": "",
-  "status": "DENENMEDİ",
-  "measured": "",
-  "criterion": "",
-  "note": "",
-  "figure": null,
-  "seconds": 0.0
- },
- {
-  "id": "V2-02",
-  "version": "V2",
-  "title": "Uzun ufukta daha çok yönlü keşif",
+  "id": "V4-03",
+  "version": "V4",
+  "title": "Uzun ufukta daha çok yönlü keşif (önce V2-02 olarak planlandı; frontal kutup/ACC ile V4'e ertelendi)",
   "source": "Wilson ve ark. 2014",
-  "how": "",
-  "status": "DENENMEDİ",
-  "measured": "",
-  "criterion": "",
-  "note": "",
-  "figure": null,
-  "seconds": 0.0
- },
- {
-  "id": "V2-03",
-  "version": "V2",
-  "title": "Serotonin azalınca sabırsızlık artar",
-  "source": "Miyazaki ve ark. 2014",
-  "how": "",
-  "status": "DENENMEDİ",
-  "measured": "",
-  "criterion": "",
-  "note": "",
-  "figure": null,
-  "seconds": 0.0
- },
- {
-  "id": "V2-04",
-  "version": "V2",
-  "title": "Stres altında alışkanlığa kayış",
-  "source": "Schwabe & Wolf 2009",
   "how": "",
   "status": "DENENMEDİ",
   "measured": "",
@@ -464,6 +425,175 @@
   "measured": "",
   "criterion": "",
   "note": "",
+  "figure": null,
+  "seconds": 0.0
+ },
+ {
+  "id": "V2-01",
+  "version": "V2",
+  "title": "Uyarlanır kazanç: ortam değişince tonik noradrenalin yükselir, uyum sağlanınca düşer",
+  "source": "Aston-Jones & Cohen 2005",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "değişimden önce 0.14, hemen sonra 0.42, 80 deneme sonra 0.14",
+  "criterion": "değişimden sonraki 20 denemede önceki 20'nin en az 1,5 katı; sonra yeniden düşer",
+  "note": "LC, sonuç sürprizinin hızlı ortalamasını yavaş ortalamasıyla karşılaştırıyor (Yu & Dayan 2005).",
+  "figure": "V2-01.png",
+  "seconds": 2.1
+ },
+ {
+  "id": "V2-05",
+  "version": "V2",
+  "title": "Keşif seçimlerinden önce tonik noradrenalin daha yüksek",
+  "source": "Jepma & Nieuwenhuis 2011",
+  "how": "tasarımla",
+  "status": "GEÇTİ",
+  "measured": "keşif öncesi 0.413, sürdür öncesi 0.121",
+  "criterion": "keşif öncesi en az %20 yüksek",
+  "note": "Yüksek noradrenalinin seçim kazancını düşürmesi modele konuldu; ölçülen, bunun davranışta görünmesi.",
+  "figure": "V2-05.png",
+  "seconds": 0.1
+ },
+ {
+  "id": "V2-14",
+  "version": "V2",
+  "title": "Sabitlenmiş locus coeruleus tersine çevirmeye uyumu yavaşlatır",
+  "source": "Yu & Dayan 2005; Jepma ve ark. 2016",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "değişimden sonraki 40 denemede iyi seçenek: normal LC %34, sabit LC %19",
+  "criterion": "normal LC en az 3 puan daha hızlı uyum sağlar",
+  "note": "",
+  "figure": "V2-14.png",
+  "seconds": 0.1
+ },
+ {
+  "id": "V2-13",
+  "version": "V2",
+  "title": "Beklenmedik sonuca fazik LC yanıtı; beklenen ödüle yanıt zayıflar",
+  "source": "Bouret & Sara 2004; Preuschoff ve ark. 2011",
+  "how": "tasarımla",
+  "status": "GEÇTİ",
+  "measured": "ilk ödüller 5.3 Hz, öğrenilmiş 1.5 Hz, gelmeyen ödül 6.6 Hz",
+  "criterion": "beklenmedik ödül ve beklenmedik yokluk, öğrenilmiş ödülün en az 1,5 katı",
+  "note": "LC işaretsiz sürprizle (|tahmin hatası|) sürülüyor; bu V2'de VTA'dan kısayolla geliyor.",
+  "figure": "V2-13.png",
+  "seconds": 0.4
+ },
+ {
+  "id": "V2-07",
+  "version": "V2",
+  "title": "Noradrenalin ile prefrontal kontrol arasında ters U (Yerkes-Dodson)",
+  "source": "Arnsten 2009; Yerkes & Dodson 1908",
+  "how": "tasarımla",
+  "status": "GEÇTİ",
+  "measured": "SSRT: düşük (LC hasarı) 393 ms, normal 226 ms, orta artış (atomoksetin) 196 ms, yüksek (stres) 440 ms",
+  "criterion": "hem çok düşük hem çok yüksek noradrenalinde SSRT, en iyi düzeyden en az 20 ms uzun",
+  "note": "Ters U biçimi prefrontal modele doğrudan konuldu; burada sınanan, durdurma davranışına doğru yansıması.",
+  "figure": "V2-07.png",
+  "seconds": 298.7
+ },
+ {
+  "id": "V2-08",
+  "version": "V2",
+  "title": "Noradrenalin geri alım engelleyici (atomoksetin) durdurmayı hızlandırır, normal tepki hızını değiştirmez",
+  "source": "Chamberlain ve ark. 2006",
+  "how": "ayarlandı",
+  "status": "GEÇTİ",
+  "measured": "SSRT 226 → 196 ms; normal tepki 532 → 527 ms",
+  "criterion": "SSRT en az 10 ms kısalır, normal tepki süresi 20 ms'den az değişir",
+  "note": "Ters U'nun tepe noktası (ne_opt=1,4) bu bulguyu verecek biçimde normalin biraz üstüne kondu.",
+  "figure": null,
+  "seconds": 0.0
+ },
+ {
+  "id": "V2-04",
+  "version": "V2",
+  "title": "Stres altında amaca yönelik davranıştan alışkanlığa kayış",
+  "source": "Schwabe & Wolf 2009, 2010",
+  "how": "ayarlandı",
+  "status": "GEÇTİ",
+  "measured": "kontrol: doyulan/değerli oranı 0.57, değerliye basma %63; stres: doyulan/değerli oranı 0.85, değerliye basma %52",
+  "criterion": "stres oranı en az 0,2 artırır; değerli yiyeceğe basma %50'nin üstünde kalır",
+  "note": "Mekanizma: stres LC üzerinden noradrenalini yükseltiyor; bu prefrontal amaç değerlerini zayıflatıyor ve seçim kazancını düşürüyor. Yalnız test sırasındaki stres modellendi (Schwabe & Wolf 2010); eğitim öncesi stres (2009) henüz modelde etkisiz. Stres düzeyi 1 seçildi; 1,5'te seçim kazancı o kadar düşüyor ki değerli yiyeceğe basma da %49'a iniyordu.",
+  "figure": "V2-04.png",
+  "seconds": 0.9
+ },
+ {
+  "id": "V2-06",
+  "version": "V2",
+  "title": "Serotonin azalınca gecikmeli ödül daha dik indirgenir",
+  "source": "Schweighofer ve ark. 2008",
+  "how": "tasarımla",
+  "status": "GEÇTİ",
+  "measured": "k: 0.0085 → 0.0136",
+  "criterion": "serotonin azalınca k en az %30 artar",
+  "note": "İnsan verisi karışık: Schweighofer ve ark. 2008 etki buldu, Crockett ve ark. 2010 bulamadı. Model, serotoninin gecikmeleri kısa hissettirdiği varsayımını kullanıyor (Doya 2002).",
+  "figure": "V2-06.png",
+  "seconds": 0.3
+ },
+ {
+  "id": "V2-03",
+  "version": "V2",
+  "title": "Serotonin nöronları uyarılınca gecikmeli ödül için daha uzun beklenir",
+  "source": "Miyazaki ve ark. 2014, 2018",
+  "how": "tasarımla",
+  "status": "GEÇTİ",
+  "measured": "ödül gelmeyen denemelerde bekleme 7.4 → 8.6 s; ödüllü denemelerde ödüle kadar bekleme %100 / %100",
+  "criterion": "uyarım bekleme süresini en az 0,5 s uzatır; ödüllü denemelerin %90'ından fazlasında ödüle kadar beklenir",
+  "note": "Serotoninin 'ödül gelecek' önsel inancını artırdığı varsayımı (Miyazaki ve ark. 2018) modele konuldu.",
+  "figure": "V2-03.png",
+  "seconds": 13.5
+ },
+ {
+  "id": "V2-09",
+  "version": "V2",
+  "title": "Sinyal süresi uzadıkça fark etme artar",
+  "source": "McGaughy & Sarter 1995",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "isabet: 25 ms %41, 50 ms %88, 500 ms %100; yanlış alarm %10",
+  "criterion": "isabet süreyle artar; yanlış alarm %30'un altında",
+  "note": "Eşik ve sinyal kazancı, kabaca sıçan verisine (kısa sinyalde düşük, uzunda yüksek isabet) benzeyecek biçimde seçildi. Uzun sinyalde isabet %100'e dayanıyor; sıçanlarda yaklaşık %85-90.",
+  "figure": "V2-09.png",
+  "seconds": 40.5
+ },
+ {
+  "id": "V2-10",
+  "version": "V2",
+  "title": "Dikkat dağıtıcı fark etmeyi azaltır",
+  "source": "McGaughy & Sarter 1995; St. Peters ve ark. 2011",
+  "how": "tasarımla",
+  "status": "GEÇTİ",
+  "measured": "ortalama isabet %76 → %70; yanlış alarm %10 → %18",
+  "criterion": "dikkat dağıtıcı ortalama isabeti en az 5 puan düşürür",
+  "note": "Dikkat dağıtıcının hedefle işlem kaynağı için yarışması (bölücü normalleştirme) modele konuldu.",
+  "figure": null,
+  "seconds": 0.0
+ },
+ {
+  "id": "V2-11",
+  "version": "V2",
+  "title": "Bazal önbeyin kolinerjik hasarı isabeti düşürür, doğru reddi korur",
+  "source": "McGaughy, Kaiser & Sarter 1996",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "ortalama isabet %76 → %43; yanlış alarm %10 → %10",
+  "criterion": "isabet en az 20 puan düşer; yanlış alarm 10 puandan az değişir",
+  "note": "",
+  "figure": null,
+  "seconds": 0.0
+ },
+ {
+  "id": "V2-12",
+  "version": "V2",
+  "title": "Dikkat dağıtıcı varken kortikal asetilkolin artar",
+  "source": "St. Peters ve ark. 2011; Sarter, Gehring & Kozak 2006",
+  "how": "tasarımla",
+  "status": "GEÇTİ",
+  "measured": "asetilkolin düzeyi 1.50 → 1.80 (normal dinlenme = 1)",
+  "criterion": "dikkat dağıtıcıyla en az %10 artar",
+  "note": "Prefrontal korteksin dikkat dağıtıcı varken bazal önbeyinden daha çok asetilkolin istemesi modele konuldu ('dikkat çabası').",
   "figure": null,
   "seconds": 0.0
  }

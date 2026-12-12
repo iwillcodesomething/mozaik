@@ -30,6 +30,10 @@ class NeuromodulatorField:
     # Tonic level offsets (drugs, disease models, individual differences)
     tonic_offset: Dict[str, float] = field(
         default_factory=lambda: {n: 0.0 for n in NEUROMODULATORS})
+    # Tonic drive set each step by the source nucleus (e.g. LC raises tonic
+    # noradrenaline under stress). Offsets model drugs/lesions on top.
+    drive: Dict[str, float] = field(
+        default_factory=lambda: {n: 0.0 for n in NEUROMODULATORS})
 
     def __post_init__(self):
         if not self.level:
@@ -40,7 +44,15 @@ class NeuromodulatorField:
         self._pending = {n: 0.0 for n in self.baseline}
 
     def tonic(self, name: str) -> float:
-        return self.baseline[name] + self.tonic_offset.get(name, 0.0)
+        return max(0.0, self.baseline[name] + self.tonic_offset.get(name, 0.0)
+                   + self.drive.get(name, 0.0))
+
+    def set_drive(self, name: str, value: float) -> None:
+        self.drive[name] = value
+
+    def relative(self, name: str) -> float:
+        """Current level relative to the normal baseline (1.0 = normal)."""
+        return self.level[name] / self.baseline[name]
 
     def release(self, name: str, amount: float) -> None:
         """Queue a phasic release (positive) or pause (negative)."""

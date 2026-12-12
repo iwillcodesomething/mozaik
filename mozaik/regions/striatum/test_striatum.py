@@ -74,3 +74,12 @@ def test_go_process_responds_and_stop_cancels_it():
                 return True
         return False
     assert trial(0.0) and not trial(1.0)
+
+
+def test_noradrenaline_lowers_choice_gain():
+    from mozaik.core import NeuromodulatorField
+    s = Striatum(n_features=4)
+    f0, f1 = NeuromodulatorField(), NeuromodulatorField()
+    f1.tonic_offset["noradrenaline"] = 0.5
+    f1.reset()
+    assert s.choice_gain(f1) < s.choice_gain(f0) == s.beta

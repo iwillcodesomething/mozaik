@@ -16,12 +16,20 @@ Dorsolateral striatum -- habits / model-free actor
     opposite directions (Frank 2005; Collins & Frank 2014, OpAL).
     Tonic dopamine shifts the balance: high dopamine favours Go learning
     and Go weighting, low dopamine favours NoGo.
+    Serotonin (V2) slows the discount rates of these units (Doya 2002;
+    Tanaka et al. 2007).
     Control shifts from dorsomedial to dorsolateral with overtraining
     (Yin & Knowlton 2006; Tricomi et al. 2009).
 
 The dorsal striatum also hosts the 'go' accumulator used in response
 inhibition tasks; prefrontal 'stop' input can cancel it (Boucher et al.
 2007, interactive race).
+
+Noradrenaline (V2) -- read from the shared field
+    Higher noradrenaline lowers the gain of action selection, so choice
+    becomes more exploratory (adaptive gain theory, Aston-Jones & Cohen
+    2005; Jepma & Nieuwenhuis 2011), and raises actor learning rates
+    (unexpected uncertainty, Yu & Dayan 2005; Nassar et al. 2012).
 """
 from __future__ import annotations
 
@@ -61,7 +69,12 @@ class Striatum(Region):
     beta: float = 3.0
     da_learning_gain: float = 1.5
     da_choice_gain: float = 1.0
+    weight_floor: float = 0.0      # lowest Go/NoGo weight
     # --- goal-directed vs habitual arbitration ---
+    # --- noradrenaline (V2) ---
+    ne_beta_gain: float = 2.0      # choice gain falls as exp(-k (NE-1))
+    ne_lr_gain: float = 0.0        # actor learning rates x (1 + k (NE-1)); off, see KARARLAR
+    wait_beta: float = 20.0        # wait/quit choice gain (V2 waiting task)
     goal_gain: float = 3.0
     habit_max: float = 0.95
     habit_trials: float = 120.0
@@ -81,7 +94,8 @@ class Striatum(Region):
                          "McClure et al. 2004", "Boucher et al. 2007")
     inputs: tuple = (Port("features"), Port("state_id"), Port("options"),
                      Port("goal_values"), Port("patient_values"),
-                     Port("offers"), Port("go_cue"), Port("stop"))
+                     Port("offers"), Port("go_cue"), Port("stop"),
+                     Port("wait_values", description="[wait, quit] from PFC"))
     outputs: tuple = (Port("value"), Port("choice"), Port("choice_probs"),
                       Port("limbic_values"), Port("response"),
                       Port("go_activation"), Port("rt"))
@@ -120,6 +134,15 @@ class Striatum(Region):
         return float(np.clip(field.tonic("dopamine") -
                              field.baseline["dopamine"], -0.9, 0.9))
 
+    @staticmethod
+    def _ne(field) -> float:
+        """Noradrenaline relative to normal (1 = normal)."""
+        return float(np.clip(field.relative("noradrenaline"), 0.1, 4.0))
+
+    def choice_gain(self, field) -> float:
+        return self.beta * float(np.exp(-self.ne_beta_gain *
+                                        (self._ne(field) - 1.0)))
+
     def _actor(self, s, n: int):
         if s not in self.G:
             self.G[s] = np.ones(n)
@@ -156,7 +179,8 @@ class Striatum(Region):
             offers = np.asarray(inputs["offers"], dtype=float)
             amt, delay = offers[:, 0], offers[:, 1]
             q = (np.arange(self.limbic_units) + 0.5) / self.limbic_units
-            rates = -self.limbic_rate_mean * np.log(1.0 - q)
+            ht = max(0.1, float(field.relative("serotonin")))
+            rates = -self.limbic_rate_mean * np.log(1.0 - q) / ht
             limbic = self.limbic_weight * amt * np.exp(
                 -np.outer(delay, rates)).mean(axis=1)
             total = limbic + np.asarray(inputs.get("patient_values",
@@ -178,12 +202,20 @@ class Striatum(Region):
                 drive = (1 - w) * self.goal_gain * np.asarray(gv) + w * mf
             else:
                 drive = mf
-            p = softmax(drive, self.beta)
+            p = softmax(drive, self.choice_gain(field))
             a = int(self.rng.choice(n, p=p))
             self.visits[s] = self.visits.get(s, 0) + 1
             self._pending = (s, a)
             out["choice_probs"] = p
             out["choice"] = a
+
+        # wait or quit while a delayed reward may still come (V2)
+        if inputs.get("wait_values") is not None:
+            wv = np.asarray(inputs["wait_values"], dtype=float)
+            p = softmax(wv / max(1e-9, float(np.abs(wv).max())),
+                        self.wait_beta)
+            out["choice_probs"] = p
+            out["choice"] = int(self.rng.choice(len(p), p=p))
 
         # go accumulator (response inhibition tasks)
         if inputs.get("go_cue") is not None and inputs["go_cue"] > 0:
@@ -217,11 +249,14 @@ class Striatum(Region):
         if self._elig is not None and delta != 0.0:
             s, a = self._elig
             rho = self._rho(field)
-            ag = self.alpha_g * (1 + self.da_learning_gain * rho)
-            an = self.alpha_n * (1 - self.da_learning_gain * rho)
+            # tonic noradrenaline (unexpected uncertainty) sets the rate
+            ne_t = field.tonic("noradrenaline") / field.baseline["noradrenaline"]
+            ne = max(0.0, 1 + self.ne_lr_gain * (ne_t - 1.0))
+            ag = self.alpha_g * (1 + self.da_learning_gain * rho) * ne
+            an = self.alpha_n * (1 - self.da_learning_gain * rho) * ne
             G, N = self.G[s], self.N[s]
-            G[a] = max(0.0, G[a] + ag * G[a] * delta)
-            N[a] = max(0.0, N[a] + an * N[a] * (-delta))
+            G[a] = max(self.weight_floor, G[a] + ag * G[a] * delta)
+            N[a] = max(self.weight_floor, N[a] + an * N[a] * (-delta))
         self._elig = self._pending
         self._pending = None
 

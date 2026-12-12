@@ -49,6 +49,8 @@ class Brain:
     def reset_learning(self) -> None:
         for r in self.regions.values():
             r.reset_learning(self.rng)
+        for n in self.field.drive:
+            self.field.drive[n] = 0.0
         self.field.reset()
         self.outputs = {n: {} for n in self.regions}
 
