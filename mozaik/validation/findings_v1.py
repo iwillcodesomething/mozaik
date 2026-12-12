@@ -558,12 +558,6 @@ def f_rifg():
 # ----------------------------------------------------------------------
 future("V4-03", "V4", "Uzun ufukta daha çok yönlü keşif (önce V2-02 olarak "
        "planlandı; frontal kutup/ACC ile V4'e ertelendi)", "Wilson ve ark. 2014")
-future("V3-01", "V3", "Yeniden öğrenmede hızlanma (savings)", "Napier ve ark. 1992")
-future("V3-02", "V3", "Sönmeden sonra kendiliğinden geri dönüş", "Pavlov 1927; Bouton 2004")
-future("V3-03", "V3", "Bağlam değişince sönmüş tepkinin geri gelmesi (renewal)",
-       "Bouton 2004")
-future("V3-04", "V3", "Ebbinghaus unutma eğrisi", "Ebbinghaus 1885")
-future("V3-05", "V3", "Yer hücreleri ve yer bulma", "O'Keefe & Dostrovsky 1971; Morris 1984")
 future("V4-01", "V4", "Korku koşullanması ve sönmesi", "LeDoux 2000; Milad & Quirk 2002")
 future("V4-02", "V4", "Kayıptan kaçınma (kayıp ~2 kat ağır)", "Kahneman & Tversky 1979")
 future("V6-01", "V6", "Uzaktaki ödüle yaklaşırken dopamin rampası", "Howe ve ark. 2013")

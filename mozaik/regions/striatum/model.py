@@ -30,6 +30,12 @@ Noradrenaline (V2) -- read from the shared field
     becomes more exploratory (adaptive gain theory, Aston-Jones & Cohen
     2005; Jepma & Nieuwenhuis 2011), and raises actor learning rates
     (unexpected uncertainty, Yu & Dayan 2005; Nassar et al. 2012).
+
+Navigation actor (V3)
+    For moving through space the dorsal striatum learns heading
+    preferences as a linear function of hippocampal place-cell input,
+    trained by the same dopamine error as the critic (actor-critic
+    navigation; Foster, Morris & Dayan 2000).
 """
 from __future__ import annotations
 
@@ -76,6 +82,9 @@ class Striatum(Region):
     ne_lr_gain: float = 0.0        # actor learning rates x (1 + k (NE-1)); off, see KARARLAR
     wait_beta: float = 20.0        # wait/quit choice gain (V2 waiting task)
     goal_gain: float = 3.0
+    # --- navigation actor (V3) ---
+    alpha_nav: float = 5.0
+    nav_beta: float = 2.0
     habit_max: float = 0.95
     habit_trials: float = 120.0
     # --- go accumulator (response inhibition) ---
@@ -95,7 +104,8 @@ class Striatum(Region):
     inputs: tuple = (Port("features"), Port("state_id"), Port("options"),
                      Port("goal_values"), Port("patient_values"),
                      Port("offers"), Port("go_cue"), Port("stop"),
-                     Port("wait_values", description="[wait, quit] from PFC"))
+                     Port("wait_values", description="[wait, quit] from PFC"),
+                     Port("nav_options", description="number of headings (V3)"))
     outputs: tuple = (Port("value"), Port("choice"), Port("choice_probs"),
                       Port("limbic_values"), Port("response"),
                       Port("go_activation"), Port("rt"))
@@ -109,6 +119,7 @@ class Striatum(Region):
         self.G: Dict = {}
         self.N: Dict = {}
         self.visits: Dict = {}
+        self.A = None              # navigation actor weights
         self.rng = rng if rng is not None else np.random.default_rng(0)
         self.reset(rng)
 
@@ -120,6 +131,8 @@ class Striatum(Region):
         self._x_prev = np.zeros(self.n_features)
         self._elig: Optional[tuple] = None
         self._pending: Optional[tuple] = None
+        self._nav_elig = None
+        self._nav_pending = None
         self._value = 0.0
         # go accumulator
         self._go = 0.0
@@ -217,6 +230,17 @@ class Striatum(Region):
             out["choice_probs"] = p
             out["choice"] = int(self.rng.choice(len(p), p=p))
 
+        # heading choice from place-cell input (V3 navigation)
+        if inputs.get("nav_options") is not None:
+            n = int(inputs["nav_options"])
+            if self.A is None or self.A.shape != (n, self.n_features):
+                self.A = np.zeros((n, self.n_features))
+            p = softmax(self.A @ x, self.nav_beta)
+            a = int(self.rng.choice(n, p=p))
+            self._nav_pending = (a, p, x.copy())
+            out["choice_probs"] = p
+            out["choice"] = a
+
         # go accumulator (response inhibition tasks)
         if inputs.get("go_cue") is not None and inputs["go_cue"] > 0:
             if self._go_drift is None:
@@ -259,6 +283,14 @@ class Striatum(Region):
             N[a] = max(self.weight_floor, N[a] + an * N[a] * (-delta))
         self._elig = self._pending
         self._pending = None
+        # navigation actor: policy-gradient step for the last heading
+        if self._nav_elig is not None and delta != 0.0:
+            a, p, xs = self._nav_elig
+            g = -p.copy()
+            g[a] += 1.0
+            self.A += self.alpha_nav * delta * np.outer(g, xs)
+        self._nav_elig = self._nav_pending
+        self._nav_pending = None
 
     def state(self):
         return {"value": self._value, "go": self._go}

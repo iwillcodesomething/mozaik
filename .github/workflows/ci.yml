@@ -25,6 +25,10 @@ jobs:
   dogruluk:
     name: Doğruluk (bilinen bulgular)
     runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      OMP_NUM_THREADS: "1"     # small matrices; threads only add overhead
+      OPENBLAS_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
