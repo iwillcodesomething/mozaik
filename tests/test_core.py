@@ -48,3 +48,23 @@ def test_adding_a_region_needs_only_the_common_interface():
     c = Connectome().add(Pathway("world.x", "echo.inp", "glutamate"))
     b = Brain([e], c)
     assert b.step({"x": 3.0})["echo"]["out"] == 6.0
+
+
+def test_v2_wiring_adds_arousal_nuclei_on_top_of_v1():
+    from mozaik.circuits import build_latest, v2_connectome
+    b = build_latest()
+    assert {"lc", "bf", "raphe"} <= set(b.regions)
+    v1 = {(p.source, p.target) for p in v1_connectome().pathways}
+    v2 = {(p.source, p.target) for p in v2_connectome().pathways}
+    assert v1 <= v2
+    for p in v2_connectome().pathways:
+        assert p.reference, p
+
+
+def test_neuromodulator_drive_is_cleared_by_full_reset():
+    from mozaik.circuits import build_latest
+    b = build_latest()
+    b.step({"stress": 1.0})
+    assert b.field.drive["noradrenaline"] == 1.0
+    b.reset_learning()
+    assert b.field.drive["noradrenaline"] == 0.0

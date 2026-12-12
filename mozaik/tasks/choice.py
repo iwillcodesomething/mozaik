@@ -13,20 +13,25 @@ import numpy as np
 def choice_trial(brain, state: int, n_options: int, n_cues: int,
                  outcome_fn: Callable[[int], Tuple[float, str]],
                  outcome_values: Optional[Dict[str, float]] = None,
-                 feedback: bool = True):
-    """Returns (action, reward, choice_probs)."""
+                 feedback: bool = True, extra: Optional[dict] = None):
+    """Returns (action, reward, choice_probs). ``extra`` is added to the
+    world input of both steps (e.g. a stress level)."""
     brain.reset()
     cue = np.zeros(n_cues)
     cue[state] = 1.0
     w1 = {"cue": cue, "state": state, "options": n_options}
     if outcome_values is not None:
         w1["outcome_values"] = outcome_values
+    if extra:
+        w1.update(extra)
     out = brain.step(w1)
     a = out["striatum"]["choice"]
     probs = out["striatum"]["choice_probs"]
     reward, outcome = outcome_fn(a)
     if feedback:
         w2 = {"cue": np.zeros(n_cues), "reward": reward, "outcome": outcome}
+        if extra:
+            w2.update(extra)
         brain.step(w2)
     return a, reward, probs
 
@@ -86,7 +91,7 @@ def pst_test(brain, rng, n_reps=20):
 
 
 def devaluation(brain, rng, n_train: int, n_test=10, n_cues=4,
-                p_outcome=0.5, leisure=0.2):
+                p_outcome=0.5, leisure=0.2, stress_test: float = 0.0):
     """Outcome devaluation after brief vs extended training
     (Adams 1982; Tricomi, Balleine & O'Doherty 2009).
 
@@ -96,7 +101,8 @@ def devaluation(brain, rng, n_train: int, n_test=10, n_cues=4,
     to satiety) and pressing is tested in extinction (no food delivered).
 
     Returns (press rate devalued, press rate still-valued) in the test.
-    ``n_train`` counts trials per state.
+    ``n_train`` counts trials per state. ``stress_test`` is the stress
+    level during the test (stress after training; Schwabe & Wolf 2010).
     """
     states = {2: "cips", 3: "cikolata"}
     values = {"cips": 1.0, "cikolata": 1.0, "dinlenme": leisure}
@@ -116,12 +122,17 @@ def devaluation(brain, rng, n_train: int, n_test=10, n_cues=4,
         choice_trial(brain, s, 2, n_cues, make_outcome(states[s], True),
                      outcome_values=dict(values))
     values = {"cips": 0.0, "cikolata": 1.0, "dinlenme": leisure}
+    if stress_test:
+        brain.reset()
+        brain.step({"stress": stress_test})  # stress begins before the test
     presses = {2: [], 3: []}
     order = [2, 3] * n_test
     rng.shuffle(order)
     for s in order:
         a, _, _ = choice_trial(brain, s, 2, n_cues,
                                make_outcome(states[s], False),
-                               outcome_values=dict(values))
+                               outcome_values=dict(values),
+                               extra={"stress": stress_test} if stress_test
+                               else None)
         presses[s].append(a == 0)
     return float(np.mean(presses[2])), float(np.mean(presses[3]))

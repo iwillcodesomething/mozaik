@@ -8,8 +8,8 @@
 
 | Sürüm | Kapsam | Testler | Durum |
 |---|---|---|---|
-| V1 | **Ödül döngüsü:** VTA (dopamin = ödül tahmin hatası), striatum (seçim ve alışkanlık), prefrontal korteks (fren, ertelenmiş karar) | dopaminin ödülden ipucuna kayması, sönme, keşfet/sürdür dengesi, gecikmeli ödülü indirgeme | Taslak PR'da (22/23) |
-| V2 | **Uyarılma ve dikkat:** locus coeruleus (noradrenalin), bazal önbeyin (asetilkolin), raphe (serotonin) | stres altında karar, dikkat dağılması, sabır | Sırada |
+| V1 | **Ödül döngüsü:** VTA (dopamin = ödül tahmin hatası), striatum (seçim ve alışkanlık), prefrontal korteks (fren, ertelenmiş karar) | dopaminin ödülden ipucuna kayması, sönme, keşfet/sürdür dengesi, gecikmeli ödülü indirgeme | main'de (PR #1) |
+| V2 | **Uyarılma ve dikkat:** locus coeruleus (noradrenalin), bazal önbeyin (asetilkolin), raphe (serotonin) | stres altında karar, dikkat dağılması, sabır | Taslak PR'da |
 | V3 | **Hafıza:** hipokampus (yeni anı, yer hücreleri), entorinal korteks, uzun süreli hafızaya aktarım | öğrenme eğrisi, unutma eğrisi, yer bulma | |
 | V4 | **Duygu:** amigdala, insula, anterior singulat, hipotalamus ve stres ekseni (kortizol) | korku koşullanması ve sönmesi, kayıptan kaçınma, çatışma algısı | |
 | V5 | **Duyular ve talamus:** talamus, görme korteksi (V1–V4 hiyerarşisi), işitme korteksi | basit nesne tanıma, dikkatle seçici algı | |

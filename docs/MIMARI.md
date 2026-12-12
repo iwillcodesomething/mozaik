@@ -9,9 +9,13 @@ mozaik/
     sensory/   yer tutucu duyusal/bağlamsal girdi (V3 ve V5'te gerçek bölgelerle değişecek)
     vta/       ventral tegmental alan
     striatum/  ventral, dorsomedial, dorsolateral striatum
-    pfc/       prefrontal korteks (OFC/mPFC, lateral PFC, rIFG)
-  circuits/    bölgeleri ve yolları birleştiren devreler (v1.py)
-  tasks/       deney düzenekleri: Pavlov koşullanması, seçim görevleri, gecikmeli seçim, dur sinyali
+    pfc/       prefrontal korteks (OFC/mPFC, lateral PFC, rIFG; V2'de dikkat, fark etme, bekleme)
+    locus_coeruleus/  locus coeruleus (noradrenalin)
+    basal_forebrain/  bazal önbeyin (asetilkolin)
+    raphe/     dorsal raphe çekirdeği (serotonin)
+  circuits/    bölgeleri ve yolları birleştiren devreler (v1.py, v2.py; build_latest en yenisi)
+  tasks/       deney düzenekleri: Pavlov koşullanması, seçim görevleri, gecikmeli seçim, dur sinyali,
+               sürekli dikkat, gecikmeli ödülü bekleme
   validation/  bilinen bulgular kaydı ve doğruluk raporu
 tests/         sistem düzeyi testler
 docs/          belgeler, doğruluk tablosu ve grafikler (docs/rapor/)
@@ -31,7 +35,7 @@ Yeni bölge eklemek: `mozaik/regions/<ad>/model.py` içinde bir `Region` yaz, ke
 
 ## Bir zaman adımı
 
-1. Bölgeler anatomik ileri besleme sırasıyla çalışır (V1: duyusal → PFC → striatum → VTA). Sırada daha sonra gelen bir bölgeden gelen girdi bir önceki adımdan okunur (bir adımlık iletim gecikmesi).
+1. Bölgeler anatomik ileri besleme sırasıyla çalışır (V2: duyusal → PFC → striatum → VTA → LC → bazal önbeyin → raphe). Sırada daha sonra gelen bir bölgeden gelen girdi bir önceki adımdan okunur (bir adımlık iletim gecikmesi).
 2. Nörokimyasal ortam güncellenir: bu adımda salınan dopamin vb. düzeye eklenir, tonik düzeye doğru temizlenir.
 3. Bölgeler öğrenir. Böylece striatum, VTA'nın aynı adımda saldığı dopamini (ödül tahmin hatasını) kullanır.
 
@@ -52,3 +56,32 @@ Dopamin, noradrenalin, serotonin ve asetilkolin noktadan noktaya değil, geniş 
 | striatum.seçim | PFC | GABA → glutamat | bazal ganglion → talamus → korteks döngüsü (Alexander ve ark. 1986) |
 
 Tam liste koddadır: `mozaik/circuits/v1.py`. Ödül, sonuç değerleri ve duyusal ipuçları şimdilik görevden doğrudan gelir; bunlar V4 (hipotalamus, insula) ve V5 (talamus, duyusal korteks) ile gerçek bölgelere bağlanacak.
+
+
+## V2 eklemeleri: uyarılma ve dikkat
+
+Bütün bulgular, eskileri de dahil, en yeni devrede (`build_latest`) test edilir. Böylece yeni bir bölge eski bir bulguyu bozarsa hemen görünür.
+
+| Kaynak | Hedef | İleti | Anatomik dayanak |
+|---|---|---|---|
+| VTA.hata (işaretsiz) | LC | glutamat | ACC/OFC → LC (Aston-Jones & Cohen 2005); V2'de VTA'dan kısayol, V4'te anterior singulattan |
+| stres (görev) | LC | CRF | amigdala merkez çekirdeği → LC (Valentino & Van Bockstaele 2008); yer tutucu, V4'te amigdala |
+| LC | ortam (noradrenalin) | noradrenalin | LC'nin yaygın kortikal ve striatal izdüşümleri |
+| PFC.talep | bazal önbeyin | glutamat | prefrontal → bazal önbeyin (Zaborszky ve ark. 1997; Sarter ve ark. 2006) |
+| bazal önbeyin | ortam (asetilkolin) | asetilkolin | nükleus basalis → korteks |
+| raphe | ortam (serotonin) | serotonin | dorsal raphe → striatum ve PFC |
+| duyusal.kanıt | PFC | glutamat | duyusal korteks → prefrontal |
+| PFC.bekleme değerleri | striatum | glutamat | mPFC/OFC → striatum |
+
+Nörokimyasalların hedeflerdeki etkileri:
+
+| Nörokimyasal | Hedef | Etki | Dayanak |
+|---|---|---|---|
+| noradrenalin | striatum | yükseldikçe seçim kazancı düşer, keşif artar | Aston-Jones & Cohen 2005; Jepma & Nieuwenhuis 2011 |
+| noradrenalin | PFC | kontrol gücü ters U: hafif artışta biraz iyi, stres düzeyinde çok kötü | Arnsten 2009 |
+| asetilkolin | duyusal girdi | sinyal kazancını artırır, dikkat dağıtıcının etkisini azaltır | Hasselmo & Giocomo 2006; Sarter ve ark. 2001 |
+| serotonin | striatum, PFC | gecikmeleri kısa hissettirir; "ödül gelecek" inancını artırır | Doya 2002; Miyazaki ve ark. 2018 |
+
+LC'nin tonik düzeyi, son ödüllerin hızlı ortalaması uzun süreli ortalamanın altına düştükçe yükselir (uyarlanır kazanç kuramındaki "fayda düşüşü"). Fazik patlaması ise işaretsiz sürprizle orantılıdır.
+
+Tam liste koddadır: `mozaik/circuits/v2.py`.

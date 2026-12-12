@@ -22,3 +22,20 @@ def test_cue_offset_resets_timer():
     s.step({"cue": [1]}, f, 0.1)
     assert not s.step({"cue": [0]}, f, 0.1)["features"].any()
     assert s.step({"cue": [1]}, f, 0.1)["features"][0] == 1.0
+
+
+def test_acetylcholine_raises_signal_gain():
+    import numpy as np
+    from mozaik.core import NeuromodulatorField
+    s = SensoryInput()
+    lo, hi = NeuromodulatorField(), NeuromodulatorField()
+    lo.tonic_offset["acetylcholine"] = -0.5
+    lo.reset()
+    hi.tonic_offset["acetylcholine"] = 0.5
+    hi.reset()
+    s.reset(np.random.default_rng(0))
+    e_lo = np.mean([s.step({"signal": 1.0}, lo, 0.025)["evidence"]
+                    for _ in range(400)])
+    e_hi = np.mean([s.step({"signal": 1.0}, hi, 0.025)["evidence"]
+                    for _ in range(400)])
+    assert e_hi > e_lo + 1.0

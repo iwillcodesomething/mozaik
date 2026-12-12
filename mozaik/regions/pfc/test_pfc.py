@@ -35,3 +35,27 @@ def test_stop_unit_fires_after_delay_and_ramp():
         if p.step({"stop_cue": 1.0}, f, 0.001)["stop"] and t_fire is None:
             t_fire = i * 0.001
     assert t_fire == pytest.approx(0.15, abs=0.005)
+
+
+def test_noradrenaline_inverted_u_on_control():
+    from mozaik.core import NeuromodulatorField
+    p = PrefrontalCortex()
+    levels = {}
+    for off in (-0.6, 0.0, 0.4, 1.5):
+        f = NeuromodulatorField()
+        f.tonic_offset["noradrenaline"] = off
+        f.reset()
+        levels[off] = p.ne_factor(f)
+    assert levels[0.0] == pytest.approx(1.0)
+    assert levels[0.4] > 1.0
+    assert levels[-0.6] < 1.0 and levels[1.5] < 1.0
+
+
+def test_serotonin_raises_belief_that_reward_will_come():
+    from mozaik.core import NeuromodulatorField
+    p = PrefrontalCortex()
+    f0, f1 = NeuromodulatorField(), NeuromodulatorField()
+    f1.tonic_offset["serotonin"] = 1.0
+    f1.reset()
+    assert p.wait_belief(8.0, 6.0, f1) > p.wait_belief(8.0, 6.0, f0)
+    assert p.wait_belief(2.0, 6.0, f0) == pytest.approx(p.wait_prior, abs=1e-3)

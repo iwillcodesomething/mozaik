@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from scipy.optimize import curve_fit  # noqa: E402
 
-from ..circuits import build_v1  # noqa: E402
+from ..circuits import build_latest as build_v1  # noqa: E402  (whole system)
 from ..tasks import choice as ch  # noqa: E402
 from ..tasks import intertemporal as it  # noqa: E402
 from ..tasks import pavlovian as pv  # noqa: E402
@@ -305,16 +305,16 @@ def f_win_stay():
 
 
 @finding("V1-12", "V1", "Kaybettikten sonra değiştirme oranı insan aralığında",
-         "Worthy ve ark. 2013; den Ouden ve ark. 2013", "")
+         "Worthy ve ark. 2013; den Ouden ve ark. 2013", "ayarlandı")
 def f_lose_shift():
     m, _ = bandit_experiment()
     ls = 1 - m["lose_stay"]
     return Result(_status(0.3 <= ls <= 0.6), f"kaybet-değiştir %{100 * ls:.0f}",
                   "insanlarda yaklaşık %30-60",
-                  note="Model insanlardan daha ısrarcı: Go/NoGo ağırlıkları "
-                       "ayrıştıktan sonra seçim fazla kararlı hale geliyor. "
-                       "V2'de noradrenalin (uyarılma) ile keşif ayarı bunu "
-                       "düzeltmek için ilk aday.")
+                  note="V1'de %21 ile kalmıştı (model fazla ısrarcıydı). V2'de "
+                       "kayıp sürprizi locus coeruleus'u uyarıyor, yükselen "
+                       "noradrenalin bir sonraki seçimde kazancı düşürüyor. LC "
+                       "parametreleri bu aralığa girecek biçimde seçildi.")
 
 
 @finding("V1-13", "V1", "Deneyim arttıkça keşif azalır",
@@ -556,11 +556,8 @@ def f_rifg():
 # ----------------------------------------------------------------------
 # Targets for later versions (listed so the table shows what is missing)
 # ----------------------------------------------------------------------
-future("V2-01", "V2", "Uyarılmaya göre keşif/sürdür geçişi (uyarlanır kazanç)",
-       "Aston-Jones & Cohen 2005")
-future("V2-02", "V2", "Uzun ufukta daha çok yönlü keşif", "Wilson ve ark. 2014")
-future("V2-03", "V2", "Serotonin azalınca sabırsızlık artar", "Miyazaki ve ark. 2014")
-future("V2-04", "V2", "Stres altında alışkanlığa kayış", "Schwabe & Wolf 2009")
+future("V4-03", "V4", "Uzun ufukta daha çok yönlü keşif (önce V2-02 olarak "
+       "planlandı; frontal kutup/ACC ile V4'e ertelendi)", "Wilson ve ark. 2014")
 future("V3-01", "V3", "Yeniden öğrenmede hızlanma (savings)", "Napier ve ark. 1992")
 future("V3-02", "V3", "Sönmeden sonra kendiliğinden geri dönüş", "Pavlov 1927; Bouton 2004")
 future("V3-03", "V3", "Bağlam değişince sönmüş tepkinin geri gelmesi (renewal)",

@@ -15,6 +15,21 @@ Right inferior frontal gyrus -- stop process
     On a stop signal, a stop unit ramps up and, once it reaches threshold,
     inhibits the striatal go process (Aron et al. 2003; Boucher et al.
     2007). ``control`` scales its ramp speed.
+
+V2 additions
+    * Noradrenaline acts on prefrontal function along an inverted U
+      (Arnsten 2009; alpha-2A at moderate, alpha-1 / beta at high levels):
+      the effective control of all three compartments is scaled by
+      ``ne_factor``, which is 1 at normal noradrenaline, a little higher
+      at moderately raised levels and much lower under stress.
+    * Attention: the PFC asks the basal forebrain for acetylcholine in
+      proportion to task demand, more when a distractor is present
+      (Sarter, Gehring & Kozak 2006, 'attentional effort').
+    * Detection: a leaky accumulator over sensory evidence reports a
+      signal when it crosses a threshold (sustained attention task).
+    * Waiting: belief that a delayed reward is still coming, given the
+      time already waited (Bayesian survival). Serotonin raises the prior
+      belief that the reward will come (Miyazaki et al. 2018).
 """
 from __future__ import annotations
 
@@ -37,6 +52,18 @@ class PrefrontalCortex(Region):
     # stop process
     stop_delay: float = 0.05
     stop_ramp: float = 5.5
+    # noradrenaline inverted U
+    ne_opt: float = 1.4
+    ne_width: float = 0.8
+    # attention / detection
+    demand_distractor_gain: float = 0.6
+    detect_tau: float = 0.15
+    detect_threshold: float = 5.0
+    # waiting
+    wait_prior: float = 0.75          # belief that reward will come
+    wait_timing_cv: float = 0.25      # scalar timing noise (Gibbon 1977)
+    wait_5ht_gain: float = 1.5        # logit shift per unit serotonin
+    wait_quit_value: float = 0.35     # value of giving up, fraction of R
     name: str = "pfc"
     full_name: str = "Prefrontal korteks (OFC/mPFC, lateral PFC, rIFG)"
     references: tuple = ("McClure et al. 2004", "Figner et al. 2010",
@@ -45,10 +72,15 @@ class PrefrontalCortex(Region):
     inputs: tuple = (Port("state_id"), Port("options"), Port("offers"),
                      Port("outcome"), Port("outcome_values"),
                      Port("stop_cue"),
+                     Port("task_demand"), Port("distractor"),
+                     Port("evidence", description="sensory evidence"),
+                     Port("waiting", description="(seconds waited, expected "
+                          "delay) while waiting for a reward"),
                      Port("action", description="efference copy of the "
                           "action selected by the basal ganglia, via thalamus"))
     outputs: tuple = (Port("goal_values"), Port("patient_values"),
-                      Port("stop"))
+                      Port("stop"), Port("demand"), Port("detect"),
+                      Port("wait_values"), Port("wait_belief"))
 
     def __post_init__(self):
         self.reset_learning()
@@ -61,12 +93,37 @@ class PrefrontalCortex(Region):
         self._last_state = None
         self._stop = 0.0
         self._stop_t = -1.0
+        self._acc = 0.0
+        self._detect = 0.0
 
     def contingency(self, s, a) -> Dict[str, float]:
         return self.model.setdefault((s, a), {})
 
+    @staticmethod
+    def _ht(field) -> float:
+        """Serotonin relative to normal. Delays are felt as shorter when
+        serotonin is high (Doya 2002; Schweighofer et al. 2008)."""
+        return max(0.1, float(field.relative("serotonin")))
+
+    def ne_factor(self, field) -> float:
+        ne = float(field.relative("noradrenaline"))
+        w2 = 2 * self.ne_width ** 2
+        return float(np.exp(-(ne - self.ne_opt) ** 2 / w2) /
+                     np.exp(-(1.0 - self.ne_opt) ** 2 / w2))
+
+    def wait_belief(self, waited: float, delay: float, field) -> float:
+        from math import erf, log, sqrt
+        ht = float(field.relative("serotonin"))
+        p0 = self.wait_prior
+        logit = log(p0 / (1 - p0)) + self.wait_5ht_gain * (ht - 1.0)
+        p0 = 1 / (1 + np.exp(-logit))
+        sd = self.wait_timing_cv * delay
+        surv = 0.5 * (1 - erf((waited - delay) / (sd * sqrt(2))))
+        return float(p0 * surv / (p0 * surv + 1 - p0))
+
     def step(self, inputs, field, dt):
         out = {}
+        control = self.control * self.ne_factor(field)
         # learn action-outcome contingencies from the observed outcome
         if inputs.get("outcome") is not None and \
                 inputs.get("action") is not None:
@@ -87,19 +144,38 @@ class PrefrontalCortex(Region):
             for a in range(n):
                 for o, p in self.contingency(s, a).items():
                     gv[a] += p * vals.get(o, 0.0)
-            out["goal_values"] = gv
+            out["goal_values"] = gv * self.ne_factor(field)
             self._last_state = s
 
         if inputs.get("offers") is not None:
             offers = np.asarray(inputs["offers"], dtype=float)
-            out["patient_values"] = (self.control * self.patient_weight *
+            out["patient_values"] = (control * self.patient_weight *
                                      offers[:, 0] *
-                                     self.patient_daily_discount ** offers[:, 1])
+                                     self.patient_daily_discount **
+                                     (offers[:, 1] / self._ht(field)))
 
         if inputs.get("stop_cue") is not None and inputs["stop_cue"] > 0:
             self._stop_t = 0.0 if self._stop_t < 0 else self._stop_t + dt
             if self._stop_t >= self.stop_delay:
-                self._stop = min(1.0, self._stop + self.control *
+                self._stop = min(1.0, self._stop + control *
                                  self.stop_ramp * dt)
         out["stop"] = 1.0 if self._stop >= 1.0 else 0.0
+
+        if inputs.get("task_demand") is not None:
+            out["demand"] = float(inputs["task_demand"]) * (
+                1 + self.demand_distractor_gain *
+                float(inputs.get("distractor", 0.0)))
+
+        if inputs.get("evidence") is not None:
+            lam = np.exp(-dt / self.detect_tau)
+            self._acc = lam * self._acc + float(inputs["evidence"])
+            if self._acc >= self.detect_threshold:
+                self._detect = 1.0
+            out["detect"] = self._detect
+
+        if inputs.get("waiting") is not None:
+            waited, delay = inputs["waiting"]
+            b = self.wait_belief(float(waited), float(delay), field)
+            out["wait_belief"] = b
+            out["wait_values"] = np.array([b, self.wait_quit_value])
         return out
