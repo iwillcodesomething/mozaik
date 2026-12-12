@@ -283,7 +283,9 @@ def f_stress_habit():
                        "hipokampustan gelmeye başlayınca stresli değerli basma "
                        "%52'den %50'ye indi ve bulgu sınırın altında kaldı; fark, "
                        "30 kişi × 10 test denemesinin ölçüm gürültüsü (±3 puan) "
-                       "kadar. Eşik yeniden ayarlanmadı.")
+                       "kadar. Eşik yeniden ayarlanmadı. Ayarlamada hiç kullanılmamış "
+                       "ayrı grupta stresli değerli basma %54 ve bulgu geçiyor; bu da "
+                       "farkın gürültüden geldiğini gösteriyor.")
 
 
 # ----------------------------------------------------------------------

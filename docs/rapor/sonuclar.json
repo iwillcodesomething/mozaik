@@ -10,7 +10,9 @@
   "criterion": "ödülde taban çizgisinin en az 5 Hz üstü",
   "note": "",
   "figure": "V1-01.png",
-  "seconds": 0.5
+  "seconds": 1.3,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-02",
@@ -23,7 +25,9 @@
   "criterion": "başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az",
   "note": "",
   "figure": "V1-02.png",
-  "seconds": 0.2
+  "seconds": 0.3,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-03",
@@ -36,7 +40,9 @@
   "criterion": "eğitimden sonra ödüldeki tepki |x| < 1 Hz",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-04",
@@ -49,7 +55,9 @@
   "criterion": "düşüş beklenen ödül anında ve en az 2 Hz",
   "note": "",
   "figure": "V1-04.png",
-  "seconds": 0.1
+  "seconds": 0.1,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-05",
@@ -62,7 +70,9 @@
   "criterion": "ipucu tepkisi olasılıkla artar, ödül tepkisi azalır",
   "note": "",
   "figure": "V1-05.png",
-  "seconds": 5.5
+  "seconds": 26.6,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-06",
@@ -75,7 +85,9 @@
   "criterion": "olumlu tepki aralığı olumsuzun en az 2 katı",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-07",
@@ -88,7 +100,9 @@
   "criterion": "150 denemede ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında düşüş olur",
   "note": "",
   "figure": "V1-07.png",
-  "seconds": 0.8
+  "seconds": 2.3,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-08",
@@ -101,7 +115,9 @@
   "criterion": "engellenen ipucunun tepkisi kontrolün yarısından az",
   "note": "",
   "figure": "V1-08.png",
-  "seconds": 1.0
+  "seconds": 2.9,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-09",
@@ -110,11 +126,13 @@
   "source": "Sutton & Barto 1998; Daw ve ark. 2006",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "son 20 denemede %90",
+  "measured": "son 20 denemede %94",
   "criterion": "100 denemeden sonra iyi seçeneği %70'ten fazla seçer",
   "note": "",
   "figure": "V1-09.png",
-  "seconds": 1.1
+  "seconds": 4.9,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-10",
@@ -123,11 +141,13 @@
   "source": "Cools ve ark. 2002",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "değişimden hemen sonra %12, 80 deneme sonra %88",
+  "measured": "değişimden hemen sonra %9, 80 deneme sonra %90",
   "criterion": "ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-11",
@@ -140,7 +160,9 @@
   "criterion": "kazan-kal, kaybet-kal oranından en az 5 puan yüksek",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-12",
@@ -153,7 +175,9 @@
   "criterion": "insanlarda yaklaşık %30-60",
   "note": "V1'de %21 ile kalmıştı (model fazla ısrarcıydı). V2'de kayıp sürprizi locus coeruleus'u uyarıyor, yükselen noradrenalin bir sonraki seçimde kazancı düşürüyor. LC parametreleri bu aralığa girecek biçimde seçildi.",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 4.5,
+  "test_status": "GEÇTİ",
+  "test_measured": "kaybet-değiştir %31"
  },
  {
   "id": "V1-13",
@@ -162,11 +186,13 @@
   "source": "Daw ve ark. 2006",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "ilk 20 denemede değiştirme %29, 80-100 arası %15",
+  "measured": "ilk 20 denemede değiştirme %31, 80-100 arası %9",
   "criterion": "baştaki değiştirme oranı en az 10 puan yüksek",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-14",
@@ -175,11 +201,13 @@
   "source": "Frank, Seeberger & O'Reilly 2004",
   "how": "tasarımla",
   "status": "GEÇTİ",
-  "measured": "yüksek: A-seç 0.94, B-kaçın 0.76; normal: A-seç 0.91, B-kaçın 0.83; düşük: A-seç 0.80, B-kaçın 0.89",
+  "measured": "yüksek: A-seç 0.96, B-kaçın 0.77; normal: A-seç 0.92, B-kaçın 0.82; düşük: A-seç 0.80, B-kaçın 0.89",
   "criterion": "yüksek dopaminde A-seç > B-kaçın, düşük dopaminde B-kaçın > A-seç",
   "note": "",
   "figure": "V1-14.png",
-  "seconds": 5.8
+  "seconds": 65.1,
+  "test_status": "GEÇTİ",
+  "test_measured": "yüksek: A-seç 0.95, B-kaçın 0.78; normal: A-seç 0.91, B-kaçın 0.82; düşük: A-seç 0.81, B-kaçın 0.89"
  },
  {
   "id": "V1-15",
@@ -188,11 +216,13 @@
   "source": "Adams 1982; Tricomi, Balleine & O'Doherty 2009",
   "how": "ayarlandı",
   "status": "GEÇTİ",
-  "measured": "kısa eğitim: doyulan/değerli oranı 0.57; uzun eğitim: doyulan/değerli oranı 1.03",
+  "measured": "kısa eğitim: doyulan/değerli oranı 0.61; uzun eğitim: doyulan/değerli oranı 0.95",
   "criterion": "kısa eğitimde oran < 0.7, uzun eğitimde > 0.85",
   "note": "Alışkanlığa geçiş hızı (habit_trials) bu bulguya göre seçildi.",
   "figure": "V1-15.png",
-  "seconds": 3.2
+  "seconds": 40.5,
+  "test_status": "GEÇTİ",
+  "test_measured": "kısa eğitim: doyulan/değerli oranı 0.60; uzun eğitim: doyulan/değerli oranı 0.92"
  },
  {
   "id": "V1-16",
@@ -205,7 +235,9 @@
   "criterion": "hiperbolik uyum üstelden iyi ve R² > 0.85",
   "note": "Biçim, striatumdaki farklı indirgeme hızlarına sahip birimler topluluğundan geliyor (Tanaka ve ark. 2004).",
   "figure": "V1-16.png",
-  "seconds": 0.3
+  "seconds": 0.8,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-17",
@@ -218,7 +250,9 @@
   "criterion": "yakın çiftte küçük-erken, uzak çiftte büyük-geç tercih edilir",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-18",
@@ -231,7 +265,9 @@
   "criterion": "PFC gücü yarıya inince k en az %30 artar",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-19",
@@ -244,7 +280,9 @@
   "criterion": "sağlıklı yetişkinlerde büyük miktarlar için ~0.002-0.05/gün",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.5,
+  "test_status": "GEÇTİ",
+  "test_measured": "k = 0.0085/gün"
  },
  {
   "id": "V1-20",
@@ -253,11 +291,13 @@
   "source": "Logan & Cowan 1984",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "p(tepki): 0.01, 0.14, 0.62, 0.81, 0.94",
+  "measured": "p(tepki): 0.01, 0.19, 0.58, 0.84, 0.94",
   "criterion": "gecikmeyle artar (en az 0.5 puan)",
   "note": "",
   "figure": "V1-20.png",
-  "seconds": 154.3
+  "seconds": 512.7,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-21",
@@ -266,11 +306,13 @@
   "source": "Logan & Cowan 1984",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "durdurulamayan 486 ms, normal 532 ms",
+  "measured": "durdurulamayan 486 ms, normal 531 ms",
   "criterion": "durdurulamayan tepki süresi < normal tepki süresi",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V1-22",
@@ -279,11 +321,13 @@
   "source": "Verbruggen ve ark. 2019",
   "how": "ayarlandı",
   "status": "GEÇTİ",
-  "measured": "SSRT = 226 ms",
+  "measured": "SSRT = 232 ms",
   "criterion": "sağlıklı yetişkinlerde ~150-300 ms",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 424.8,
+  "test_status": "GEÇTİ",
+  "test_measured": "SSRT = 231 ms"
  },
  {
   "id": "V1-23",
@@ -292,11 +336,13 @@
   "source": "Aron ve ark. 2003",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "SSRT 226 → 349 ms",
+  "measured": "SSRT 232 → 355 ms",
   "criterion": "rIFG gücü azalınca SSRT en az 20 ms uzar",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V4-03",
@@ -309,72 +355,9 @@
   "criterion": "",
   "note": "",
   "figure": null,
-  "seconds": 0.0
- },
- {
-  "id": "V3-01",
-  "version": "V3",
-  "title": "Yeniden öğrenmede hızlanma (savings)",
-  "source": "Napier ve ark. 1992",
-  "how": "",
-  "status": "DENENMEDİ",
-  "measured": "",
-  "criterion": "",
-  "note": "",
-  "figure": null,
-  "seconds": 0.0
- },
- {
-  "id": "V3-02",
-  "version": "V3",
-  "title": "Sönmeden sonra kendiliğinden geri dönüş",
-  "source": "Pavlov 1927; Bouton 2004",
-  "how": "",
-  "status": "DENENMEDİ",
-  "measured": "",
-  "criterion": "",
-  "note": "",
-  "figure": null,
-  "seconds": 0.0
- },
- {
-  "id": "V3-03",
-  "version": "V3",
-  "title": "Bağlam değişince sönmüş tepkinin geri gelmesi (renewal)",
-  "source": "Bouton 2004",
-  "how": "",
-  "status": "DENENMEDİ",
-  "measured": "",
-  "criterion": "",
-  "note": "",
-  "figure": null,
-  "seconds": 0.0
- },
- {
-  "id": "V3-04",
-  "version": "V3",
-  "title": "Ebbinghaus unutma eğrisi",
-  "source": "Ebbinghaus 1885",
-  "how": "",
-  "status": "DENENMEDİ",
-  "measured": "",
-  "criterion": "",
-  "note": "",
-  "figure": null,
-  "seconds": 0.0
- },
- {
-  "id": "V3-05",
-  "version": "V3",
-  "title": "Yer hücreleri ve yer bulma",
-  "source": "O'Keefe & Dostrovsky 1971; Morris 1984",
-  "how": "",
-  "status": "DENENMEDİ",
-  "measured": "",
-  "criterion": "",
-  "note": "",
-  "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V4-01",
@@ -387,7 +370,9 @@
   "criterion": "",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V4-02",
@@ -400,7 +385,9 @@
   "criterion": "",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V6-01",
@@ -413,7 +400,9 @@
   "criterion": "",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V11-01",
@@ -426,7 +415,9 @@
   "criterion": "",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V2-01",
@@ -435,11 +426,13 @@
   "source": "Aston-Jones & Cohen 2005",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "değişimden önce 0.14, hemen sonra 0.42, 80 deneme sonra 0.14",
+  "measured": "değişimden önce 0.10, hemen sonra 0.43, 80 deneme sonra 0.13",
   "criterion": "değişimden sonraki 20 denemede önceki 20'nin en az 1,5 katı; sonra yeniden düşer",
   "note": "LC, sonuç sürprizinin hızlı ortalamasını yavaş ortalamasıyla karşılaştırıyor (Yu & Dayan 2005).",
   "figure": "V2-01.png",
-  "seconds": 2.1
+  "seconds": 11.2,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V2-05",
@@ -448,11 +441,13 @@
   "source": "Jepma & Nieuwenhuis 2011",
   "how": "tasarımla",
   "status": "GEÇTİ",
-  "measured": "keşif öncesi 0.413, sürdür öncesi 0.121",
+  "measured": "keşif öncesi 0.395, sürdür öncesi 0.116",
   "criterion": "keşif öncesi en az %20 yüksek",
   "note": "Yüksek noradrenalinin seçim kazancını düşürmesi modele konuldu; ölçülen, bunun davranışta görünmesi.",
   "figure": "V2-05.png",
-  "seconds": 0.1
+  "seconds": 0.1,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V2-14",
@@ -461,11 +456,13 @@
   "source": "Yu & Dayan 2005; Jepma ve ark. 2016",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "değişimden sonraki 40 denemede iyi seçenek: normal LC %34, sabit LC %19",
+  "measured": "değişimden sonraki 40 denemede iyi seçenek: normal LC %33, sabit LC %19",
   "criterion": "normal LC en az 3 puan daha hızlı uyum sağlar",
   "note": "",
   "figure": "V2-14.png",
-  "seconds": 0.1
+  "seconds": 0.2,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V2-13",
@@ -478,7 +475,9 @@
   "criterion": "beklenmedik ödül ve beklenmedik yokluk, öğrenilmiş ödülün en az 1,5 katı",
   "note": "LC işaretsiz sürprizle (|tahmin hatası|) sürülüyor; bu V2'de VTA'dan kısayolla geliyor.",
   "figure": "V2-13.png",
-  "seconds": 0.4
+  "seconds": 1.6,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V2-07",
@@ -487,11 +486,13 @@
   "source": "Arnsten 2009; Yerkes & Dodson 1908",
   "how": "tasarımla",
   "status": "GEÇTİ",
-  "measured": "SSRT: düşük (LC hasarı) 393 ms, normal 226 ms, orta artış (atomoksetin) 196 ms, yüksek (stres) 440 ms",
+  "measured": "SSRT: düşük (LC hasarı) 401 ms, normal 232 ms, orta artış (atomoksetin) 220 ms, yüksek (stres) 461 ms",
   "criterion": "hem çok düşük hem çok yüksek noradrenalinde SSRT, en iyi düzeyden en az 20 ms uzun",
   "note": "Ters U biçimi prefrontal modele doğrudan konuldu; burada sınanan, durdurma davranışına doğru yansıması.",
   "figure": "V2-07.png",
-  "seconds": 298.7
+  "seconds": 851.8,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V2-08",
@@ -500,11 +501,13 @@
   "source": "Chamberlain ve ark. 2006",
   "how": "ayarlandı",
   "status": "GEÇTİ",
-  "measured": "SSRT 226 → 196 ms; normal tepki 532 → 527 ms",
+  "measured": "SSRT 232 → 220 ms; normal tepki 531 → 531 ms",
   "criterion": "SSRT en az 10 ms kısalır, normal tepki süresi 20 ms'den az değişir",
   "note": "Ters U'nun tepe noktası (ne_opt=1,4) bu bulguyu verecek biçimde normalin biraz üstüne kondu.",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 914.6,
+  "test_status": "GEÇTİ",
+  "test_measured": "SSRT 231 → 200 ms; normal tepki 530 → 529 ms"
  },
  {
   "id": "V2-04",
@@ -512,12 +515,14 @@
   "title": "Stres altında amaca yönelik davranıştan alışkanlığa kayış",
   "source": "Schwabe & Wolf 2009, 2010",
   "how": "ayarlandı",
-  "status": "GEÇTİ",
-  "measured": "kontrol: doyulan/değerli oranı 0.57, değerliye basma %63; stres: doyulan/değerli oranı 0.85, değerliye basma %52",
+  "status": "KALDI",
+  "measured": "kontrol: doyulan/değerli oranı 0.61, değerliye basma %57; stres: doyulan/değerli oranı 0.90, değerliye basma %50",
   "criterion": "stres oranı en az 0,2 artırır; değerli yiyeceğe basma %50'nin üstünde kalır",
-  "note": "Mekanizma: stres LC üzerinden noradrenalini yükseltiyor; bu prefrontal amaç değerlerini zayıflatıyor ve seçim kazancını düşürüyor. Yalnız test sırasındaki stres modellendi (Schwabe & Wolf 2010); eğitim öncesi stres (2009) henüz modelde etkisiz. Stres düzeyi 1 seçildi; 1,5'te seçim kazancı o kadar düşüyor ki değerli yiyeceğe basma da %49'a iniyordu.",
+  "note": "Mekanizma: stres LC üzerinden noradrenalini yükseltiyor; bu prefrontal amaç değerlerini zayıflatıyor ve seçim kazancını düşürüyor. Yalnız test sırasındaki stres modellendi (Schwabe & Wolf 2010); eğitim öncesi stres (2009) henüz modelde etkisiz. Stres düzeyi 1 seçildi; 1,5'te seçim kazancı o kadar düşüyor ki değerli yiyeceğe basma da %49'a iniyordu. V3'te striatumun girdisi hipokampustan gelmeye başlayınca stresli değerli basma %52'den %50'ye indi ve bulgu sınırın altında kaldı; fark, 30 kişi × 10 test denemesinin ölçüm gürültüsü (±3 puan) kadar. Eşik yeniden ayarlanmadı. Ayarlamada hiç kullanılmamış ayrı grupta stresli değerli basma %54 ve bulgu geçiyor; bu da farkın gürültüden geldiğini gösteriyor.",
   "figure": "V2-04.png",
-  "seconds": 0.9
+  "seconds": 6.7,
+  "test_status": "GEÇTİ",
+  "test_measured": "kontrol: doyulan/değerli oranı 0.60, değerliye basma %62; stres: doyulan/değerli oranı 0.90, değerliye basma %54"
  },
  {
   "id": "V2-06",
@@ -530,7 +535,9 @@
   "criterion": "serotonin azalınca k en az %30 artar",
   "note": "İnsan verisi karışık: Schweighofer ve ark. 2008 etki buldu, Crockett ve ark. 2010 bulamadı. Model, serotoninin gecikmeleri kısa hissettirdiği varsayımını kullanıyor (Doya 2002).",
   "figure": "V2-06.png",
-  "seconds": 0.3
+  "seconds": 0.5,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V2-03",
@@ -539,11 +546,13 @@
   "source": "Miyazaki ve ark. 2014, 2018",
   "how": "tasarımla",
   "status": "GEÇTİ",
-  "measured": "ödül gelmeyen denemelerde bekleme 7.4 → 8.6 s; ödüllü denemelerde ödüle kadar bekleme %100 / %100",
+  "measured": "ödül gelmeyen denemelerde bekleme 7.3 → 8.6 s; ödüllü denemelerde ödüle kadar bekleme %100 / %100",
   "criterion": "uyarım bekleme süresini en az 0,5 s uzatır; ödüllü denemelerin %90'ından fazlasında ödüle kadar beklenir",
   "note": "Serotoninin 'ödül gelecek' önsel inancını artırdığı varsayımı (Miyazaki ve ark. 2018) modele konuldu.",
   "figure": "V2-03.png",
-  "seconds": 13.5
+  "seconds": 35.4,
+  "test_status": "",
+  "test_measured": ""
  },
  {
   "id": "V2-09",
@@ -552,11 +561,13 @@
   "source": "McGaughy & Sarter 1995",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "isabet: 25 ms %41, 50 ms %88, 500 ms %100; yanlış alarm %10",
+  "measured": "isabet: 25 ms %39, 50 ms %90, 500 ms %100; yanlış alarm %10",
   "criterion": "isabet süreyle artar; yanlış alarm %30'un altında",
   "note": "Eşik ve sinyal kazancı, kabaca sıçan verisine (kısa sinyalde düşük, uzunda yüksek isabet) benzeyecek biçimde seçildi. Uzun sinyalde isabet %100'e dayanıyor; sıçanlarda yaklaşık %85-90.",
   "figure": "V2-09.png",
-  "seconds": 40.5
+  "seconds": 220.1,
+  "test_status": "GEÇTİ",
+  "test_measured": "isabet: 25 ms %40, 50 ms %89, 500 ms %100; yanlış alarm %9"
  },
  {
   "id": "V2-10",
@@ -565,11 +576,13 @@
   "source": "McGaughy & Sarter 1995; St. Peters ve ark. 2011",
   "how": "tasarımla",
   "status": "GEÇTİ",
-  "measured": "ortalama isabet %76 → %70; yanlış alarm %10 → %18",
+  "measured": "ortalama isabet %76 → %71; yanlış alarm %10 → %18",
   "criterion": "dikkat dağıtıcı ortalama isabeti en az 5 puan düşürür",
   "note": "Dikkat dağıtıcının hedefle işlem kaynağı için yarışması (bölücü normalleştirme) modele konuldu.",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "GEÇTİ",
+  "test_measured": "ortalama isabet %77 → %71; yanlış alarm %9 → %15"
  },
  {
   "id": "V2-11",
@@ -578,11 +591,13 @@
   "source": "McGaughy, Kaiser & Sarter 1996",
   "how": "kendiliğinden",
   "status": "GEÇTİ",
-  "measured": "ortalama isabet %76 → %43; yanlış alarm %10 → %10",
+  "measured": "ortalama isabet %76 → %44; yanlış alarm %10 → %10",
   "criterion": "isabet en az 20 puan düşer; yanlış alarm 10 puandan az değişir",
   "note": "",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "GEÇTİ",
+  "test_measured": "ortalama isabet %77 → %44; yanlış alarm %9 → %9"
  },
  {
   "id": "V2-12",
@@ -595,6 +610,248 @@
   "criterion": "dikkat dağıtıcıyla en az %10 artar",
   "note": "Prefrontal korteksin dikkat dağıtıcı varken bazal önbeyinden daha çok asetilkolin istemesi modele konuldu ('dikkat çabası').",
   "figure": null,
-  "seconds": 0.0
+  "seconds": 0.0,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-01",
+  "version": "V3",
+  "title": "Sönmeden sonra yeniden öğrenme ilk öğrenmeden hızlıdır (savings)",
+  "source": "Napier, Macrae & Kehoe 1992; Bouton 2004",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "0,35 düzeyine ilk öğrenmede 16.0, yeniden öğrenmede 2.0 deneme",
+  "criterion": "yeniden öğrenme, ilk öğrenmenin yarısından az deneme sürer",
+  "note": "Sönme eski bağı silmez: hipokampus sönmeyi yeni bir 'durum' olarak ayırır; ödül geri gelince eski durum yeniden seçilir.",
+  "figure": "V3-01.png",
+  "seconds": 6.1,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-02",
+  "version": "V3",
+  "title": "Sönmeden sonra zaman geçince tepkinin kendiliğinden geri dönmesi",
+  "source": "Pavlov 1927; Rescorla 2004",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "tepki: hemen 0.10, 1 gün 0.18, 7 gün 0.21 (öğrenme sonu 0.54)",
+  "criterion": "7 gün sonra tepki, hemen test edilene göre en az 0,05 yüksek; tam geri dönmez",
+  "note": "Sönme durumunun yakınlık üstünlüğü zamanla azalır (kuvvet yasası, Anderson & Schooler 1991); eski durum yeniden pay alır.",
+  "figure": "V3-02.png",
+  "seconds": 11.8,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-03",
+  "version": "V3",
+  "title": "Bağlam değişince sönmüş tepkinin geri gelmesi (ABA yenilenme)",
+  "source": "Bouton & Bolles 1979; Bouton 2004",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "A'da test 0.40, B'de test 0.09 (sönme sonu 0.09)",
+  "criterion": "öğrenme bağlamına (A) dönünce tepki, sönme bağlamındakinden en az 0,1 yüksek",
+  "note": "",
+  "figure": "V3-03.png",
+  "seconds": 11.9,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-09",
+  "version": "V3",
+  "title": "Hipokampus baskılanınca bağlam yenilenmesi kaybolur",
+  "source": "Corcoran & Maren 2001; Ji & Maren 2005",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "baskılı: A'da test 0.15 (sönme sonu 0.18); normal: 0.40",
+  "criterion": "baskılıda test tepkisi sönme sonundan en fazla 0,05 yüksek ve normalden en az 0,1 düşük",
+  "note": "Kaynaklarda tartışmalı: bazı lezyon çalışmaları (Wilson ve ark. 1995) yenilenmeyi korunmuş buldu; burada Corcoran & Maren'in geçici baskılama sonucu hedef alındı.",
+  "figure": "V3-09.png",
+  "seconds": 0.1,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-05",
+  "version": "V3",
+  "title": "Yer hücreleri: çoğu hücrenin ortamda tek bir ateşleme alanı vardır",
+  "source": "O'Keefe & Dostrovsky 1971; Wilson & McNaughton 1993",
+  "how": "ayarlandı",
+  "status": "GEÇTİ",
+  "measured": "yer hücrelerinin %99'i tek alanlı (ortanca alan 0.06 m²); küçük üç modüldeki grid hücrelerinin %100'i üç ve daha çok alanlı",
+  "criterion": "yer hücrelerinin %60'tan fazlası tek alanlı; girdi veren küçük üç modüldeki grid hücrelerinin %90'dan fazlası çok alanlı (büyük modüllerin aralığı havuzdan geniş)",
+  "note": "Ateşleme eşiği tek alan ile alan genişliği dengelensin diye seçildi (ayarlandı). Tek alan, farklı aralıklı grid modüllerinin yalnızca bir noktada üst üste binmesinden doğuyor (Solstad ve ark. 2006).",
+  "figure": "V3-05.png",
+  "seconds": 1.5,
+  "test_status": "GEÇTİ",
+  "test_measured": "yer hücrelerinin %100'i tek alanlı (ortanca alan 0.06 m²); küçük üç modüldeki grid hücrelerinin %100'i üç ve daha çok alanlı"
+ },
+ {
+  "id": "V3-06",
+  "version": "V3",
+  "title": "Grid hücreleri: altıgen düzende çok alan, modüller arası aralık oranı ~1,4",
+  "source": "Hafting ve ark. 2005; Stensola ve ark. 2012",
+  "how": "tasarımla",
+  "status": "GEÇTİ",
+  "measured": "modül aralıkları 0.35, 0.50, 0.71, 1.00, 1.42, 2.02 m (oran 1.42)",
+  "criterion": "ardışık modül aralıkları oranı 1,3-1,5; en küçük modülde hücrelerin %90'ından fazlası 6+ alanlı",
+  "note": "Grid deseni yapı gereği üç düzlem dalgasının toplamı olarak yazıldı; nasıl ortaya çıktığı sivri nöron aşamasına (V6) kaldı.",
+  "figure": "V3-06.png",
+  "seconds": 0.1,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-07",
+  "version": "V3",
+  "title": "Su labirentinde gizli platformun yerini öğrenme",
+  "source": "Morris 1984",
+  "how": "ayarlandı",
+  "status": "GEÇTİ",
+  "measured": "bulma süresi 1. gün 36 s, 5. gün 20 s; sınamada hedef çeyrekte %57",
+  "criterion": "5. gün süre 1. günün %60'ından az; sınamada hedef çeyrekte %35'ten fazla (şans %25). Yön doğru ama süre %80'in altında kalırsa KISMEN",
+  "note": "Yer hücreleri striatumdaki eleştirmen ve yön seçiciye girdi veriyor; dopamin hatası ikisini de eğitiyor (Foster, Morris & Dayan 2000). Yön öğrenme hızı bu göreve göre seçildi.",
+  "figure": "V3-07.png",
+  "seconds": 27.0,
+  "test_status": "GEÇTİ",
+  "test_measured": "bulma süresi 1. gün 40 s, 5. gün 20 s; sınamada hedef çeyrekte %37"
+ },
+ {
+  "id": "V3-08",
+  "version": "V3",
+  "title": "Hipokampus lezyonu su labirentinde yer öğrenmeyi bozar",
+  "source": "Morris ve ark. 1982",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "5. gün: lezyonlu 38 s, normal 20 s; sınamada hedef çeyrekte lezyonlu %25",
+  "criterion": "lezyonlunun 5. gün süresi normalin 1,5 katından fazla; hedef çeyrek tercihi yok (< %35)",
+  "note": "",
+  "figure": "V3-08.png",
+  "seconds": 0.1,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-04",
+  "version": "V3",
+  "title": "Unutma eğrisi: hızlı başlayıp yavaşlayan unutma (kuvvet yasası)",
+  "source": "Ebbinghaus 1885; Wixted & Ebbesen 1991; Murre & Dros 2015",
+  "how": "ayarlandı",
+  "status": "KISMEN",
+  "measured": "hatırlama: 0.33 sa 0.84, 1 sa 0.85, 8.8 sa 0.80, 24 sa 0.76, 48 sa 0.58, 144 sa 0.25, 744 sa 0.15; kuvvet R²=0.67, üstel R²=0.95; kaybın %12'i ilk gün",
+  "criterion": "eğri sürekli düşer, kuvvet yasası üstelden iyi uyar, 31 günde ilk değerin yarısının altına iner ama sıfıra inmez; biçim tutmazsa KISMEN",
+  "note": "Hipokampustaki izler her yeni deneyimle silikleşir (palimpsest); uykuda yeniden oynatılanlar yavaş öğrenen neokortekse geçer. Ebbinghaus'un kendi değerleri (tasarruf ölçüsü) burada doğrudan karşılaştırılmadı; yalnızca eğrinin biçimi hedeflendi. Silinme ve oynatma hızları bu eğri için seçildi.",
+  "figure": "V3-04.png",
+  "seconds": 175.5,
+  "test_status": "KISMEN",
+  "test_measured": "hatırlama: 0.33 sa 0.83, 1 sa 0.82, 8.8 sa 0.78, 24 sa 0.73, 48 sa 0.60, 144 sa 0.22, 744 sa 0.11; kuvvet R²=0.66, üstel R²=0.97; kaybın %15'i ilk gün"
+ },
+ {
+  "id": "V3-11",
+  "version": "V3",
+  "title": "Unutulmuş bir listeyi yeniden öğrenmek yeni bir listeden kolaydır",
+  "source": "Ebbinghaus 1885; Nelson 1978",
+  "how": "kendiliğinden",
+  "status": "KISMEN",
+  "measured": "tek zayıf tekrardan sonra: eski liste 0.32, yeni liste 0.21",
+  "criterion": "eski liste yeni listeden iki standart hatadan (0.11) fazla daha iyi; fark küçükse KISMEN",
+  "note": "Hatırlanamayan bilgi de neokorteksteki zayıf izlerde kalır; küçük bir tekrar onları eşiğin üstüne çıkarır.",
+  "figure": "V3-11.png",
+  "seconds": 0.1,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-10",
+  "version": "V3",
+  "title": "Öğrenme eğrisi: tekrarla artan, giderek yavaşlayan kazanç",
+  "source": "Ebbinghaus 1885; Newell & Rosenbloom 1981",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "tekrar başına hatırlama: 0.37, 0.59, 0.67, 0.73, 0.78, 0.78",
+  "criterion": "eğri düşmeden artar, son değer ilkinden en az 0,3 yüksek, kazanç sonlara doğru küçülür",
+  "note": "",
+  "figure": "V3-10.png",
+  "seconds": 6.6,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-12",
+  "version": "V3",
+  "title": "Öğrendikten sonra uyumak, aynı süre uyanık kalmaktan daha iyi korur",
+  "source": "Jenkins & Dallenbach 1924; Gais, Lucas & Born 2006",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "uyku sonrası 0.76, uyanıklık sonrası 0.68",
+  "criterion": "uyku sonrası en az 0,05 daha iyi",
+  "note": "Modelde fark iki yoldan geliyor: uykuda yeni deneyim kaydedilmez (araya girme yok) ve yeniden oynatma neokortekse aktarır.",
+  "figure": "V3-12.png",
+  "seconds": 44.8,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-13",
+  "version": "V3",
+  "title": "Hipokampus hasarında eski anılar yenilerden iyi korunur (Ribot gradyanı)",
+  "source": "Ribot 1881; Scoville & Milner 1957; Squire & Alvarez 1995",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "hasarlı: 7 gün 0.24, 1 gün 0.22, 1 saat 0.00; sağlam: 7 gün 0.24, 1 gün 0.37, 1 saat 0.65",
+  "criterion": "hasarlıda 7 gün önceki liste 1 saat öncekinden en az 0,05 iyi; 1 saat önceki neredeyse tamamen kayıp (< 0,1)",
+  "note": "İnsanda gradyan yıllara yayılır; burada aktarım hızlı ayarlandığı için günler içinde görünüyor. Zaman ölçeği tutturulmadı.",
+  "figure": "V3-13.png",
+  "seconds": 36.7,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-14",
+  "version": "V3",
+  "title": "Hipokampus hasarında yeni olay öğrenilemez, alışkanlık öğrenmesi sürer",
+  "source": "Scoville & Milner 1957; Knowlton, Mangels & Squire 1996",
+  "how": "kendiliğinden",
+  "status": "GEÇTİ",
+  "measured": "kelime çifti: sağlam 0.72, hasarlı 0.00; iyi seçenek: sağlam %97, hasarlı %97",
+  "criterion": "hasarlıda yeni çift hatırlama < 0,1; seçim öğrenmesi %75 üstü ve sağlamdan farkı 10 puandan az",
+  "note": "Knowlton ve ark. olasılıksal sınıflama görevini kullandı; burada aynı striatum yolunu ölçen iki seçenekli ödül görevi kullanıldı.",
+  "figure": "V3-14.png",
+  "seconds": 4.8,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-15",
+  "version": "V3",
+  "title": "Aralıklı tekrar, toplu tekrardan daha kalıcıdır",
+  "source": "Ebbinghaus 1885; Cepeda ve ark. 2006",
+  "how": "kendiliğinden",
+  "status": "KALDI",
+  "measured": "toplu 0.28, aralıklı 0.27",
+  "criterion": "aralıklı tekrar en az 0,05 daha iyi",
+  "note": "",
+  "figure": "V3-15.png",
+  "seconds": 71.9,
+  "test_status": "",
+  "test_measured": ""
+ },
+ {
+  "id": "V3-16",
+  "version": "V3",
+  "title": "Uykuda asetilkolin yükselirse olay belleğinin pekişmesi bozulur",
+  "source": "Gais & Born 2004; Hasselmo 1999",
+  "how": "kendiliğinden",
+  "status": "KALDI",
+  "measured": "ertesi sabah: plasebo 0.72, fizostigmin 0.72; 6 gün sonra: plasebo 0.35, fizostigmin 0.32",
+  "criterion": "ertesi sabah plasebo en az 0,05 daha iyi (Gais & Born'un ölçtüğü an); yalnızca 6 gün sonra fark varsa KISMEN",
+  "note": "Asetilkolin hem yeniden oynatma olaylarını (keskin dalga) hem CA3 geri beslemesini bastırıyor. Modelde ertesi sabah hatırlama hâlâ hipokampustan geldiği için oynatma kaybı ancak hipokampus izi silindikten sonra görünüyor.",
+  "figure": "V3-16.png",
+  "seconds": 74.3,
+  "test_status": "",
+  "test_measured": ""
  }
 ]
