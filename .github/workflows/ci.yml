@@ -9,7 +9,43 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch cancels the older, still-running run, so
+# minutes are not spent on results nobody will read.
+concurrency:
+  group: mozaik-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  kapsam:
+    name: Hangi işler gerekli
+    runs-on: ubuntu-latest
+    outputs:
+      formul: ${{ steps.k.outputs.formul }}
+      bio: ${{ steps.k.outputs.bio }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # On main pushes and manual runs everything runs. In a pull request the
+      # 50-minute formula-model job runs only when formula code changed, and
+      # the biological job only when the biological layer changed.
+      - id: k
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "formul=true" >> "$GITHUB_OUTPUT"; echo "bio=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only "$BASE" HEAD)
+          echo "$files"
+          f=false; b=false
+          # holdout.py also holds the biological tuned list, so it alone does
+          # not trigger the formula job; main pushes still run everything.
+          echo "$files" | grep -v '^mozaik/validation/holdout\.py$' | grep -Eq '^mozaik/(core|regions|circuits|tasks|validation)/|^requirements\.txt$' && f=true
+          echo "$files" | grep -Eq '^mozaik/bio/|^mozaik/validation/holdout\.py$|^requirements\.txt$' && b=true
+          echo "formul=$f" >> "$GITHUB_OUTPUT"; echo "bio=$b" >> "$GITHUB_OUTPUT"
+
   testler:
     name: Birim testleri
     runs-on: ubuntu-latest
@@ -24,6 +60,8 @@ jobs:
 
   dogruluk:
     name: Doğruluk (bilinen bulgular)
+    needs: kapsam
+    if: needs.kapsam.outputs.formul == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -111,6 +149,8 @@ jobs:
 
   biyolojik:
     name: Biyolojik katman bulguları
+    needs: kapsam
+    if: needs.kapsam.outputs.bio == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

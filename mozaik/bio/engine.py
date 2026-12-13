@@ -31,6 +31,8 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
+import zlib
+
 import numpy as np
 
 E_EXC, E_INH = 0.0, -80.0
@@ -210,7 +212,13 @@ class Modulator:
 
 class Network:
     def __init__(self, seed=0, dt=1.0):
+        # Every population and projection draws from its own random stream,
+        # derived from the network seed and its own name, so adding or
+        # removing one part leaves every other part's wiring, initial state and
+        # noise unchanged (KARARLAR #81). ``rng`` remains for task-level draws.
+        self.seed = int(seed)
         self.rng = np.random.default_rng(seed)
+        self._stream_names = {}
         self.dt = dt
         self.pops: Dict[str, Population] = {}
         self.projs: List[Projection] = []
@@ -228,6 +236,14 @@ class Network:
         self.plasticity = True     # switch learning off (e.g. while setting baseline rates)
 
     # ------------------------------------------------------------------ build
+    def stream(self, kind: str, name: str):
+        """A random generator owned by one named part of the network."""
+        key = f"{kind}:{name}"
+        k = self._stream_names.get(key, 0)
+        self._stream_names[key] = k + 1
+        tag = key if k == 0 else f"{key}#{k}"      # a second projection with the same name gets its own stream
+        return np.random.default_rng([self.seed % (1 << 63), zlib.crc32(tag.encode("utf-8"))])
+
     def add(self, pop: Population) -> Population:
         assert not self.finalized
         pop.net = self
@@ -241,7 +257,7 @@ class Network:
         assert not self.finalized
         pr = Projection(self.pops[pre], self.pops[post], name=kw.pop("name", f"{pre}->{post}"), **kw)
         pr.net = self
-        rows, cols, vals = pr.sample(self.rng)
+        rows, cols, vals = pr.sample(self.stream("proj", pr.name))
         pr.topographic = None
         self._pending.append((pr, rows + pr.post.offset, cols + pr.pre.offset, vals))
         self.projs.append(pr)
@@ -305,12 +321,19 @@ class Network:
         o = np.argsort(self.pl_post, kind="stable")
         self.pl_by_post, self.pl_post_ptr = o, np.searchsorted(self.pl_post[o], np.arange(N + 1))
         self.pl_pre_ptr = np.searchsorted(self.pl_pre, np.arange(N + 1))   # pl sorted by pre already
+        self._init_rng = {p.name: self.stream("init", p.name) for p in self.pops.values()}
+        self._noise_rng = {p.name: self.stream("noise", p.name) for p in self.pops.values()}
+        self._noise_block = 500
+        self._noise_buf = np.zeros((self._noise_block, N))
+        self._noise_i = self._noise_block
         self.finalized = True
         self.reset()
 
     def reset(self):
         N = self.N
-        self.v = self.c + self.rng.uniform(0, 10, N)
+        self.v = self.c.copy()
+        for p in self.pops.values():
+            self.v[p.sl] += self._init_rng[p.name].uniform(0, 10, p.n)
         self.u = self.b * self.v
         self.g = np.zeros((len(SYN_TYPES), N))
         self.buf[:] = 0.0
@@ -334,7 +357,12 @@ class Network:
         g += self.buf[slot]
         self.buf[slot] = 0.0
         v = self.v
-        I = self.bias + self.ext + self.noise * self.rng.standard_normal(self.N)
+        if self._noise_i >= self._noise_block:      # refill per population, in blocks (cheap)
+            for p in self.pops.values():
+                self._noise_buf[:, p.sl] = self._noise_rng[p.name].standard_normal((self._noise_block, p.n))
+            self._noise_i = 0
+        I = self.bias + self.ext + self.noise * self._noise_buf[self._noise_i]
+        self._noise_i += 1
         mg = 1.0 / (1.0 + np.exp(-0.062 * v) * (1.0 / 3.57))
         gE = g[0] + g[1] * mg
         gI = g[2] + g[3]

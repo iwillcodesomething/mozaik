@@ -460,8 +460,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=NE_DEADZONE, tau_level=NE_TAU_LEVEL)
     net.da_gain = da_gain
     net.reset()
-    grng = np.random.default_rng(seed + 7919)
-    gains = {name: grng.uniform(1 - INPUT_SPREAD, 1 + INPUT_SPREAD, net.pops[name].n)
+    gains = {name: net.stream("gain", name).uniform(1 - INPUT_SPREAD, 1 + INPUT_SPREAD, net.pops[name].n)
              for name in ["LH"] + [f"TH_sens_{k}" for k in range(N_STIM)]}
     sk = Skeleton(net, scale, chains, gains)
     for name in lesion:
