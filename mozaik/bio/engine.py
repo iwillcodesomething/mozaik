@@ -211,7 +211,7 @@ class Modulator:
 
 
 class Network:
-    def __init__(self, seed=0, dt=1.0):
+    def __init__(self, seed=0, dt=1.0, fan_scale=1.0):
         # Every population and projection draws from its own random stream,
         # derived from the network seed and its own name, so adding or
         # removing one part leaves every other part's wiring, initial state and
@@ -220,6 +220,12 @@ class Network:
         self.rng = np.random.default_rng(seed)
         self._stream_names = {}
         self.dt = dt
+        # When every population is ``fan_scale`` times larger, every neuron
+        # gets ``fan_scale`` times more inputs (connection probabilities stay
+        # the same). Weights, their ceilings and learning rates are divided by
+        # the same factor so the mean input per neuron, and the relative size
+        # of each learning step, stay as tuned (KARARLAR #83).
+        self.fan_scale = float(fan_scale)
         self.pops: Dict[str, Population] = {}
         self.projs: List[Projection] = []
         self._pending = []
@@ -255,6 +261,12 @@ class Network:
 
     def connect(self, pre, post, **kw) -> Projection:
         assert not self.finalized
+        f = self.fan_scale
+        if f != 1.0:
+            w = kw.get("w", 0.05)
+            kw["w_max"] = (kw.get("w_max") or 3.0 * w) / f
+            kw["w"] = w / f
+            kw["lr"] = kw.get("lr", 0.0) / f
         pr = Projection(self.pops[pre], self.pops[post], name=kw.pop("name", f"{pre}->{post}"), **kw)
         pr.net = self
         rows, cols, vals = pr.sample(self.stream("proj", pr.name))

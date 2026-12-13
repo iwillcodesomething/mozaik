@@ -36,8 +36,11 @@ def target(name):
     return None if best is None else TARGETS[best]
 
 
+SCALE = 1.0
+
+
 def measure(seed=0, ms=2000, warm=300):
-    sk = S.build_skeleton(seed=seed)
+    sk = S.build_skeleton(seed=seed, scale=SCALE)
     sk.net.plasticity = False
     net = sk.net
     for _ in range(warm):
@@ -49,16 +52,30 @@ def measure(seed=0, ms=2000, warm=300):
     return {n: cnt[p.sl].mean() * 1000.0 / ms for n, p in net.pops.items()}
 
 
-def main(iters=12):
-    bias = {k: v[3] for k, v in S._pop_table(1.0).items()}   # start from the current file
+def main(iters=int(sys.argv[sys.argv.index("--iters") + 1]) if "--iters" in sys.argv else 12):
+    """``--scale S``: tune a larger network (S times the neurons, S times the
+    inputs per neuron) so that every population rests at the rate the scale-1
+    network has now (measured here with the same seeds), not at the published
+    targets: then the only difference between the two networks is their size.
+    Writes mozaik/bio/rates_sS.json."""
+    global SCALE
+    match = None
+    if "--scale" in sys.argv:
+        r0, r1 = measure(seed=0), measure(seed=1)
+        match = {n: 0.5 * (r0[n] + r1[n]) for n in r0}
+        SCALE = float(sys.argv[sys.argv.index("--scale") + 1])
+    bias = {k: v[3] for k, v in S._pop_table(SCALE).items()}   # start from the current file
     for it in range(iters):
-        S.RATE_BIAS.update(bias)
+        if SCALE == 1.0:
+            S.RATE_BIAS.update(bias)
+        else:
+            S._rates_for = lambda s, b=bias: {**S.RATE_BIAS, **b}
         r0, r1 = measure(seed=0), measure(seed=1)
         rates = {n: 0.5 * (r0[n] + r1[n]) for n in r0}
         err = 0.0
-        gain = 0.4 if it < 6 else 0.2
+        gain = (0.4 if it < 6 else 0.2) if match is None else (0.25 if it < 6 else 0.1)
         for n, r in rates.items():
-            t = target(n)
+            t = target(n) if match is None else (match[n] if match[n] > 0.2 else None)
             if t is None:
                 continue
             e = np.log((t + 0.5) / (r + 0.5))
@@ -71,12 +88,16 @@ def main(iters=12):
     for k, v in bias.items():
         groups.setdefault(re.sub(r"_\d+$", "", k), []).append(v)
     bias = {k: float(np.mean(groups[re.sub(r"_\d+$", "", k)])) for k in bias}
-    S.RATE_BIAS.update(bias)
+    if SCALE == 1.0:
+        S.RATE_BIAS.update(bias)
+    else:
+        S._rates_for = lambda s, b=bias: {**S.RATE_BIAS, **b}
     rates = measure(seed=0)
     check = measure(seed=2)
     for n in rates:
         print(f"{n:14s} {rates[n]:6.1f}  (other seed {check[n]:6.1f}, target {target(n)})  bias {bias[n]:.2f}")
-    json.dump({k: round(v, 3) for k, v in bias.items()}, open("mozaik/bio/rates.json", "w"), indent=1)
+    out = "mozaik/bio/rates.json" if SCALE == 1.0 else f"mozaik/bio/rates_s{SCALE:g}.json"
+    json.dump({k: round(v, 3) for k, v in bias.items()}, open(out, "w"), indent=1)
 
 
 if __name__ == "__main__":

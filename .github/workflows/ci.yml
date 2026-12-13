@@ -152,12 +152,12 @@ jobs:
     needs: kapsam
     if: needs.kapsam.outputs.bio == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
         grup: [ayar, ayri]
-        parca: [0, 1, 2, 3, 4, 5]
+        parca: [0, 1, 2, 3, 4, 5, 6, 7, 8]
     env:
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
@@ -169,15 +169,16 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      # The (task, subject) jobs are spread over 12 runners (6 per seed group)
-      # so twelve subjects per task finish in about the time two used to.
+      # The (task, subject) jobs are spread over 18 runners (9 per seed group).
+      # The network is the 10,950-neuron one (scale 3, KARARLAR #83), about
+      # four times slower per subject than the 3,650-neuron one.
       - name: İşlerin bu parçasını çalıştır
         env:
           GRUP: ${{ matrix.grup }}
           PARCA: ${{ matrix.parca }}
         run: |
           extra=""; [ "$GRUP" = "ayri" ] && extra="--ayri-grup"
-          python -m mozaik.bio.bulgular $extra --denek "$DENEK" --parca "$PARCA/6" --out "out/parca-$GRUP"
+          python -m mozaik.bio.bulgular $extra --denek "$DENEK" --parca "$PARCA/9" --out "out/parca-$GRUP"
       - uses: actions/upload-artifact@v4
         with:
           name: bio-parca-${{ matrix.grup }}-${{ matrix.parca }}

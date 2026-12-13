@@ -42,7 +42,7 @@
     <div class="row" style="justify-content:space-between">
       <div class="row"><button id="play" class="act">Durdur</button>
         <select id="speed"><option value="0.25">0,25×</option><option value="1" selected>gerçek zaman</option><option value="4">4×</option><option value="16">16×</option></select></div>
-      <div class="muted">beyin saati: <span id="clock">0</span> sn</div>
+      <div class="muted">beyin saati: <span id="clock">0</span> sn · <span id="realrate"></span></div>
     </div>
     <canvas id="raster" height="560"></canvas>
     <div class="muted">Son 2 saniye. Satırlar bölgeler; her bölgeden birkaç nöron gösteriliyor.</div>
@@ -62,7 +62,7 @@
 <script>
 const D = /*__DATA__*/null;
 // ---------------------------------------------------------------- engine
-let N, S, POST, W, DEL, PROJ, PREPTR, STYPE, SNMDA, NT = 4, DMAX;
+let N, S, POST, W, DEL, PROJ, PREPTR, STYPE, SNMDA, NT = 4, DMAX, TOT, OFF, OFFN, NMF;
 let V, U, A, B, C, Dd, BIAS, NOISE, G, BUF, REFR, TRACE, RATE, EXT, LES, SPK;
 let CA, CAD = Math.exp(-1 / 100), PLSOFT;
 let PL, PLLR, PLHEBB, PLWMAX, PLPRE, PLDEC, PLMOD, PLRELAX, PLCATH, PLW0, ELIG, PLPOST, PLBYPOST, PLPOSTPTR, PLPREPTR, PLPREIDX;
@@ -83,8 +83,15 @@ async function unpack() {
   const buf = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
   N = D.N; S = D.S; let o = 0;
   const take = (T, n, bytes) => { const a = new T(buf.slice(o, o + n * bytes)); o += n * bytes; return a; };
-  POST = take(Uint16Array, S, 2); W = take(Float32Array, S, 4); DEL = take(Uint8Array, S, 1);
-  PROJ = take(Uint16Array, S, 2); PREPTR = take(Uint32Array, N + 1, 4);
+  // compact form: target steps per presynaptic neuron, one-byte weights,
+  // one-byte projection index (delay and weight scale come from the projection)
+  const stp = take(Uint16Array, S, 2), q = take(Uint8Array, S, 1), pj = take(Uint8Array, S, 1);
+  PREPTR = take(Uint32Array, N + 1, 4);
+  POST = new Uint16Array(S); W = new Float32Array(S); DEL = new Uint8Array(S); PROJ = new Uint16Array(S);
+  for (let i = 0; i < N; i++) { let p = 0;
+    for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) { p = (k === PREPTR[i]) ? stp[k] : p + stp[k]; POST[k] = p; } }
+  for (let k = 0; k < S; k++) { const pr = D.projs[pj[k]]; PROJ[k] = pj[k]; DEL[k] = pr.delay;
+    W[k] = pr.w * (0.75 + 0.5 * q[k] / 255); }
   W0all = new Float32Array(W);
 }
 function setup() {
@@ -96,7 +103,11 @@ function setup() {
   STYPE = new Uint8Array(D.projs.length); SNMDA = new Float32Array(D.projs.length);
   D.projs.forEach((p, k) => { STYPE[k] = synId[p.syn]; SNMDA[k] = p.nmda; });
   DMAX = 0; for (let k = 0; k < S; k++) if (DEL[k] > DMAX) DMAX = DEL[k]; DMAX += 1;
-  G = new Float64Array(NT * N); BUF = new Float32Array(DMAX * NT * N);
+  G = new Float64Array(NT * N); BUF = new Float32Array(DMAX * NT * N); TOT = DMAX * NT * N;
+  // where each synapse lands in the delay ring, relative to the current slot
+  OFF = new Int32Array(S); OFFN = new Int32Array(S); NMF = new Float32Array(S);
+  for (let k = 0; k < S; k++) { const pj = PROJ[k];
+    OFF[k] = (DEL[k] * NT + STYPE[pj]) * N + POST[k]; OFFN[k] = (DEL[k] * NT + 1) * N + POST[k]; NMF[k] = SNMDA[pj]; }
   REFR = new Float32Array(N); TRACE = new Float64Array(N); CA = new Float64Array(N); RATE = new Float64Array(N); EXT = new Float64Array(N);
   LES = new Uint8Array(N); SPK = new Uint8Array(N);
   // plasticity
@@ -137,7 +148,7 @@ function signal(m) { const x = (m.level - m.baseline) / m.tonic, xd = (m.level_d
   return m.gain * y + m.offset; }
 const fired = new Int32Array(100000);
 function step() {
-  const slot = t % DMAX, base = slot * NT * N;
+  const slot = t % DMAX, base = slot * NT * N, refr = D.refractory, aP = D.a_plus, aM = D.a_minus;
   for (let q = 0; q < NT * N; q++) { G[q] += BUF[base + q]; BUF[base + q] = 0; }
   let nf = 0;
   for (let i = 0; i < N; i++) {
@@ -152,7 +163,7 @@ function step() {
     for (let h = 0; h < 2; h++) { v = (v + 0.5 * (0.04 * v * v + 5 * v + 140 - u + I + Isyn)) / (1 + 0.5 * Gt); if (v > 35) v = 35; }
     let un = u + A[i] * (B[i] * v - u);
     REFR[i] -= 1;
-    if (v >= 30) { v = C[i]; un += Dd[i]; SPK[i] = 1; fired[nf++] = i; REFR[i] = D.refractory; TRACE[i] = TRACE[i] * TRD + 1; }
+    if (v >= 30) { v = C[i]; un += Dd[i]; SPK[i] = 1; fired[nf++] = i; REFR[i] = refr; TRACE[i] = TRACE[i] * TRD + 1; }
     else { SPK[i] = 0; TRACE[i] *= TRD; }
     V[i] = v; U[i] = un;
     RATE[i] += (SPK[i] * 1000 - RATE[i]) / 50; EXT[i] = 0;
@@ -163,15 +174,15 @@ function step() {
   let newPre = null;
   for (let f = 0; f < nf; f++) {
     const i = fired[f];
-    for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) {
-      const pj = PROJ[k], sl = (t + DEL[k]) % DMAX, post = POST[k];
-      BUF[(sl * NT + STYPE[pj]) * N + post] += W[k];
-      if (SNMDA[pj] > 0) BUF[(sl * NT + 1) * N + post] += W[k] * SNMDA[pj];
+    for (let k = PREPTR[i], e = PREPTR[i + 1]; k < e; k++) {
+      let x = base + OFF[k]; if (x >= TOT) x -= TOT;
+      BUF[x] += W[k];
+      const nm = NMF[k]; if (nm > 0) { let y = base + OFFN[k]; if (y >= TOT) y -= TOT; BUF[y] += W[k] * nm; }
     }
     if (plOn) {
-      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (PLPRE[j] !== 1) ELIG[j] += D.a_plus * TRACE[PLPREIDX[j]] * (PLPRE[j] === 2 ? Math.max(CA[i] - PLCATH[j], 0) : 1); }
+      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (PLPRE[j] !== 1) ELIG[j] += aP * TRACE[PLPREIDX[j]] * (PLPRE[j] === 2 ? Math.max(CA[i] - PLCATH[j], 0) : 1); }
       for (let j = PLPREPTR[i]; j < PLPREPTR[i + 1]; j++) {
-        if (PLPRE[j] === 1) { (newPre || (newPre = [])).push(j); } else if (PLPRE[j] === 0) ELIG[j] -= D.a_minus * TRACE[PLPOST[j]]; }
+        if (PLPRE[j] === 1) { (newPre || (newPre = [])).push(j); } else if (PLPRE[j] === 0) ELIG[j] -= aM * TRACE[PLPOST[j]]; }
     }
   }
   if (newPre) preHist[t % D.pre_lag] = newPre;
@@ -180,8 +191,12 @@ function step() {
     const r = c / m.p.n * 1000; m.level += (r - m.level) / (m.tau_level || 20); m.level_dip += (r - m.level_dip) / (m.tau_dip || m.tau_level || 20); m.baseline += (r - m.baseline) / m.tau_tonic; }
   if (plOn && t % D.every === 0) {
     const sig = modNames.map(n => MODS[n] ? signal(MODS[n]) : 0);
-    for (let j = 0; j < PL.length; j++) { const k = PL[j]; const mod = PLHEBB[j] ? 1 : sig[PLMOD[j]];
-      let dw = PLLR[j] * mod * ELIG[j] * D.every;
+    const ev = D.every;
+    for (let j = 0, L = PL.length; j < L; j++) { const mod = PLHEBB[j] ? 1 : sig[PLMOD[j]];
+      // no learning signal and no drift back: only the eligibility fades
+      if (mod === 0 && PLRELAX[j] === 0) { ELIG[j] *= PLDEC[j]; continue; }
+      const k = PL[j];
+      let dw = PLLR[j] * mod * ELIG[j] * ev;
       if (PLSOFT[j]) dw *= dw > 0 ? (PLWMAX[j] - W[k]) / PLWMAX[j] : W[k] / PLWMAX[j];
       let w = W[k] + dw + PLRELAX[j] * (PLW0[j] - W[k]);
       W[k] = w < 0 ? 0 : (w > PLWMAX[j] ? PLWMAX[j] : w); ELIG[j] *= PLDEC[j]; }
@@ -299,17 +314,25 @@ function drawDA() {
   const mx = 40; for (let x = 0; x < WIN; x += 4) { const v = daHist[(daPos + x) % WIN]; const px = x / WIN * w, py = h - 4 - Math.min(v, mx) / mx * (h - 8); x ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
   ctx.stroke(); ctx.fillStyle = fg; ctx.globalAlpha = .6; ctx.font = `${10 * devicePixelRatio}px system-ui`; ctx.fillText("40 Hz", 2, 12 * devicePixelRatio); ctx.globalAlpha = 1;
 }
-let running = true, speed = 1, last = performance.now(), acc = 0, daSmooth = 4;
+let running = true, speed = 1, last = performance.now(), acc = 0, daSmooth = 4, stepsThisFrame = 0;
+const rr = { ms: 0, steps: 0 };
 function frame(now) {
   const dt = Math.min(100, now - last); last = now;
+  stepsThisFrame = 0;
   if (running) { acc += dt * speed; let n = 0; const t0 = performance.now();
-    while (acc >= 1 && performance.now() - t0 < 40) { taskStep(); step(); taskAfter(); acc -= 1; n++;
+    while (acc >= 1 && performance.now() - t0 < 40) { taskStep(); step(); taskAfter(); acc -= 1; n++; stepsThisFrame++;
       for (let f = 0; f < N; f++) {} // keep simple
       const dp = pop.VTA_DA; let c = 0; for (let i = dp.offset; i < dp.offset + dp.n; i++) c += SPK[i];
       daSmooth += (c / dp.n * 1000 - daSmooth) / 20; daHist[daPos] = daSmooth; daPos = (daPos + 1) % WIN;
       for (let i = 0; i < N; i++) if (SPK[i] && rowOf[i] >= 0) rasterPts.push([t, rowOf[i]]); }
     if (acc > 200) acc = 0; }
   drawRaster(); drawDA(); $("clock").textContent = (t / 1000).toFixed(1);
+  // how fast this device really runs the brain (10,950 neurons are heavy for
+  // a phone: below 100 % the page shows the brain in slow motion)
+  rr.ms += dt; rr.steps += running ? stepsThisFrame : 0;
+  if (rr.ms > 2000) { const pct = Math.round(100 * rr.steps / rr.ms);
+    $("realrate").textContent = running ? (pct >= 98 ? "gerçek zamanda" : "bu cihazda gerçek zamanın %" + pct + "'i (ağır çekim)") : "";
+    rr.ms = 0; rr.steps = 0; }
   requestAnimationFrame(frame);
 }
 async function main() {

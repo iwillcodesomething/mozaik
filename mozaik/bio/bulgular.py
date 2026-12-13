@@ -17,6 +17,14 @@ import numpy as np
 
 from mozaik.bio import tasks as T
 from mozaik.bio.skeleton import build_skeleton
+
+# Network scale: 3 = 10,950 neurons, ~1.2 million synapses (H1, KARARLAR #83);
+# 1 = the earlier 3,650-neuron network. Set with --olcek or MOZAIK_OLCEK.
+OLCEK = float(os.environ.get("MOZAIK_OLCEK", "3"))
+
+
+def _build(**kw):
+    return build_skeleton(scale=OLCEK, **kw)
 from mozaik.bio.olcutler import KURALLAR, describe, holds
 
 GECTI, KISMEN, KALDI = "✅ GEÇTİ", "🟡 KISMEN", "❌ KALDI"
@@ -46,8 +54,8 @@ def _pavlov_dip(sk):
 def pavlov_subject(seed, n_trials=100, n_ext=30):
     o = {}
     # control: the same probe on an untrained brain (no expectation yet)
-    o["naive"] = _pavlov_dip(_warm(build_skeleton(seed=seed)))
-    sk = _warm(build_skeleton(seed=seed))
+    o["naive"] = _pavlov_dip(_warm(_build(seed=seed)))
+    sk = _warm(_build(seed=seed))
     r = T.pavlov(sk, n_trials=n_trials)
     cue, rew, b = map(np.array, (r.da_cue, r.da_reward, r.da_base))
     o["first_rew"] = rew[0] - b[0]
@@ -112,7 +120,7 @@ def pavlov_rows(subs):
 def probability_subject(seed, n_per=60, ps=PROB_PS):
     """Fiorillo 2003: four cues predict reward with different probabilities,
     trials interleaved."""
-    sk = _warm(build_skeleton(seed=seed))
+    sk = _warm(_build(seed=seed))
     rng = np.random.default_rng(seed + 31)
     order = np.repeat(np.arange(len(ps)), n_per)
     rng.shuffle(order)
@@ -146,7 +154,7 @@ def probability_rows(subs, ps=PROB_PS):
 
 
 def bandit_subject(seed, n_trials=100, reversal=True, n_after=80):
-    sk = _warm(build_skeleton(seed=seed))
+    sk = _warm(_build(seed=seed))
     r = T.bandit(sk, (0.8, 0.2), n_trials=n_trials)
     c1, r1 = r.choices, r.rewards
     o = {}
@@ -201,7 +209,7 @@ def bandit_rows(subs):
 
 
 def fear_subject(seed, n_train=12, n_ext=30):
-    sk = _warm(build_skeleton(seed=seed))
+    sk = _warm(_build(seed=seed))
     sk.net.plasticity = False
     o = {"pre_p": T.fear_trial(sk, stim=2)[0]}
     sk.net.plasticity = True
@@ -273,7 +281,7 @@ def stop_subject(seed, n_go=20, ssds=STOP_SSDS, n_per=4):
     two-machine task with a sure machine, which action the go stimulus
     calls for; then plasticity is switched off and go and stop trials are
     mixed. V1-23 halves the right IFG -> STN pathway in the same brain."""
-    sk = _warm(build_skeleton(seed=seed))
+    sk = _warm(_build(seed=seed))
     T.bandit(sk, (1.0, 0.0), n_trials=60)
     sk.net.plasticity = False
     rng = np.random.default_rng(seed + 7)
@@ -501,10 +509,14 @@ def main():
     ap.add_argument("--ayri-grup", action="store_true",
                     help="ayarda hiç kullanılmamış ayrı tohum grubu (holdout.TEST_OFFSET)")
     ap.add_argument("--denek", type=int, default=0, help="her görevde denek sayısı (ör. 12)")
+    ap.add_argument("--olcek", type=float, default=None, help="ağ ölçeği (3 = 10.950 nöron, 1 = eski 3.650)")
     ap.add_argument("--parca", default="", help="i/n: işlerin yalnız bu parçasını çalıştır, sonucu kaydet")
     ap.add_argument("--birlestir", nargs="*", default=None,
                     help="--parca ile kaydedilmiş sonuç dosyalarını birleştirip tabloyu yap")
     a = ap.parse_args()
+    global OLCEK
+    if a.olcek is not None:
+        OLCEK = a.olcek
     groups = plan(a.quick, a.ayri_grup, a.denek or None)
     if a.parca:
         import pickle

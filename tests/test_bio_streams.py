@@ -51,3 +51,19 @@ def test_interval_rules_cover_every_bio_finding():
     assert holds((">", 0.0), 0.1, 0.5) and not holds((">", 0.0), -0.1, 0.5)
     assert holds(("aralik", 150, 300), 160, 290) and not holds(("aralik", 150, 300), 140, 290)
     assert not holds(("<", 0.2), float("nan"), 0.1)
+
+
+def test_big_network_size_and_input():
+    """H1: scale 3 has at least 10,000 neurons and about a million synapses,
+    and each neuron's summed input weight per projection stays as at scale 1."""
+    from mozaik.bio import skeleton as S
+    small, big = S.build_skeleton(seed=5), S.build_skeleton(seed=5, scale=3.0)
+    assert big.net.N >= 10_000
+    assert len(big.net.sw) >= 1_000_000
+    for name in ("CTX_sens_0->PFC", "PFC->STR_D1_0", "VS->VP"):
+        ps = {p.name: p for p in small.net.projs}.get(name)
+        pb = {p.name: p for p in big.net.projs}.get(name)
+        if ps is None or pb is None:
+            continue
+        per_post = lambda p: p.weights.sum() / p.post.n
+        assert abs(per_post(pb) / per_post(ps) - 1.0) < 0.1

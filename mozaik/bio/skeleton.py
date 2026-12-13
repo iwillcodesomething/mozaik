@@ -114,10 +114,24 @@ if os.path.exists(_RATES_FILE):
     RATE_BIAS.update(json.load(open(_RATES_FILE)))
 
 
+def _rates_for(s):
+    """Tonic inputs for network scale ``s``. A larger network gives each neuron
+    more, weaker inputs, so input fluctuations shrink and the tonic input that
+    keeps resting rates unchanged differs: tools/tune_bio_rates.py --scale
+    writes one file per scale (rates_s3.json etc.)."""
+    if s == 1.0:
+        return RATE_BIAS
+    f = os.path.join(os.path.dirname(__file__), f"rates_s{s:g}.json")
+    if not os.path.exists(f):
+        return RATE_BIAS
+    return {**RATE_BIAS, **json.load(open(f))}
+
+
 def _pop_table(s=1.0):
     """Population table with tonic inputs set by tools/tune_bio_rates.py."""
     t = _default_table(s)
-    return {k: (r, n, c, RATE_BIAS.get(k, b), no) for k, (r, n, c, b, no) in t.items()}
+    rb = _rates_for(s)
+    return {k: (r, n, c, rb.get(k, b), no) for k, (r, n, c, b, no) in t.items()}
 
 
 # population name -> (region, n, cell, bias, noise)
@@ -249,7 +263,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
         lr_expect = EXP_LR
-    net = Network(seed=seed)
+    net = Network(seed=seed, fan_scale=scale)
     table = _pop_table(scale)
     for name, (region, n, cell, bias, noise) in table.items():
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
