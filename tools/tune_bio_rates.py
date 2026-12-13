@@ -10,7 +10,8 @@ Target resting rates (Hz) and sources:
   VTA GABA ~8 (Cohen 2012), thalamus ~5-10, Purkinje ~50 simple spikes,
   deep cerebellar nuclei ~30, inferior olive ~1 (Ito 2001), LC ~2
   (Aston-Jones 1981), dorsal raphe ~2 (Jacobs & Azmitia 1992), PPN ~8,
-  basal forebrain ~3, ventral pallidum ~40 (Smith 2009).
+  basal forebrain ~3, ventral pallidum ~40 (Smith 2009), lateral habenula
+  ~20 (Matsumoto & Hikosaka 2007), RMTg ~10 (Jhou 2009).
 """
 import json
 import sys
@@ -22,7 +23,7 @@ from mozaik.bio import skeleton as S  # noqa: E402
 
 TARGETS = {"TH_sens": 5, "CTX_sens_FS": 15, "CTX_sens": 3, "PFC_FS": 12, "PFC": 3, "rIFG": 2,
            "M1_FS": 10, "M1": 3, "STR_D1": 1, "STR_D2": 1, "GPe": 60, "STN": 20, "GPi": 70,
-           "TH_mot": 6, "STR_FSI": 10, "VS": 1, "VP": 40, "VTA_DA": 4, "VTA_GABA": 8, "LH": 2,
+           "TH_mot": 6, "STR_FSI": 10, "VS": 1, "VP": 40, "VTA_DA": 4, "VTA_GABA": 8, "LH": 2, "LHb": 20, "RMTg": 10,
            "PVN": 3, "HPC_CA3": 2, "BLA": 2, "CeA": 3, "CB_GrC": 2, "CB_PC": 50, "CB_DCN": 30,
            "IO": 1, "LC": 2, "DRN": 2, "PPN": 8, "BF": 3}
 

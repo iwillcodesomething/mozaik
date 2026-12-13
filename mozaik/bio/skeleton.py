@@ -41,6 +41,10 @@ DA_DEADZONE = 0.0   # a dead zone eats small dips but not bursts, so learning dr
 DA_CAP = 5.0
 DA_DIP_GAIN = 1.0
 DA_TAU_LEVEL = 20.0
+# lateral habenula pathway (negative prediction error)
+LHB_VP_W = 0.03
+LHB_RMTG_W = 0.03
+LHB_DELAY = 50
 # corticostriatal eligibility: "stdp" (pre-post minus post-pre) or "coinc"
 # (pre-before-post coincidence only; dopamine alone sets the sign, as in
 # Yagishita 2014 / Shindou 2019)
@@ -90,6 +94,8 @@ def _default_table(s=1.0):
     t["VTA_DA"] = ("VTA / SNc dopamin", n(60), "DA", 1.6, 2.0)
     t["VTA_GABA"] = ("VTA GABA", n(30), "FS", 1.5, 2.0)
     t["LH"] = ("Lateral hipotalamus", n(40), "RS", 0.5, 2.0)
+    t["LHb"] = ("Lateral habenula", n(40), "RS", 2.0, 2.0)
+    t["RMTg"] = ("RMTg (VTA kuyruğu, GABA)", n(30), "FS", 1.0, 2.0)
     t["PVN"] = ("Hipotalamus (PVN, stres)", n(30), "RS", 0.5, 2.0)
     for k in range(N_STIM):
         t[f"HPC_time_{k}"] = ("Hipokampus (zaman hücreleri, CA1)", n(10) * N_BINS, "RS", 0.0, 1.0)
@@ -140,6 +146,7 @@ class Skeleton:
         self.pop("BLA").ext += strength
         self.pop("PVN").ext += strength * 0.5
         self.pop("LC").ext += strength * 0.5
+        self.pop("LHb").ext += strength * 0.5
 
     def stop_signal(self, strength=12.0):
         self.pop("rIFG").ext += strength
@@ -302,6 +309,18 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=6e-5,
     C("LH", "VTA_DA", p=0.3, w=0.08, delay=3,
       reference="lateral hipotalamus -> VTA, ödül (Nieh 2016)")
     C("PPN", "VTA_DA", p=0.1, w=0.02, delay=3, reference="PPN -> VTA (Okada 2009)")
+    # --- negative prediction error: lateral habenula -> RMTg -> dopamine ---
+    # LHb fires more when an expected reward is omitted (Matsumoto & Hikosaka
+    # 2007). Expectation reaches LHb by disinhibition: value in VS silences
+    # VP and lifts VP's tonic inhibition of LHb. The route is slower than the
+    # direct VP -> VTA route, so dopamine follows the change in value (the
+    # TD difference V(t+1) - V(t)) and an expected reward is partly cancelled.
+    C("VP", "LHb", p=0.3, w=LHB_VP_W, syn="gaba_a", delay=LHB_DELAY,
+      reference="ventral pallidum -> lateral habenula (Knowland 2017; Faget 2018); gecikme: iki ek sinaps ve habenula entegrasyonu")
+    C("LHb", "RMTg", p=0.3, w=0.05, delay=3,
+      reference="lateral habenula -> RMTg (Jhou 2009; Hong 2011)")
+    C("RMTg", "VTA_DA", p=0.3, w=LHB_RMTG_W, syn="gaba_a", delay=2,
+      reference="RMTg -> dopamin nöronları, güçlü GABA (Jhou 2009; Bourdy & Barrot 2012)")
     C("VTA_GABA", "VTA_DA", p=0.3, w=0.03, syn="gaba_a", delay=1, reference="VTA GABA -> DA (Eshel 2015)")
     C("LH", "VTA_GABA", p=0.1, w=0.02, delay=3, reference="LH -> VTA GABA")
     C("CeA", "VTA_DA", p=0.05, w=0.01, syn="gaba_a", delay=4, reference="CeA -> VTA")
