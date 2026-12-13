@@ -36,6 +36,7 @@
     <button data-m="bandit" class="on">İki makine</button>
     <button data-m="fear">Korku koşullanması</button>
     <button data-m="free">Serbest</button>
+    <button data-m="konus">Konuş (dil)</button>
   </div>
   <div class="card" id="taskcard"></div>
   <div class="card">
@@ -47,20 +48,22 @@
     <canvas id="raster" height="560"></canvas>
     <div class="muted">Son 2 saniye. Satırlar bölgeler; her bölgeden birkaç nöron gösteriliyor.</div>
   </div>
-  <div class="card">
+  <div class="card" id="dacard">
     <div class="muted">Dopamin (VTA nöronlarının ortalama ateşleme hızı, Hz)</div>
     <canvas id="da" height="90"></canvas>
   </div>
   <div class="card">
     <div class="row"><span class="muted">Hasar ver:</span><select id="lesion"><option value="">yok</option></select></div>
-    <div class="row" style="margin-top:6px"><span class="muted">Dopamin salınımı:</span><input type="range" id="dagain" min="0" max="2" step="0.1" value="1"><span id="dagainv">%100</span></div>
+    <div class="row" style="margin-top:6px" id="dagainrow"><span class="muted">Dopamin salınımı:</span><input type="range" id="dagain" min="0" max="2" step="0.1" value="1"><span id="dagainv">%100</span></div>
     <div class="row" style="margin-top:6px"><button id="reset">Beyni sıfırla (öğrendiklerini unutur)</button></div>
   </div>
   <div class="card muted">Dürüst not: bu, beynin en temel iskeleti. Her model nöron gerçekte milyonlarca nöronu temsil ediyor; bölgeler arası bağlantılar bilinen yollara göre elle kuruldu. Ne öğrendiği, ne öğrenemediği docs/BIYOLOJIK.md'de yazılı. Sürüm: <span id="built"></span></div>
 </div>
 </main>
 <script>
-const D = /*__DATA__*/null;
+const DB = /*__DATA__*/null;
+const DL = /*__DATA_DIL__*/null;
+let D = DB;
 // ---------------------------------------------------------------- engine
 let N, S, POST, W, DEL, PROJ, PREPTR, STYPE, SNMDA, NT = 4, DMAX;
 let V, U, A, B, C, Dd, BIAS, NOISE, G, BUF, REFR, TRACE, RATE, EXT, LES, SPK;
@@ -68,6 +71,7 @@ let CA, CAD = Math.exp(-1 / 100), PLSOFT;
 let PL, PLLR, PLHEBB, PLWMAX, PLPRE, PLDEC, PLMOD, PLRELAX, PLCATH, PLW0, ELIG, PLPOST, PLBYPOST, PLPOSTPTR, PLPREPTR, PLPREIDX;
 let preHist, MODS, modNames, t = 0, W0all;
 const pop = {};
+let learnOn = true;
 // fast noise: a table of standard normal values read with an integer generator
 let seed = 12345 | 0;
 const GT = new Float32Array(1 << 16);
@@ -86,6 +90,17 @@ async function unpack() {
   POST = take(Uint16Array, S, 2); W = take(Float32Array, S, 4); DEL = take(Uint8Array, S, 1);
   PROJ = take(Uint16Array, S, 2); PREPTR = take(Uint32Array, N + 1, 4);
   W0all = new Float32Array(W);
+  if (D.w0) { const b0 = Uint8Array.from(atob(D.w0), c => c.charCodeAt(0));
+    W0all = new Float32Array(await new Response(new Blob([b0]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
+  if (D._W) W.set(D._W);
+}
+async function useNet(data) {
+  if (D === data) return;
+  if (W) D._W = new Float32Array(W);
+  D = data; for (const k of Object.keys(pop)) delete pop[k];
+  await unpack(); setup(); setupRaster(); rasterPts = []; fillLesions(); LES.fill(0); $("lesion").value = "";
+  $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR");
+  $("dacard").style.display = MODS.da ? "" : "none"; $("dagainrow").style.display = MODS.da ? "" : "none";
 }
 function setup() {
   V = new Float64Array(N); U = new Float64Array(N); A = new Float64Array(N); B = new Float64Array(N);
@@ -117,6 +132,7 @@ function setup() {
   PLBYPOST = Int32Array.from([...Array(L).keys()].sort((x, y) => PLPOST[x] - PLPOST[y] || x - y));
   PLPOSTPTR = new Int32Array(N + 1); for (let j = 0; j < L; j++) PLPOSTPTR[PLPOST[j] + 1]++;
   for (let i = 0; i < N; i++) PLPOSTPTR[i + 1] += PLPOSTPTR[i];
+  DEC = D.syn_types.map(s => Math.exp(-1 / ({ ampa: 5, nmda: 100, gaba_a: 10, gaba_b: 150 })[s]));
   MODS = {}; for (const [k, m] of Object.entries(D.mods)) MODS[k] = { ...m, p: pop[m.pop], level: m.tonic, level_dip: m.tonic, baseline: m.tonic, gain: 1, offset: 0 };
   resetState();
 }
@@ -127,7 +143,7 @@ function resetState() {
   for (const m of Object.values(MODS)) { m.level = m.tonic; m.level_dip = m.tonic; m.baseline = m.tonic; }
 }
 function forgetAll() { W.set(W0all); resetState(); }
-const DEC = D ? D.syn_types.map(s => Math.exp(-1 / ({ ampa: 5, nmda: 100, gaba_a: 10, gaba_b: 150 })[s])) : [];
+let DEC = [];
 const TRD = Math.exp(-1 / 20);
 // burst read through the fast filter past the D1 dead zone; a dip only
 // through the slow filter past the D2 dead zone (same as engine.Modulator)
@@ -158,7 +174,7 @@ function step() {
     RATE[i] += (SPK[i] * 1000 - RATE[i]) / 50; EXT[i] = 0;
     for (let k = 0; k < NT; k++) G[k * N + i] *= DEC[k];
   }
-  const plOn = PL.length > 0;
+  const plOn = PL.length > 0 && learnOn;
   if (plOn) { const ls = t % D.pre_lag, kk = preHist[ls]; if (kk) { for (const j of kk) ELIG[j] += 1; preHist[ls] = null; } }
   let newPre = null;
   for (let f = 0; f < nf; f++) {
@@ -204,7 +220,71 @@ const task = {
   bandit: { phase: "iti", left: 400, probs: [0.8, 0.2], counts: [0, 0], choice: -1, win: false, hist: [], swapEvery: 0 },
   fear: { phase: "iti", left: 1500, pair: true, cea: 0, n: 0, log: [] },
   free: { stim: -1, left: 0, rew: 0, shk: 0, stop: 0 },
+  konus: { queue: [], cur: null, ts: 0, p1: " ", p2: " ", acc: null, scores: null, utt: [], log: [], heard: null,
+           learn: true, babble: 0, gap: 0, lang: "tr", si: 0, fresh: false, last: "" },
 };
+// ---------------------------------------------------------------- language (mirror of mozaik/bio/dil.py)
+const EARS = [new Map(), new Map(), new Map()];
+function earCode(str, salt, n, k) {
+  const m = EARS[salt], key = n + ":" + str; if (m.has(key)) return m.get(key);
+  let h = (2166136261 ^ Number((BigInt(salt) * 2654435761n) & 0xFFFFFFFFn)) >>> 0;
+  for (const b of new TextEncoder().encode(str)) { h = (h ^ b) >>> 0; h = Math.imul(h, 16777619) >>> 0; }
+  let x = h || 1; const got = [];
+  while (got.length < k) { x = (x ^ (x << 13)) >>> 0; x = (x ^ (x >>> 17)) >>> 0; x = (x ^ (x << 5)) >>> 0; const i = x % n; if (!got.includes(i)) got.push(i); }
+  got.sort((a, b) => a - b); m.set(key, got); return got;
+}
+const norm = txt => [...txt.toLowerCase()].filter(ch => /\p{L}/u.test(ch)).join("");
+function konusHeard() { const s = task.konus; if (!s.heard) s.heard = s.fresh ? [] : [...DL.heard]; return s.heard; }
+function konusStep() {
+  const s = task.konus, q = D.q;
+  if (!s.cur) {
+    if (s.gap > 0) { s.gap--; return; }
+    if (!s.queue.length) return;
+    const ch = s.queue.shift(), A1 = pop.A1, ST = pop.STG;
+    const ca = earCode(ch, 0, q.n_a, q.k).map(i => A1.offset + i);
+    const c2 = earCode(s.p1 + ch, 1, q.n_s, q.k), c3 = earCode(s.p2 + s.p1 + ch, 2, q.n_s, q.k);
+    s.cur = { ch, ca, cs: [...c2.map(i => [ST.offset + i, q.drive_s * D.gain_s[i]]), ...c3.map(i => [ST.offset + i, q.drive_s * q.tri_g * D.gain_s[i]])] };
+    s.ts = 0; s.acc = new Float64Array(q.n_a);
+    const hd = konusHeard(); if (!hd.includes(ch)) hd.push(ch);
+  }
+  const c = s.cur;
+  if (s.ts < q.onset_ms) for (const i of c.ca) EXT[i] += q.drive;
+  if (s.ts >= q.s_from) for (const [i, g] of c.cs) EXT[i] += g;
+}
+function konusAfter() {
+  const s = task.konus, q = D.q, c = s.cur; if (!c) return;
+  if (s.ts >= 30 - 10) { const o = pop.A1.offset; for (let j = 0; j < q.n_a; j++) s.acc[j] += V[o + j]; }
+  if (++s.ts < 30) return;
+  // how strongly each known sound is expected next
+  const sc = {}; for (const h of konusHeard()) { let v = 0; for (const i of earCode(h, 0, q.n_a, q.k)) v += s.acc[i]; sc[h] = v / (q.k * 10); }
+  if (s.utt.length) { const prev = s.utt[s.utt.length - 1]; const o = Object.keys(prev.sc).filter(h => h !== c.ch);
+    prev.pred = (prev.sc[c.ch] ?? 0) - (o.length ? o.reduce((a, h) => a + prev.sc[h], 0) / o.length : 0); }
+  s.utt.push({ ch: c.ch, sc, pred: null, sp: c.sp });
+  s.p2 = s.p1; s.p1 = c.ch; s.cur = null;
+  if (s.babble > 0) { s.babble--; const top = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const e = top.map(([, v]) => Math.exp(v / 1.5)), z = e.reduce((a, b) => a + b, 0); let r = rnd() * z, k = 0; while (k < top.length - 1 && (r -= e[k]) > 0) k++;
+    if (top.length) s.queue.push(top[k][0]); }
+  if (!s.queue.length) endUtterance();
+  renderKonus();
+}
+function endUtterance() {
+  const s = task.konus, u = s.utt; if (!u.length) return;
+  const pr = u.slice(0, -1).map(x => x.pred ?? 0); let out = "";
+  for (let j = 0; j < u.length; j++) { out += u[j].ch;
+    if (j < pr.length && pr[j] < (j > 0 ? pr[j - 1] : Infinity) && pr[j] < (j + 1 < pr.length ? pr[j + 1] : Infinity)) out += "·"; }
+  const truth = s.last; s.log.unshift({ seg: out, truth, babble: s.wasBabble }); s.log = s.log.slice(0, 8);
+  s.utt = []; s.p1 = s.p2 = " "; s.gap = 300; s.wasBabble = false; renderTask();
+}
+function konusSay(text, babble = 0) {
+  const s = task.konus, t2 = norm(text); if (!t2 && !babble) return;
+  s.last = text.trim().toLowerCase(); s.queue.push(...t2); s.babble = babble; s.wasBabble = babble > 0;
+}
+function renderKonus() {
+  const el = $("kpred"); if (!el) return; const s = task.konus, u = s.utt;
+  if (!u.length) { el.textContent = "-"; return; }
+  const top = Object.entries(u[u.length - 1].sc).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h]) => h);
+  el.innerHTML = `duyduğu: <b>${u.map(x => x.ch).join("")}</b> · beklediği sonraki ses: <b>${top.join(", ")}</b>`;
+}
 function taskStep() {
   if (mode === "bandit") {
     const s = task.bandit;
@@ -216,6 +296,7 @@ function taskStep() {
   } else if (mode === "fear") {
     const s = task.fear;
     if (s.phase === "tone") { stimulus(2); if (s.pair && s.left <= 100) shock(10); }
+  } else if (mode === "konus") { konusStep();
   } else {
     const s = task.free;
     if (s.left > 0) { s.left--; if (s.stim >= 0) stimulus(s.stim); }
@@ -232,6 +313,7 @@ function taskAfter() {
         s.hist.push({ c: s.choice, r: s.win, best: s.probs[s.choice] >= Math.max(...s.probs) });
         if (s.swapEvery && s.hist.length % s.swapEvery === 0) s.probs.reverse(); renderTask(); } }
     else if (s.phase === "outcome") { if (--s.left <= 0) { s.phase = "iti"; s.left = 400; } }
+  } else if (mode === "konus") { konusAfter();
   } else if (mode === "fear") {
     const s = task.fear;
     if (s.phase === "iti") { if (--s.left <= 0) { s.phase = "tone"; s.left = 1000; s.cea = 0; s.n = 0; } }
@@ -241,6 +323,8 @@ function taskAfter() {
 }
 // ---------------------------------------------------------------- ui
 const $ = id => document.getElementById(id);
+function fillLesions() { const el = $("lesion"); el.innerHTML = '<option value="">yok</option>';
+  for (const r of [...new Set(D.pops.map(p => p.region.split(" (")[0]))]) { const o = document.createElement("option"); o.value = r; o.textContent = r; el.appendChild(o); } }
 function renderTask() {
   const el = $("taskcard");
   if (mode === "bandit") {
@@ -261,8 +345,25 @@ function renderTask() {
       <div class="muted">Bir ses çalınıyor; "ses + şok" seçiliyse sesin sonunda ayağa hafif şok geliyor. Merkezi amigdalanın ses sırasındaki ateşlemesi donma tepkisini gösterir. Şok, locus coeruleus'tan noradrenalin patlaması yaratır ve amigdaladaki ses sinapslarının güçlenmesine izin verir.</div>
       <div class="row" style="margin:6px 0"><button id="fp" class="${s.pair ? "on" : ""}">Ses + şok</button><button id="fa" class="${s.pair ? "" : "on"}">Yalnız ses</button></div>
       <div>Son sesler (amigdala Hz): ${s.log.slice(-12).map(x => `<b style="color:${x.pair ? "var(--hot)" : "var(--fg)"}">${x.cea.toFixed(1)}</b>`).join(" · ") || "-"}</div>
-      <div class="muted">Kırmızı: şoklu deneme. Söndürme (sesin zamanla korkutmaması) henüz bu iskelette yok.</div>`;
+      <div class="muted">Kırmızı: şoklu deneme. Korku öğrendikten sonra "Yalnız ses"e geçersen söndürme başlar: vmPFC (IL) ve ITC yolu amigdalayı zamanla frenler, ama korkunun bir kısmı kalır.</div>`;
     $("fp").onclick = () => { s.pair = true; renderTask(); }; $("fa").onclick = () => { s.pair = false; renderTask(); };
+  } else if (mode === "konus") {
+    const s = task.konus, L = { tr: "Türkçe", en: "İngilizce", yapay: "Yapay dil" };
+    el.innerHTML = `<div class="big">Konuş: dil öğrenen bebek</div>
+      <div class="muted">Yazdığın her harf beyne bir ses olarak çalınır (boşluklar silinir, sözcükleri ağ kendisi bulmalı). Ağ, hangi sesin hangisini izlediğini sinaps değişimiyle öğrenir; bir sonraki sesi en az beklediği yerlere sözcük sınırı (·) koyar. Hiçbir dile özel kural, alfabe ya da sözlük yok. ${s.fresh ? "Şu an hiçbir şey duymamış bir bebek." : `Şu an Türkçe, İngilizce ve yapay dilden ${DL.trained} dinlemiş durumda.`}</div>
+      <div class="row" style="margin-top:6px"><input id="ktext" placeholder="bir şey yaz…" style="flex:1;min-width:60%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)"><button id="ksay" class="act">Söyle</button></div>
+      <div class="row" style="margin-top:6px"><button id="klisten">Örnek dinlet</button><select id="klang">${Object.entries(L).map(([k, v]) => `<option value="${k}" ${k === s.lang ? "selected" : ""}>${v}</option>`).join("")}</select>
+        <button id="kbab">Bebek mırıldansın</button><button id="klearn">${s.learn ? "Öğrenme: açık" : "Öğrenme: kapalı"}</button></div>
+      <div class="muted" style="margin-top:6px" id="kpred">-</div>
+      <div style="margin-top:6px">${s.log.map(x => `<div><span style="font-family:monospace;font-size:16px">${x.seg}</span>${x.babble ? ' <span class="muted">(mırıldandı)</span>' : (x.truth ? ` <span class="muted">← ${x.truth}</span>` : "")}</div>`).join("") || '<span class="muted">Henüz bir şey duymadı.</span>'}</div>
+      <div class="muted" style="margin-top:6px">Dürüst not: bebek henüz anlamıyor ve gerçek ses duymuyor; harfler sesin yerine geçiyor. Bu aşamada (D1) yalnızca ses dizilerinin istatistiğini öğreniyor. Sözcük–nesne eşleme, sözcük sırası ve konuşma sonraki aşamalar (docs/DIL.md). "Beyni sıfırla" hiç duymamış bir bebekle başlatır.</div>`;
+    const say = () => { konusSay($("ktext").value); $("ktext").value = ""; };
+    $("ksay").onclick = say; $("ktext").onkeydown = e => { if (e.key === "Enter") say(); };
+    $("klang").onchange = e => { s.lang = e.target.value; s.si = 0; };
+    $("klisten").onclick = () => { const xs = DL.samples[s.lang]; konusSay(xs[s.si++ % xs.length]); };
+    $("kbab").onclick = () => { const h = konusHeard(); if (!h.length) return; s.last = ""; s.queue.push(h[Math.floor(rnd() * h.length)]); s.babble = 14; s.wasBabble = true; };
+    $("klearn").onclick = () => { s.learn = !s.learn; learnOn = s.learn; renderTask(); };
+    renderKonus();
   } else {
     const s = task.free;
     el.innerHTML = `<div class="big">Serbest</div><div class="muted">Beyne kendin bir şey ver ve ağın nasıl yanıt verdiğini izle.</div>
@@ -279,7 +380,7 @@ const COL = { "Talamus": "#8e6bd6", "korteks": "#2f6fd6", "Striatum": "#2a9d6f",
   "dopamin": "#d2462f", "VTA": "#d2462f", "Hipokampus": "#1d8fa8", "Amigdala": "#b6457f", "Beyincik": "#6d7f2a", "Hipotalamus": "#9a6b4b" };
 function colorFor(region) { for (const [k, c] of Object.entries(COL)) if (region.includes(k)) return c; return "#888"; }
 function setupRaster() {
-  rowOf = new Int32Array(N).fill(-1); rows = [];
+  rowOf = new Int32Array(N).fill(-1); rows = []; groupMarks = [];
   for (const p of D.pops) { const k = Math.min(RPP, p.n);
     if (rows.length && rows[rows.length - 1].region !== p.region || !rows.length) groupMarks.push({ row: rows.length, region: p.region });
     for (let j = 0; j < k; j++) { const i = p.offset + Math.floor(j * p.n / k); rowOf[i] = rows.length; rows.push({ i, region: p.region, col: colorFor(p.region) }); } }
@@ -305,24 +406,26 @@ function frame(now) {
   if (running) { acc += dt * speed; let n = 0; const t0 = performance.now();
     while (acc >= 1 && performance.now() - t0 < 40) { taskStep(); step(); taskAfter(); acc -= 1; n++;
       for (let f = 0; f < N; f++) {} // keep simple
-      const dp = pop.VTA_DA; let c = 0; for (let i = dp.offset; i < dp.offset + dp.n; i++) c += SPK[i];
-      daSmooth += (c / dp.n * 1000 - daSmooth) / 20; daHist[daPos] = daSmooth; daPos = (daPos + 1) % WIN;
+      const dp = pop.VTA_DA; if (dp) { let c = 0; for (let i = dp.offset; i < dp.offset + dp.n; i++) c += SPK[i];
+      daSmooth += (c / dp.n * 1000 - daSmooth) / 20; daHist[daPos] = daSmooth; daPos = (daPos + 1) % WIN; }
       for (let i = 0; i < N; i++) if (SPK[i] && rowOf[i] >= 0) rasterPts.push([t, rowOf[i]]); }
     if (acc > 200) acc = 0; }
-  drawRaster(); drawDA(); $("clock").textContent = (t / 1000).toFixed(1);
+  drawRaster(); if (MODS.da) drawDA(); $("clock").textContent = (t / 1000).toFixed(1);
   requestAnimationFrame(frame);
 }
 async function main() {
   await unpack(); setup(); setupRaster();
   $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR"); $("built").textContent = D.built || "";
-  const regs = [...new Set(D.pops.map(p => p.region.split(" (")[0]))];
-  for (const r of regs) { const o = document.createElement("option"); o.value = r; o.textContent = r; $("lesion").appendChild(o); }
+  fillLesions();
   $("lesion").onchange = e => { LES.fill(0); const r = e.target.value; if (r) for (const p of D.pops) if (p.region.split(" (")[0] === r) LES.fill(1, p.offset, p.offset + p.n); };
-  $("dagain").oninput = e => { MODS.da.gain = +e.target.value; $("dagainv").textContent = "%" + Math.round(100 * e.target.value); };
-  $("reset").onclick = () => { forgetAll(); for (const k of Object.keys(task)) { if (task[k].hist) task[k].hist = []; if (task[k].log) task[k].log = []; } renderTask(); };
+  $("dagain").oninput = e => { if (MODS.da) MODS.da.gain = +e.target.value; $("dagainv").textContent = "%" + Math.round(100 * e.target.value); };
+  $("reset").onclick = () => { forgetAll(); if (D === DL) { task.konus.log = []; task.konus.utt = []; task.konus.heard = []; task.konus.fresh = true; } for (const k of Object.keys(task)) { if (task[k].hist) task[k].hist = []; if (task[k].log) task[k].log = []; } renderTask(); };
   $("play").onclick = () => { running = !running; $("play").textContent = running ? "Durdur" : "Devam"; };
   $("speed").onchange = e => speed = +e.target.value;
-  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on")); b.classList.add("on"); mode = b.dataset.m; renderTask(); });
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = async () => { document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on")); b.classList.add("on");
+    const want = b.dataset.m === "konus" ? DL : DB; if (want && want !== D) { running = false; $("loading").style.display = ""; await useNet(want); $("loading").style.display = "none"; running = true; $("play").textContent = "Durdur"; }
+    mode = b.dataset.m; learnOn = mode === "konus" ? task.konus.learn : true; renderTask(); });
+  if (!DL) document.querySelector('[data-m="konus"]').style.display = "none";
   renderTask(); $("loading").style.display = "none"; $("app").style.display = "";
   for (let i = 0; i < 300; i++) step();
   requestAnimationFrame(frame);
