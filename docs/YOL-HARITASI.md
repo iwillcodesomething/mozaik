@@ -25,6 +25,23 @@
 | V13 | **Klinik araştırma modelleri:** depresyon, DEHB, bağımlılık gibi durumlar parametre değişiklikleriyle; bilinen bulgularla karşılaştırma. Tıbbi iddia yok | | |
 | V14 | **Kuzey yıldızı, neredeyse birebir:** bütün bölgeler, sivri nöronlar, gerçek bağlantı haritası ve öğrenme bir arada | doğruluk tablosundaki bulguların olabildiğince çoğu tek sistemde | |
 
+## Hemen şimdi (13 Aralık, Ekrem'in istekleri)
+
+Ekrem: "nöron sayısı inanılmaz derecede az. en en en az 10.000 nöron olmalı. sinapslar da benzer şekilde"; bebek gibi eğitilebilen bölümün yanında birer ergen ve yetişkin beyin, her biri kadın ve erkek olarak. Bunlar sıranın başında; 12–20 denekle ölçme (T1) bunlarla birlikte yürür. Ayrı dalda (`buyuk-beyin`), taslak PR olarak; onaysız birleştirme yok.
+
+| Adım | Kapsam | Ölçüt |
+|---|---|---|
+| H1 Ölçek | Beyin iskeleti en az 10.000 nörona çıkar (her topluluk aynı oranda büyür). Her nöronun aldığı bağlantı sayısı da artar; sinaps sayısı yüz binlerden milyona yaklaşır. Bağlantı ağırlıkları, bir nörona gelen toplam girdi aynı kalacak şekilde ölçeklenir. | 17 bulgu büyük ağda 12 denekle, iki grupta yeniden ölçülür; küçük ağdaki sonuçlarla karşılaştırma tabloda. Actions'ta tam ölçek. |
+| H2 Canlı sayfa | Büyük ağ telefonda: simülasyon ayrı bir iş parçacığında (Web Worker) koşar, ekran donmaz; telefon yetişemezse sayfa yavaş çekimde çalıştığını yazar. | Sayfa boyutu ve 1 saniyelik beyin zamanının süresi ölçülüp yazılır. |
+| H3 Yaşam evreleri | Bebek (eğitilebilir; dil hattı burada), ergen ve yetişkin. Evreler aynı beynin farklı olgunluk ayarlarıdır, elle verilmiş davranış değil: ergenlikte prefrontal kontrol yollarının olgunlaşması gecikir (Casey 2008; Gogtay 2004), ventral striatumun ödüle tepkisi artar (Galván 2006), miyelinleşme sürer (iletim gecikmeleri uzun; Paus 2005) ve sinaps budaması devam eder (Huttenlocher 1997). | Ergen ve yetişkin farkı bilinen bulgularla: ergende durdurma süresi daha uzun (Williams 1999), ödül tepkisi daha büyük (Galván 2006), akranlı/riskli seçimde daha çok risk (Steinberg 2008 ikili sistem). |
+| H4 Kadın ve erkek | Yalnızca yayımlanmış ve tekrarlanmış ortalama farklar: toplam beyin hacmi (erkekte ortalama ~%10 büyük; bölgesel farklar hacme göre düzeltilince çok küçülür, Marwha 2017; Eliot 2021), ergenliğin ve beyin olgunlaşmasının kızlarda 1–2 yıl erken başlaması (Lenroot 2007), östrojen ve progesteronun döngüsel değişimi ve bunun dopamin ile korku sönmesine etkisi (Milad 2010; Zeidan 2011), testosteron düzeyi. | Davranış farkı elle verilmez; ağdan çıkarsa ölçülür. İlk ölçülecek: korku sönmesinin hatırlanması yüksek östrojen döneminde daha iyi (Milad 2010). |
+| H5 Canlı sayfada seçim | Evre (bebek, ergen, yetişkin) ve cinsiyet (kadın, erkek) seçilir; aynı görevde farklar canlı izlenir. | |
+
+**Dürüst sınırlar:**
+- 10.000 nöron hâlâ insan beyninin yaklaşık 9 milyonda biri. Ölçek büyüyünce sonuçlar daha az gürültülü olabilir, ama "daha insan" olmaz; davranışı belirleyen, nöron sayısından çok bağlantı ve öğrenme kurallarıdır.
+- Kadın ve erkek beyinleri arasındaki ortalama farklar küçüktür ve dağılımlar büyük ölçüde örtüşür; tek tek beyinler çoğunlukla iki ucun özelliklerini karışık taşır (Joel 2015). Model kalıp yargı kodlamaz; yalnızca kaynağı gösterilen biyolojik parametreler değişir, davranış farkı çıkarsa ölçülür, çıkmazsa bu da yazılır.
+- Gelişim bulguları çoğunlukla grup ortalamasıdır; bireyler arasındaki fark evreler arasındaki farktan büyük olabilir.
+
 ## Temeli sağlamlaştırma (bağımsız inceleme, 13 Aralık)
 
 Proje dışından yapılan bir mühendislik incelemesinin önerdiği beş temel adım. Yeni hatlar (dil, duygu-vicdan, tüketici) durmaz, ama her yeni bulgu aşağıdaki sabitlenmiş ölçüm düzeniyle (çok denek, güven aralığı) ölçülür.
@@ -86,7 +103,7 @@ Canlı sayfada bir "Konuş" sekmesi: Ekrem yazar, beyin duyar; hangi kelimeleri 
 
 V12'nin erken ve küçük hâli, biyolojik katmanın ödül ve karar döngüsünün üstünde: fiyatı, ödülü ve riski farklı seçenekler verilir, beyin öğrenerek seçer; seçim oranları ve hangi bölgelerin seçimi sürdüğü gösterilir. Bilinen davranış bulgularıyla ölçülür (kayıptan kaçınma, gecikmeli ödülde indirim, riskten kaçınma). Canlı sayfada bir sekme olur.
 
-**Sıra (13 Aralık, güncel):** durma görevi bitti. Sıradaki işler: (1) açık depoya hazırlık (taslak PR #7), (2) sonuçları sabitlemek (T1), (3) motoru hızlandırmak ve CI bütçesi (T2–T3), (4) dil D1 ve Konuş sekmesi, (5) duygu ve vicdan hattı, (6) sentetik tüketici. Atlas bağlantıları (T4) ve katmanlı korteks (T5) bunların arasına girer. Gerekçe: yeni katmanların sonuçları ancak sabit bir ölçüm düzeninde anlamlı; dil, duygu-vicdan ve tüketici Ekrem'in açıkça istediği hatlar olduğu için dondurulmuyor.
+**Sıra (13 Aralık, güncel):** en başta "Hemen şimdi" bölümü (H1–H5) ve onunla birlikte 12–20 denekle ölçme. Ardından: (1) açık depoya hazırlık (taslak PR #7), (2) sonuçları sabitlemek (T1), (3) motoru hızlandırmak ve CI bütçesi (T2–T3), (4) dil D1 ve Konuş sekmesi, (5) duygu ve vicdan hattı, (6) sentetik tüketici. Atlas bağlantıları (T4) ve katmanlı korteks (T5) bunların arasına girer. Gerekçe: yeni katmanların sonuçları ancak sabit bir ölçüm düzeninde anlamlı; dil, duygu-vicdan ve tüketici Ekrem'in açıkça istediği hatlar olduğu için dondurulmuyor.
 
 ## Ölçek planı
 
