@@ -92,30 +92,47 @@ def aggregate(groups, results):
         g = f["gorev"]
         te = [_value(g, r) for r in by[_key(g, f["a"])]]
         ad = [_value(g, r) for r in by[_key(g, f["b"])]]
-        d = [x - y for x, y in zip(te, ad) if np.isfinite(x) and np.isfinite(y)]
-        m, lo, hi = B.ci95(d)
+        from .cinsiyet import grup
+        ga = grup(f["a"][1]) if f["a"][1] else None
+        gb = grup(f["b"][1]) if f["b"][1] else None
+        eslesik = ga == gb   # same person in both settings (stage, or a woman's two phases)
+        fa_, fb_ = np.array([x for x in te if np.isfinite(x)]), np.array([x for x in ad if np.isfinite(x)])
+        if eslesik:
+            d = [x - y for x, y in zip(te, ad) if np.isfinite(x) and np.isfinite(y)]
+            m, lo, hi = B.ci95(d)
+        else:
+            # different people (a woman and a man): unpaired difference of means
+            d = list(fa_ - fa_.mean() + (fa_.mean() - fb_.mean()))
+            m = float(fa_.mean() - fb_.mean())
+            se = float(np.sqrt(fa_.var(ddof=1) / len(fa_) + fb_.var(ddof=1) / len(fb_)))
+            lo, hi = m - 2.07 * se, m + 2.07 * se
+        sd = float(np.sqrt(0.5 * (fa_.var(ddof=1) + fb_.var(ddof=1)))) if len(fa_) > 1 and len(fb_) > 1 else np.nan
+        etki = m / sd if sd and sd > 0 else np.nan   # standardised effect size (Cohen's d)
         durum = KALDI if not (m > 0) else (GECTI if lo > 0 else KISMEN)
         # overlap: share of A's subjects that fall inside B's range (H4: the
         # distributions overlap far more than they differ)
         fa, fb = [x for x in te if np.isfinite(x)], [x for x in ad if np.isfinite(x)]
         ort = float(np.mean([(min(fb) <= x <= max(fb)) for x in fa])) if fa and fb else np.nan
-        rows.append(dict(f, durum=durum, ergen=float(np.nanmean(te)), yetiskin=float(np.nanmean(ad)), ortusme=ort,
+        rows.append(dict(f, durum=durum, etki=float(etki), eslesik=eslesik, ergen=float(np.nanmean(te)), yetiskin=float(np.nanmean(ad)), ortusme=ort,
                          a_ad=f"{f['a'][0]} {ETIKET[f['a'][1]]}".strip(), b_ad=f"{f['b'][0]} {ETIKET[f['b'][1]]}".strip(),
                          olcum=dict(ad=f["olcu"], denekler=[float(x) for x in d], ort=m, alt=lo, ust=hi)))
     return rows
 
 
 def table(rows):
-    out = ["| Kod | Bulgu (kaynak) | A | B | Fark A − B [%95 aralık] | Örtüşme | Durum |", "|---|---|---|---|---|---|---|"]
+    out = ["| Kod | Bulgu (kaynak) | A | B | Fark A − B [%95 aralık] | Etki (d) | Örtüşme | Durum |", "|---|---|---|---|---|---|---|---|"]
     for r in rows:
         o = r["olcum"]
         out.append(f"| {r['id']} | {r['ad']} ({r['kaynak']}) | {r['a_ad']}: {B._fmt(r['ergen'])} | {r['b_ad']}: {B._fmt(r['yetiskin'])} | "
-                   f"{B._fmt(o['ort'])} [{B._fmt(o['alt'])}, {B._fmt(o['ust'])}] | %{round(100 * r['ortusme']) if np.isfinite(r['ortusme']) else '–'} | {r['durum']} |")
+                   f"{B._fmt(o['ort'])} [{B._fmt(o['alt'])}, {B._fmt(o['ust'])}]{'' if r.get('eslesik', True) else ' (eşsiz)'} | {B._fmt(r.get('etki', float('nan')))} | %{round(100 * r['ortusme']) if np.isfinite(r['ortusme']) else '–'} | {r['durum']} |")
     n = sum(r["durum"] == GECTI for r in rows)
     out.append("")
     out.append(f"**{n}/{len(rows)} geçti.** Kural (ölçümden önce yazıldı): fark ortalaması doğru yönde ve %95 aralığın tamamı "
                "sıfırın doğru tarafında = geçti; ortalama doğru yönde ama aralık sıfırı içeriyor = kısmen. "
-               "Örtüşme: A'daki deneklerin yüzde kaçının değeri B'deki deneklerin aralığında.")
+               "Örtüşme: A'daki deneklerin yüzde kaçının değeri B'deki deneklerin aralığında. "
+               "Evre karşılaştırmalarında ve bir kadının iki döngü evresinde aynı kişiler eşli ölçülür; kadın ve erkek "
+               "farklı kişilerdir (eşsiz fark). Etki (d): fark / birleşik standart sapma; yayımlanmış etki büyüklükleriyle "
+               "karşılaştırmak için (KARARLAR #87).")
     return "\n".join(out)
 
 

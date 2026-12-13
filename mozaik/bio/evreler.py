@@ -37,6 +37,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
+
 # prefrontal sources of top-down control
 KONTROL_KAYNAK = ("PFC", "rIFG", "IL")
 # long cortical projections: source and target both in this set, or source
@@ -56,6 +58,37 @@ class Evre:
     not_: str = ""
 
 
+# One brain, one developmental schedule (KARARLAR #87). Each row is an age in
+# years and the factors at that age; between rows the factors change linearly.
+# The rows at 1.5, 15 and 30 years are the baby, adolescent and adult of
+# KARARLAR #84 (unchanged); the rows in between follow the shape of the same
+# studies: prefrontal control and myelination mature steadily into the
+# mid-twenties, prefrontal synapse density peaks in early childhood and is
+# pruned through adolescence, striatal dopamine receptors peak in mid-
+# adolescence, plasticity falls through childhood. Rough and round, not tuned.
+TAKVIM = (
+    # yas  kontrol gecikme yogunluk da_ogrenme plastisite
+    (0.5,  0.30,   2.50,   1.40,    1.00,      2.50),
+    (1.5,  0.40,   2.00,   1.60,    1.00,      2.00),
+    (5.0,  0.55,   1.50,   1.50,    1.00,      1.50),
+    (10.0, 0.70,   1.30,   1.30,    1.10,      1.20),
+    (15.0, 0.80,   1.20,   1.15,    1.30,      1.00),
+    (20.0, 0.92,   1.08,   1.05,    1.15,      1.00),
+    (25.0, 1.00,   1.00,   1.00,    1.00,      1.00),
+    (30.0, 1.00,   1.00,   1.00,    1.00,      1.00),
+)
+ALANLAR = ("kontrol", "gecikme", "yogunluk", "da_ogrenme", "plastisite")
+
+
+def takvim(yas: float, ad: str | None = None) -> Evre:
+    """The stage factors at this age (years), from the schedule above."""
+    yaslar = [r[0] for r in TAKVIM]
+    vals = {k: float(np.interp(yas, yaslar, [r[i + 1] for r in TAKVIM])) for i, k in enumerate(ALANLAR)}
+    if ad is None:
+        ad = "Yetişkin" if yas >= 25 else f"{yas:g} yaş"
+    return Evre(ad, f"{yas:g} yaş", **vals)
+
+
 EVRELER = {
     "yetiskin": Evre("Yetişkin", "25-35 yaş"),
     "ergen": Evre("Ergen", "14-16 yaş", kontrol=0.8, gecikme=1.2, yogunluk=1.15, da_ogrenme=1.3,
@@ -65,6 +98,20 @@ EVRELER = {
                   not_="Prefrontal kontrol %60 zayıf, uzun yollar iki kat yavaş, prefrontal sinaps %60 fazla, "
                        "öğrenme hızı iki kat (dil hattı bu evreyle eğitilir)."),
 }
+# the three named stages are snapshots of the schedule
+EVRE_YASI = {"bebek": 1.5, "ergen": 15.0, "yetiskin": 30.0}
+
+
+def evre_al(evre: str) -> Evre:
+    """A named stage ("bebek", "ergen", "yetiskin") or any age on the
+    schedule written as "yas:7"."""
+    if evre.startswith("yas:"):
+        return takvim(float(evre[4:]))
+    return EVRELER[evre]
+
+
+def evre_yasi(evre: str) -> float:
+    return float(evre[4:]) if evre.startswith("yas:") else EVRE_YASI.get(evre, 30.0)
 
 
 def _base(name: str) -> str:
@@ -97,3 +144,39 @@ def uygula(evre: Evre, pre: str, post: str, kw: dict) -> dict:
             lr *= evre.da_ogrenme
         kw["lr"] = lr
     return kw
+
+
+def _carpanlar(evre: Evre, pre: str, post: str, kw: dict):
+    """(weight factor, delay factor, learning-rate factor) of one connection,
+    without the synapse-density change (which needs rewiring)."""
+    bp, bq = _base(pre), _base(post)
+    m = evre.kontrol if (bp in KONTROL_KAYNAK and bq not in KONTROL_KAYNAK and bq != "PFC_FS") else 1.0
+    d = evre.gecikme if (bp in KORTEKS and bq != bp and not bq.endswith("_FS")) else 1.0
+    lr = 1.0
+    if kw.get("plastic"):
+        lr = evre.plastisite
+        if kw.get("plastic") in ("d1", "d2") and kw.get("modulator", "da") == "da" and bq.startswith(("STR", "VS")):
+            lr *= evre.da_ogrenme
+    return m, d, lr
+
+
+def yasa_gec(sk, yas: float):
+    """Let a built brain grow (or be set) to ``yas`` years in place, keeping
+    everything it has learned: weights keep their learned differences and are
+    only multiplied by the change in prefrontal control, delays follow
+    myelination, learning rates follow the schedule. Synapse density is not
+    rewired in place: its mean input is unchanged by design, and pruning of
+    single synapses is left to a later step (KARARLAR #87)."""
+    eski = getattr(sk, "yas", evre_yasi(getattr(sk, "evre", "yetiskin")))
+    a, b = takvim(eski), takvim(yas)
+    for pr in sk.net.projs:
+        kw = dict(plastic=pr.plastic, modulator=pr.modulator)
+        ma, da, la = _carpanlar(a, pr.pre.name, pr.post.name, kw)
+        mb, db, lb = _carpanlar(b, pr.pre.name, pr.post.name, kw)
+        delay = None
+        if db != da:
+            d0 = pr.delay / da
+            delay = int(round(d0 * db))
+        sk.net.rescale_projection(pr, w=mb / ma, lr=(lb / la) if la else 1.0, delay=delay)
+    sk.yas = yas
+    return sk

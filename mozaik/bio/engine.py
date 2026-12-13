@@ -262,6 +262,17 @@ class Network:
     def connect(self, pre, post, **kw) -> Projection:
         assert not self.finalized
         f = self.fan_scale
+        het = 0.0
+        if f != 1.0 and kw.get("topographic") is None:
+            # fixed in-degree is rounded, so the true growth of the number of
+            # inputs can differ from the scale (1.8 inputs -> 2, 5.4 -> 5):
+            # divide by the true ratio so the mean input stays exactly as tuned
+            pp = min(kw.get("p", 0.1), 1.0)
+            k1 = int(round(pp * round(self.pops[pre].n / f)))
+            ks = int(round(pp * self.pops[pre].n))
+            if k1 > 0 and ks > 0:
+                f = ks / k1
+                het = np.sqrt(max(1.0 / k1 - 1.0 / ks, 0.0))
         if f != 1.0:
             w = kw.get("w", 0.05)
             kw["w_max"] = (kw.get("w_max") or 3.0 * w) / f
@@ -270,10 +281,45 @@ class Network:
         pr = Projection(self.pops[pre], self.pops[post], name=kw.pop("name", f"{pre}->{post}"), **kw)
         pr.net = self
         rows, cols, vals = pr.sample(self.stream("proj", pr.name))
+        if het > 0 and len(rows):
+            # With k random inputs a neuron's summed input differs from its
+            # neighbours' by about 1/sqrt(k) (which inputs it happened to get);
+            # with s*k weaker inputs that spread shrinks, every neuron sees the
+            # average and plasticity moves all of them at once (KARARLAR #86).
+            # A per-neuron gain gives the lost spread back, mean 1.
+            g = self.stream("hetero", pr.name).standard_normal(pr.post.n)
+            g = np.exp(het * g - 0.5 * het * het)
+            vals = vals * g[rows]
         pr.topographic = None
         self._pending.append((pr, rows + pr.post.offset, cols + pr.pre.offset, vals))
         self.projs.append(pr)
         return pr
+
+    def rescale_projection(self, pr, w=1.0, lr=1.0, delay=None):
+        """Change a projection of a built network in place, keeping what it
+        has learned: weights, bounds and resting weights are multiplied by
+        ``w`` (so learned differences between synapses stay), the learning
+        rate by ``lr``; ``delay`` sets a new conduction delay (only shorter
+        or equal to the longest delay already in the network). Used to let
+        one brain grow older (H3, KARARLAR #87)."""
+        idx = pr.idx
+        if w != 1.0:
+            self.sw[idx] *= w
+            pr.w *= w
+            pr.w_max *= w
+        if len(self.pl):
+            m = np.isin(self.pl, idx)
+            if w != 1.0:
+                self.pl_wmax[m] *= w
+                self.pl_w0[m] *= w
+            if lr != 1.0:
+                self.pl_lr[m] *= lr
+        if lr != 1.0:
+            pr.lr *= lr
+        if delay is not None:
+            delay = int(min(max(1, delay), self.D - 1))
+            self.sdel[idx] = delay
+            pr.delay = delay
 
     def finalize(self):
         N = self.N

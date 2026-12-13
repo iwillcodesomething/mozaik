@@ -131,7 +131,7 @@ def _pop_table(s=1.0):
     """Population table with tonic inputs set by tools/tune_bio_rates.py."""
     t = _default_table(s)
     rb = _rates_for(s)
-    return {k: (r, n, c, rb.get(k, b), no) for k, (r, n, c, b, no) in t.items()}
+    return {k: (r, n, c, rb.get(k, b), rb.get(k + "@noise", no)) for k, (r, n, c, b, no) in t.items()}
 
 
 # population name -> (region, n, cell, bias, noise)
@@ -259,7 +259,7 @@ def _chain_masks(n_per, n_bins):
 
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                    lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
-                   evre="yetiskin", cinsiyet=None) -> Skeleton:
+                   evre="yetiskin", cinsiyet=None, tipik=False) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
@@ -270,10 +270,12 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
     ov = overrides or {}
 
-    from .evreler import EVRELER, uygula
+    from .evreler import EVRELER, uygula, evre_al
     from . import cinsiyet as CS
-    ev = CS.evre_icin(evre, cinsiyet) if cinsiyet else EVRELER[evre]
-    cs = CS.CINSIYETLER[cinsiyet] if cinsiyet else None
+    # a measured subject of a sex is one person drawn from that group's
+    # distribution (KARARLAR #87); tipik=True gives the group's mean person
+    cs = (CS.CINSIYETLER[cinsiyet] if tipik else CS.birey(cinsiyet, seed)) if cinsiyet else None
+    ev = CS.evre_icin(evre, cs) if cs is not None else evre_al(evre)
 
     def C(pre, post, **kw):
         kw = uygula(ev, pre, post, kw)   # life stage (H3); adult = unchanged
@@ -487,6 +489,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
              for name in ["LH"] + [f"TH_sens_{k}" for k in range(N_STIM)]}
     sk = Skeleton(net, scale, chains, gains)
     sk.evre, sk.cinsiyet = evre, cinsiyet
+    from .evreler import evre_yasi
+    sk.yas = evre_yasi(evre)
     for name in lesion:
         for pname, p in net.pops.items():
             if pname == name or pname.startswith(name + "_") or p.region == name:

@@ -6,7 +6,7 @@
 
 Eski Mozaik (V1–V4) her bölgeyi birkaç formülle temsil ediyordu, içinde nöron yoktu (bkz. [GERCEKCILIK.md](GERCEKCILIK.md)). Biyolojik katmanda davranış formülden değil, birbirine bağlı ateşleyen nöronlardan çıkmak zorunda.
 
-- **37 beyin bölgesi, 56 nöron topluluğu, 3.650 nöron, yaklaşık 134 bin sinaps, 190 bağlantı yolu.** Her yolun kodda kaynakçası var.
+- **37 beyin bölgesi, 56 nöron topluluğu, 190 bağlantı yolu.** Küçük ağ 3.650 nöron ve yaklaşık 134 bin sinaps; büyük ağ (`buyuk-beyin` dalı, ölçek 3, ölçümlerde varsayılan) 10.950 nöron ve 1,19 milyon sinaps. Büyük ağda her nöron üç kat girdi alıyor; büyütme kuralı KARARLAR #83 ve #86'da. Her yolun kodda kaynakçası var.
 - **Bölgeler:** duyu talamusu ve duyu korteksi (4 kanal), prefrontal korteks, sağ alt frontal korteks, motor korteks, motor talamus, striatum (D1, D2, hızlı ateşleyen ara nöron), globus pallidus (dış, iç), subtalamik çekirdek, ventral striatum, ventral pallidum, VTA (dopamin ve GABA), lateral habenula, RMTg, lateral hipotalamus, hipokampus (CA3 ve zaman hücreleri), amigdala (bazolateral, merkezi), hipotalamus PVN, beyincik (granül, Purkinje, derin çekirdek, alt zeytin), locus coeruleus, dorsal raphe, pedunkulopontin çekirdek, bazal önbeyin, vmPFC (infralimbik) ve amigdala ara hücreleri, globus pallidus dışın arkipallidal hücreleri, işitsel talamus (MGN) ve işitsel korteks.
 - **Nöron modeli:** Izhikevich (2003). Her hücre tipinin kendi ateşleme biçimi var: düzenli ateşleyen, hızlı ateşleyen, talamik, orta dikenli (MSN), dopamin, Purkinje vb.
 - **Sinapslar:** AMPA, NMDA (magnezyum bloğuyla), GABA-A, GABA-B; her sinapsın kendi gecikmesi var.

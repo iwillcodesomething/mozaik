@@ -79,6 +79,9 @@ AYARLAR = [
     ("yetiskin", "kadin_yuksek_e2", "Yetişkin kadın"),
     ("yetiskin", "erkek", "Yetişkin erkek"),
 ]
+# the same brain along its developmental schedule (KARARLAR #87); the named
+# stages above are snapshots of it at 1.5, 15 and 30 years
+TAKVIM_YAS = (3, 6, 10, 12, 17, 20, 25)
 
 
 def settings(seed=0, scale=None):
@@ -97,8 +100,10 @@ def settings(seed=0, scale=None):
         conds.append((evre, cins, ad))
         if cins == "kadin_yuksek_e2":
             conds.append((evre, "kadin_dusuk_e2", ad + " · düşük östradiol"))
+    for y in TAKVIM_YAS:
+        conds.append((f"yas:{y}", None, f"Büyüme takvimi: {y} yaş"))
     for evre, cins, ad in conds:
-        net = build_skeleton(seed=seed, scale=sc, evre=evre, cinsiyet=cins).net
+        net = build_skeleton(seed=seed, scale=sc, evre=evre, cinsiyet=cins, tipik=True).net
         d = {p.name: p for p in net.projs}
         wf, dl, lf = [], [], []
         for p in base.projs:
@@ -107,7 +112,8 @@ def settings(seed=0, scale=None):
             wf.append(round((q.w * q.n_syn) / w0, 4) if w0 else 1.0)
             dl.append(int(q.delay))
             lf.append(round(q.lr / l0, 4) if l0 else 1.0)
-        out.append(dict(evre=evre, cinsiyet=cins or "", ad=ad, wf=wf, delay=dl, lrf=lf))
+        from ..evreler import evre_yasi
+        out.append(dict(evre=evre, cinsiyet=cins or "", ad=ad, yas=evre_yasi(evre), wf=wf, delay=dl, lrf=lf))
     return out
 
 

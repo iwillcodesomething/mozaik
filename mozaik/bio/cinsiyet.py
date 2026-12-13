@@ -34,12 +34,23 @@ What is not used, and why
 
 The sizes (15 %, 10 %, a quarter of the gap) were chosen before running and
 are not tuned (KARARLAR #85).
+
+People, not two brains (KARARLAR #87)
+A measured subject is not "the female brain" but one person drawn from a
+distribution: each of the three factors varies from person to person
+(``BIREY_SD``, 15 % on a log scale; maturation timing by a quarter of the gap),
+and the sexes differ only in the group mean. The person-to-person spread is
+larger than the group difference, so the two distributions overlap heavily,
+as they do in the measured data. The live page shows the typical (mean)
+person of each group.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from .evreler import EVRELER, Evre
+import numpy as np
+
+from .evreler import EVRELER, Evre, evre_al
 
 
 @dataclass(frozen=True)
@@ -57,11 +68,33 @@ CINSIYETLER = {
 }
 
 
-def evre_icin(evre: str, cinsiyet: str) -> Evre:
-    """The stage settings shifted by this sex's maturation timing."""
-    e = EVRELER[evre]
+BIREY_SD = 0.15        # person-to-person spread of il and da (log scale)
+OLGUNLASMA_SD = 0.25   # person-to-person spread of maturation timing
+
+
+def grup(cinsiyet: str) -> str:
+    return "kadin" if cinsiyet.startswith("kadin") else "erkek"
+
+
+def birey(cinsiyet: str, seed: int) -> Cinsiyet:
+    """One person of this group: the group's mean factors times a personal
+    draw. The draw depends on the person (seed) and the group, not on the
+    hormonal phase, so the same woman measured in two phases is the same
+    person; a man and a woman with the same seed are different people."""
     c = CINSIYETLER[cinsiyet]
-    if evre != "ergen" or c.olgunlasma == 0.0:
+    z = np.random.default_rng([int(seed) % (2 ** 32), 0x5EC5, 1 if grup(cinsiyet) == "kadin" else 2]).standard_normal(3)
+    ln = lambda m, x: m * float(np.exp(BIREY_SD * x - 0.5 * BIREY_SD ** 2))
+    olg = c.olgunlasma + OLGUNLASMA_SD * float(z[2]) if grup(cinsiyet) == "kadin" else OLGUNLASMA_SD * float(z[2])
+    return replace(c, il=ln(c.il, z[0]), da=ln(c.da, z[1]), olgunlasma=float(np.clip(olg, -0.5, 1.0)))
+
+
+def evre_icin(evre: str, cinsiyet, ) -> Evre:
+    """The stage settings shifted by this sex's (or person's) maturation timing."""
+    e = evre_al(evre)
+    c = CINSIYETLER[cinsiyet] if isinstance(cinsiyet, str) else cinsiyet
+    # maturation timing matters only where the schedule is still moving
+    if not (10.0 <= (float(evre[4:]) if evre.startswith("yas:") else {"ergen": 15.0}.get(evre, 0.0)) < 25.0) \
+            or c.olgunlasma == 0.0:
         return e
     f = 1.0 - c.olgunlasma
     mix = lambda x: 1.0 + (x - 1.0) * f
