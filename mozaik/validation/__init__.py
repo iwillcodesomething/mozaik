@@ -8,4 +8,5 @@ def load_all():
     from . import findings_v1  # noqa: F401
     from . import findings_v2  # noqa: F401
     from . import findings_v3  # noqa: F401
+    from . import findings_v4  # noqa: F401
     return FINDINGS

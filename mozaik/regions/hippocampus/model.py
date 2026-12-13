@@ -130,6 +130,12 @@ class Hippocampus(Region):
     split_rate: float = 0.3
     proto_rate: float = 0.2
     da_gain: float = 0.3
+    # --- V4: amygdala and stress axis ---
+    n_contexts: int = 4             # length of the context code passed on
+    aversive_gain: float = 1.0      # aversive error (amygdala) in DA-error units
+    mod_gain: float = 6.0           # BLA drive -> replay priority x (1 + k m)
+    capture_late: float = 0.0       # ... and extra lasting (late) weight
+    hpa_gain: float = 0.6           # hippocampal brake on the PVN at full GR occupancy
 
     name: str = "hippocampus"
     full_name: str = "Hipokampus (DG, CA3, CA1)"
@@ -143,10 +149,15 @@ class Hippocampus(Region):
                      Port("pattern", description="pattern(s) to store"),
                      Port("encode", description="encoding strength(s)"),
                      Port("cue", description="recall cue(s)"),
-                     Port("sleep"), Port("elapsed", description="extra seconds passed"))
+                     Port("sleep"), Port("elapsed", description="extra seconds passed"),
+                     Port("aversive_error", description="amygdala error (V4)"),
+                     Port("modulation", description="BLA drive per pattern (V4)"),
+                     Port("cortisol", description="plasma cortisol (V4)"))
     outputs: tuple = (Port("features"), Port("place"), Port("state_probs"),
                       Port("recalled"), Port("recall_conf"), Port("replay"),
-                      Port("recall_weights"))
+                      Port("recall_weights"),
+                      Port("context_rep", description="context x situation (V4)"),
+                      Port("hpa_inhibition", description="brake on the PVN (V4)"))
 
     def __post_init__(self):
         self.reset_learning()
@@ -259,6 +270,24 @@ class Hippocampus(Region):
         keep = self.tags > self.tag_min
         self.index, self.tags = self.index[keep], self.tags[keep]
 
+    def _capture(self, P, extra):
+        """Synaptic tagging and capture: noradrenergic BLA input turns the
+        early, fast-decaying trace of the episodes just stored into a late,
+        lasting one and raises their priority for sleep replay (Frey &
+        Morris 1997; McGaugh 2000). It does not store new copies, so it adds
+        no interference with other memories."""
+        extra = np.asarray(extra, dtype=float) * self._ach
+        sel = extra > 0
+        if not np.any(sel):
+            return
+        P, extra = P[sel], extra[sel]
+        if self.capture_late > 0:
+            self.W_late = hebb_covariance(self.W_late, P, extra * self.capture_late,
+                                          0.0, self.mem_a)
+        for p, x in zip(P, extra):
+            m = np.all(self.index == p, axis=1)
+            self.tags[m] *= 1.0 + x
+
     @property
     def W(self):
         W = self.W_late.copy()
@@ -338,6 +367,9 @@ class Hippocampus(Region):
         if self._new_trial:
             ctx = np.asarray(inputs.get("context", np.zeros(0)), dtype=float).ravel()
             self.probs = self._infer(ctx)
+            c = np.zeros(self.n_contexts)
+            c[: min(ctx.size, self.n_contexts)] = ctx[: self.n_contexts]
+            self._ctx = c
             self._trial = dict(t=self.clock, probs=self.probs, ctx=ctx, reward=0.0,
                                rewarded=False, delta_reward=0.0, min_delta=0.0,
                                cue_seen=False)
@@ -346,6 +378,7 @@ class Hippocampus(Region):
             self._trial["cue_seen"] = True
         rew = float(inputs.get("outcome", 0.0) or 0.0)
         self._reward_now = rew
+        self._av_err = float(inputs.get("aversive_error", 0.0) or 0.0)
         if rew > 0:
             self._trial["reward"] = max(self._trial["reward"], rew)
         p = np.zeros(self.max_states)
@@ -365,6 +398,10 @@ class Hippocampus(Region):
         out["features"] = np.concatenate([a * csc, b * conj, place])
         out["place"] = place
         out["state_probs"] = self.probs
+        out["context_rep"] = np.outer(p, self._ctx).ravel()
+        if inputs.get("cortisol") is not None:
+            cort = max(0.0, float(inputs["cortisol"]))
+            out["hpa_inhibition"] = self.hpa_gain * cort / (1.0 + cort)
 
         # --- episodic store ---
         if inputs.get("pattern") is not None:
@@ -373,6 +410,17 @@ class Hippocampus(Region):
             etas = np.broadcast_to(np.asarray(enc, dtype=float), (len(P),))
             if np.any(etas > 0):
                 self._store(P, etas)
+            self._last_batch = (P, np.array(etas, dtype=float))
+        # BLA activity right after an episode strengthens its trace and its
+        # chance of being replayed (post-encoding modulation, McGaugh 2000):
+        # it arrives one step after the episode was stored
+        mod = inputs.get("modulation")
+        lb = getattr(self, "_last_batch", None)
+        if mod is not None and lb is not None:
+            m = np.maximum(0.0, np.asarray(mod, dtype=float).ravel())
+            if m.size == len(lb[0]) and np.any(m > 0):
+                self._capture(lb[0], lb[1] * self.mod_gain * m)
+                self._last_batch = None
         if inputs.get("cue") is not None:
             c = np.atleast_2d(np.asarray(inputs["cue"], dtype=float))
             W = self.W
@@ -395,6 +443,12 @@ class Hippocampus(Region):
             self._trial["rewarded"] = True
             self._trial["delta_reward"] = delta
         self._trial["min_delta"] = min(self._trial["min_delta"], delta)
+        # a predicted shock that does not come is an outcome falling short
+        # of what the situation predicts, just like a missing reward
+        av = getattr(self, "_av_err", 0.0)
+        if av < 0:
+            self._trial["min_delta"] = min(self._trial["min_delta"],
+                                           av / self.aversive_gain)
 
     def state(self):
         return {"n_states": len(self.protos), "probs": self.probs}

@@ -46,3 +46,21 @@ def test_lesion_passes_plain_cue_features_only():
     csc[3] = 1
     out = hc.step({"features": csc}, f, 0.1)
     assert out["features"][3] == 1 and out["features"][hc.csc_size:].sum() == 0
+
+
+def test_bla_modulation_raises_replay_priority_of_those_episodes():
+    hc, f = Hippocampus(), NeuromodulatorField()
+    P = make_pairs(np.random.default_rng(1), 4)
+    hc.step({"pattern": P, "encode": 1.0}, f, 0.1)
+    before = hc.tags[-4:].copy()
+    hc.step({"modulation": np.array([1.0, 0.0, 1.0, 0.0])}, f, 0.1)
+    after = hc.tags[-4:]
+    assert after[0] > 2 * before[0] and after[2] > 2 * before[2]
+    assert np.allclose(after[[1, 3]], before[[1, 3]])
+
+
+def test_cortisol_drives_brake_on_hpa():
+    hc, f = Hippocampus(), NeuromodulatorField()
+    lo = hc.step({"cortisol": 0.2}, f, 0.1)["hpa_inhibition"]
+    hi = hc.step({"cortisol": 2.0}, f, 0.1)["hpa_inhibition"]
+    assert 0 < lo < hi < hc.hpa_gain

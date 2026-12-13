@@ -2,18 +2,18 @@
 
 Bu rapor GitHub Actions'ta her çalıştırmada yeniden üretilir.
 
-**Toplam: denenen 52 bulgunun 47 tanesi geçti (listedeki 57 bulgunun 47 tanesi).**
+**Toplam: denenen 76 bulgunun 71 tanesi geçti (listedeki 78 bulgunun 71 tanesi).**
 
 | Sürüm | Geçti | Kısmen | Kaldı | Denenmedi |
 |---|---|---|---|---|
 | V1 | 23 | 0 | 0 | 0 |
-| V4 | 0 | 0 | 0 | 3 |
 | V6 | 0 | 0 | 0 | 1 |
 | V11 | 0 | 0 | 0 | 1 |
 | V2 | 12 | 0 | 1 | 0 |
 | V3 | 12 | 2 | 2 | 0 |
+| V4 | 24 | 0 | 0 | 0 |
 
-**Ayarla tutturulan 13 bulgunun 12 tanesi, ayarlamada hiç kullanılmamış ayrı grupta da geçti.** Ayrı grup: aynı deney, bütün rastgele tohumlar 1000003 kaydırılmış (yeni sanal kişiler, yeni deneme sıraları, yeni gürültü). Ayarlanan parametreler aşağıda. Bunlardan 2 tanesinin deneyinde rastlantı yok; ayrı grup onlar için aynı sonucu verir ve bağımsız bir sınama sayılmaz.
+**Ayarla tutturulan 20 bulgunun 19 tanesi, ayarlamada hiç kullanılmamış ayrı grupta da geçti.** Ayrı grup: aynı deney, bütün rastgele tohumlar 1000003 kaydırılmış (yeni sanal kişiler, yeni deneme sıraları, yeni gürültü). Ayarlanan parametreler aşağıda. Bunlardan 5 tanesinin deneyinde rastlantı yok; ayrı grup onlar için aynı sonucu verir ve bağımsız bir sınama sayılmaz.
 
 | Kod | Bulgu | Kaynak | Durum | Ölçülen | Ölçüt | Nasıl | Ayrı grup |
 |---|---|---|---|---|---|---|---|
@@ -40,9 +40,6 @@ Bu rapor GitHub Actions'ta her çalıştırmada yeniden üretilir.
 | V1-21 | Durdurulamayan tepkiler normal tepkilerden hızlı | Logan & Cowan 1984 | ✅ GEÇTİ | durdurulamayan 486 ms, normal 531 ms | durdurulamayan tepki süresi < normal tepki süresi | kendiliğinden | - |
 | V1-22 | Durdurma süresi (SSRT) yaklaşık 200 ms | Verbruggen ve ark. 2019 | ✅ GEÇTİ | SSRT = 232 ms | sağlıklı yetişkinlerde ~150-300 ms | ayarlandı | ✅ GEÇTİ: SSRT = 231 ms |
 | V1-23 | Sağ alt frontal korteks zayıflayınca durdurma yavaşlar | Aron ve ark. 2003 | ✅ GEÇTİ | SSRT 232 → 355 ms | rIFG gücü azalınca SSRT en az 20 ms uzar | kendiliğinden | - |
-| V4-03 | Uzun ufukta daha çok yönlü keşif (önce V2-02 olarak planlandı; frontal kutup/ACC ile V4'e ertelendi) | Wilson ve ark. 2014 | ⬜ DENENMEDİ |  |  | - | - |
-| V4-01 | Korku koşullanması ve sönmesi | LeDoux 2000; Milad & Quirk 2002 | ⬜ DENENMEDİ |  |  | - | - |
-| V4-02 | Kayıptan kaçınma (kayıp ~2 kat ağır) | Kahneman & Tversky 1979 | ⬜ DENENMEDİ |  |  | - | - |
 | V6-01 | Uzaktaki ödüle yaklaşırken dopamin rampası | Howe ve ark. 2013 | ⬜ DENENMEDİ |  |  | - | - |
 | V11-01 | Büyüklük etkisi: büyük ödüller daha az indirgenir | Green, Myerson & McFadden 1997 | ⬜ DENENMEDİ |  |  | - | - |
 | V2-01 | Uyarlanır kazanç: ortam değişince tonik noradrenalin yükselir, uyum sağlanınca düşer | Aston-Jones & Cohen 2005 | ✅ GEÇTİ | değişimden önce 0.10, hemen sonra 0.43, 80 deneme sonra 0.13 | değişimden sonraki 20 denemede önceki 20'nin en az 1,5 katı; sonra yeniden düşer | kendiliğinden | - |
@@ -74,6 +71,30 @@ Bu rapor GitHub Actions'ta her çalıştırmada yeniden üretilir.
 | V3-14 | Hipokampus hasarında yeni olay öğrenilemez, alışkanlık öğrenmesi sürer | Scoville & Milner 1957; Knowlton, Mangels & Squire 1996 | ✅ GEÇTİ | kelime çifti: sağlam 0.72, hasarlı 0.00; iyi seçenek: sağlam %97, hasarlı %97 | hasarlıda yeni çift hatırlama < 0,1; seçim öğrenmesi %75 üstü ve sağlamdan farkı 10 puandan az | kendiliğinden | - |
 | V3-15 | Aralıklı tekrar, toplu tekrardan daha kalıcıdır | Ebbinghaus 1885; Cepeda ve ark. 2006 | ❌ KALDI | toplu 0.28, aralıklı 0.27 | aralıklı tekrar en az 0,05 daha iyi | kendiliğinden | - |
 | V3-16 | Uykuda asetilkolin yükselirse olay belleğinin pekişmesi bozulur | Gais & Born 2004; Hasselmo 1999 | ❌ KALDI | ertesi sabah: plasebo 0.72, fizostigmin 0.72; 6 gün sonra: plasebo 0.35, fizostigmin 0.32 | ertesi sabah plasebo en az 0,05 daha iyi (Gais & Born'un ölçtüğü an); yalnızca 6 gün sonra fark varsa KISMEN | kendiliğinden | - |
+| V4-01 | Korku koşullanması ve sönmesi | LeDoux 2000; Milad & Quirk 2002 | ✅ GEÇTİ | öğrenme sonu donma %81; sönmenin ilk denemesi %96, son denemeleri %1 | 8 ses-şok eşleşmesinden sonra donma %60'tan fazla; şoksuz seslerle öğrenme sonunun beşte birinin altına iner | ayarlandı | ✅ GEÇTİ: öğrenme sonu donma %81; sönmenin ilk denemesi %96, son denemeleri %1 (aynı sonuç: deneyde rastlantı yok, ayrı grup bu bulguyu bağımsız sınayamıyor) |
+| V4-06 | Korkuda bağlam yenilenmesi: sönme başka kafeste olunca korku geri gelir | Bouton & Bolles 1979; Bouton 2004 | ✅ GEÇTİ | donma: A'da test %100, B'de test %27 | öğrenme kafesine (A) dönünce donma, sönme kafesindekinden en az 15 puan yüksek | kendiliğinden | - |
+| V4-07 | Hipokampus baskılanınca korku yenilenmesi kaybolur | Corcoran & Maren 2001; Hobin, Ji & Maren 2006 | ✅ GEÇTİ | baskılı: A'da test %35, B'de test %35; normal A'da test %100 | baskılıda A ile B testi arasındaki fark 10 puandan az ve A testi normalden en az 15 puan düşük | kendiliğinden | - |
+| V4-09 | IL (vmPFC) lezyonu: sönme oturumda olur ama ertesi gün hatırlanmaz | Quirk, Russo, Barron & Lebron 2000; Milad & Quirk 2002 | ✅ GEÇTİ | lezyonlu: sönme %96 → %30, ertesi gün %82; normal ertesi gün %36 | lezyonluda donma oturum içinde yarıdan fazla azalır, ertesi gün normalden en az 20 puan yüksektir | kendiliğinden | - |
+| V4-11 | Korkuda kendiliğinden geri dönüş: sönmeden sonra zaman geçince korku kısmen döner | Pavlov 1927; Quirk 2002; Rescorla 2004 | ✅ GEÇTİ | donma: hemen (2 dk) %1, 1 gün %36, 7 gün %36 (öğrenme sonu %81) | 7 gün sonra donma, hemen test edilene göre en az 10 puan yüksek ve öğrenme sonunun altında | kendiliğinden | - |
+| V4-08 | Yeniden başlatma: sönmeden sonra habersiz şoklar korkuyu geri getirir (aynı kafeste) | Rescorla & Heth 1975; Bouton & Bolles 1979 | ✅ GEÇTİ | donma: şok A'da %100, şok B'de %36, şok yok %36 | test kafesinde verilen şoklar donmayı şoksuza göre en az 20 puan artırır; başka kafeste verilen şoklar artırmaz (en az 20 puan daha düşük) | kendiliğinden | - |
+| V4-04 | Korkuda engelleme: önceden şoku haber veren ses, yeni sesin öğrenilmesini engeller | Kamin 1969 | ✅ GEÇTİ | Y'ye donma: engelleme %12, kontrol %39 | engelleme grubunda Y'ye donma kontrolün yarısından az | kendiliğinden | - |
+| V4-05 | Şok şiddeti arttıkça koşullanmış korku artar | Annau & Kamin 1961 | ✅ GEÇTİ | donma: şiddet 0.3: %17, şiddet 0.6: %34, şiddet 1: %56 | şiddet arttıkça donma sürekli artar; en güçlü şokta en zayıfın iki katından fazla | kendiliğinden | - |
+| V4-10 | Hipokampus lezyonu bağlam korkusunu bozar, sese korku kalır | Phillips & LeDoux 1992; Kim & Fanselow 1992 | ✅ GEÇTİ | sese: normal %56, lezyonlu %55; kafese: normal %37, lezyonlu %0 | lezyonlularda sese donma normale yakın (fark %15'ten az), kafese donma normalin %30'unun altında; normalde kafese donma %15'ten fazla | kendiliğinden | - |
+| V4-12 | Amigdala/hipokampus çift ayrışması: korku tepkisi ile 'ne olduğunu bilme' ayrı | Bechara ve ark. 1995 | ✅ GEÇTİ | normal: tepki %55, hatırlama %100; amigdala lezyonu: tepki %0, hatırlama %100; hipokampus lezyonu: tepki %55, hatırlama %0 | amigdala lezyonunda tepki normalin %20'sinin altında ama hatırlama korunur (%70+); hipokampus lezyonunda tepki korunur (%70+), hatırlama %30'un altında | kendiliğinden | - |
+| V4-13 | Duygusal olaylar zamanla nötrlerden daha iyi hatırlanır | LaBar & Phelps 1998; Cahill & McGaugh 1998 | ✅ GEÇTİ | 30 dk: duygusal %79, nötr %85; 1 hafta: duygusal %28, nötr %8 | bir hafta sonra duygusal olanlar en az 10 puan önde ve bu fark hemen testtekinden en az 10 puan büyük | ayarlandı | ✅ GEÇTİ: 30 dk: duygusal %69, nötr %84; 1 hafta: duygusal %32, nötr %11 |
+| V4-14 | Propranolol ve amigdala hasarı duygusal bellek üstünlüğünü kaldırır | Cahill, Prins, Weber & McGaugh 1994; Cahill ve ark. 1995 | ✅ GEÇTİ | 1 haftada duygusal-nötr farkı: plasebo +20 puan, propranolol -1 puan, amigdala lezyonu -5 puan | propranolol ve amigdala lezyonunda fark 5 puanın altında; plaseboda 10 puandan fazla | kendiliğinden | - |
+| V4-02 | Kayıptan kaçınma: kayıp, aynı büyüklükteki kazancın yaklaşık 2 katı ağır gelir | Kahneman & Tversky 1979; Tom ve ark. 2007 | ✅ GEÇTİ | ortanca λ = 2.05 (kişiler arası 1.59-2.77) | %50 kazan/kaybet kumarlarında kabul kararlarından kestirilen λ 1,5-2,5 arası (Tom ve ark.: ortanca ~2) | tasarımla | - |
+| V4-15 | Amigdala hasarı kayıptan kaçınmayı ortadan kaldırır | De Martino, Camerer & Adolphs 2010 | ✅ GEÇTİ | ortanca λ: amigdala lezyonu 1.04, normal 2.05 | lezyonlularda λ 1,4'ün altında ve normalden en az 0,4 düşük | tasarımla | - |
+| V4-16 | Propranolol (beta-bloker) kayıptan kaçınmayı azaltır | Sokol-Hessner ve ark. 2015 | ✅ GEÇTİ | ortanca λ: propranolol 1.04, plasebo 2.05 | propranololde λ plasebodan en az 0,3 düşük | tasarımla | - |
+| V4-03 | Uzun ufukta daha çok yönlü keşif (az bilinen seçeneği deneme) | Wilson, Geana, White, Ludvig & Cohen 2014 | ✅ GEÇTİ | bilgi primi: ufuk 1'de +0.6, ufuk 6'da +2.8 puan (fark 2.2); seçim keskinliği ufuk 1: 0.13, ufuk 6: 0.13 | uzun ufukta az bilinen seçenek en az 2 puan daha değerli; kısa ufukta prim 2 puandan küçük (Wilson ve ark.: ufuk 6'da birkaç puan) | tasarımla | - |
+| V4-17 | Flanker etkisi: uyumsuz yan oklar tepkiyi yavaşlatır, hatayı ve ACC çatışmasını artırır | Eriksen & Eriksen 1974; Botvinick ve ark. 2001; van Veen & Carter 2002 | ✅ GEÇTİ | tepki süresi uyumlu 490 ms, uyumsuz 598 ms; hata %0.5 / %11.2; ACC çatışması 0.025 / 0.060 | uyumsuzda tepki 30-150 ms yavaş, hata en az 3 puan fazla, çatışma 1,5 katından büyük; yalnız yön doğruysa KISMEN | ayarlandı | ✅ GEÇTİ: tepki süresi uyumlu 489 ms, uyumsuz 602 ms; hata %0.6 / %9.6; ACC çatışması 0.023 / 0.061 |
+| V4-18 | Gratton etkisi: uyumsuz denemeden sonra flanker etkisi küçülür | Gratton, Coles & Donchin 1992; Botvinick ve ark. 2001 | ✅ GEÇTİ | flanker etkisi: uyumlu sonrası 118 ms, uyumsuz sonrası 97 ms | uyumsuz denemeden sonra etki en az 10 ms küçük | ayarlandı | ✅ GEÇTİ: flanker etkisi: uyumlu sonrası 123 ms, uyumsuz sonrası 104 ms |
+| V4-19 | Hatadan sonra yavaşlama | Rabbitt 1966; Yeung, Botvinick & Cohen 2004 | ✅ GEÇTİ | doğrudan sonra 539 ms, hatadan sonra 593 ms (95 hata sonrası deneme) | hatadan sonraki doğru tepkiler en az 20 ms yavaş (en az 20 örnek) | ayarlandı | ✅ GEÇTİ: doğrudan sonra 543 ms, hatadan sonra 576 ms (82 hata sonrası deneme) |
+| V4-20 | Kısa bir stresten sonra kortizol 20-40 dakikada tepe yapar, ~1-2 saatte iner | Dickerson & Kemeny 2004; Kirschbaum ve ark. 1993 | ✅ GEÇTİ | tepe 36. dakikada, başlangıcın 1.9 katı; 120. dakikada artışın %15'i kalıyor | tepe 20-40. dakikada, en az 1,5 kat artış, 2 saatte artışın %30'undan azı kalır | tasarımla | - |
+| V4-21 | Kortizolün günlük ritmi: uyanmadan önce tepe, gece yarısı en düşük | Weitzman ve ark. 1971 | ✅ GEÇTİ | tepe saat 8:00, en düşük saat 21:00, oran 4.4 | tepe 06-09 arası, en düşük 21-02 arası, tepe en düşüğün 3 katından fazla | tasarımla | - |
+| V4-22 | Deksametazon baskılama testi: gece verilen deksametazon sabah kortizolünü bastırır | Carroll ve ark. 1981 | ✅ GEÇTİ | sabah kortizolü ilaçsız düzeyin %29'i | deksametazondan sonra sabah kortizolü ilaçsız düzeyin %35'inin altında (sağlıklı kişilerde baskılanır) | ayarlandı | ✅ GEÇTİ: sabah kortizolü ilaçsız düzeyin %29'i (aynı sonuç: deneyde rastlantı yok, ayrı grup bu bulguyu bağımsız sınayamıyor) |
+| V4-23 | Hipokampus hasarı stresten sonra kortizolü daha yüksek ve uzun tutar | Herman ve ark. 1995; Jacobson & Sapolsky 1991 | ✅ GEÇTİ | lezyonlu/normal kortizol oranı: 60. dk 1.15, 90. dk 1.14; tepe 1.14; yarıya inme 103 / 100 dk | lezyonlularda stresten sonraki 60. ve 90. dakikada kortizol en az %10 yüksek | ayarlandı | ✅ GEÇTİ: lezyonlu/normal kortizol oranı: 60. dk 1.15, 90. dk 1.14; tepe 1.14; yarıya inme 103 / 100 dk (aynı sonuç: deneyde rastlantı yok, ayrı grup bu bulguyu bağımsız sınayamıyor) |
+| V4-24 | Amigdala hasarı psikolojik strese kortizol yanıtını küçültür | Feldman, Conforti, Itzik & Weidenfeld 1994; Herman ve ark. 2005 | ✅ GEÇTİ | kortizol artışı: normal 0.59, amigdala lezyonu -0.00 | lezyonlularda artış normalin yarısından az | kendiliğinden | - |
 
 **Ayarla seçilen parametreler** (her biri bir sonucu tutturmak için seçildi; bulguları ayrı grupta yeniden doğrulanır):
 
@@ -90,6 +111,11 @@ Bu rapor GitHub Actions'ta her çalıştırmada yeniden üretilir.
 | `place_threshold, n_modules` | 0,35; 6 | hippocampus, entorhinal | V3-05 | V3 |
 | `alpha_nav` | 5 | striatum | V3-07 | V3 |
 | `eps_h, cascade, replay_salience, n_replay, bg_sd` | 0,015; 1/10/100 sa; 1; 340; 0,5 | hippocampus, tasks/memory | V3-04 | V3 |
+| `alpha_fear, alpha_short, context_gain; alpha_ext` | 0,2; 0,15; 0,2; 0,05 | amygdala; vmpfc | V4-01 | V4 |
+| `mod_gain, capture_late` | 6; 0 | hippocampus | V4-13 | V4 |
+| `att_bias, att_gain; control_gain, control_memory; fl_drive, fl_noise, fl_focus_tau` | 0,5; 2; 30; 0; 6; 1,0; 0,15 s | pfc; acc; striatum | V4-17, V4-18, V4-19 | V4 |
+| `fb_pvn, fb_pit` | 0,85; 0,5 | hypothalamus | V4-22 | V4 |
+| `hpa_gain` | 0,6 | hippocampus | V4-23 | V4 |
 
 **Açıklamalar:**
 
@@ -119,6 +145,29 @@ Bu rapor GitHub Actions'ta her çalıştırmada yeniden üretilir.
 - **V3-13**: İnsanda gradyan yıllara yayılır; burada aktarım hızlı ayarlandığı için günler içinde görünüyor. Zaman ölçeği tutturulmadı.
 - **V3-14**: Knowlton ve ark. olasılıksal sınıflama görevini kullandı; burada aynı striatum yolunu ölçen iki seçenekli ödül görevi kullanıldı.
 - **V3-16**: Asetilkolin hem yeniden oynatma olaylarını (keskin dalga) hem CA3 geri beslemesini bastırıyor. Modelde ertesi sabah hatırlama hâlâ hipokampustan geldiği için oynatma kaybı ancak hipokampus izi silindikten sonra görünüyor.
+- **V4-01**: Amigdala (BLA) sesi şoka bağlıyor; şok gelmeyince oluşan negatif hata hem kısa süreli bir baskı hem de vmPFC'de (IL) kalıcı bir sönme izi öğretiyor. Öğrenme hızları bu eğri için seçildi.
+- **V4-06**: Sönme izi bağlama bağlı öğreniliyor (hipokampusun bağlam kodu vmPFC'ye gidiyor); korku izi ise bağlamdan büyük ölçüde bağımsız.
+- **V4-07**: Hipokampus olmadan bağlam ayrımı yapılamıyor, sönme izi her yerde geçerli oluyor. Kaynaklarda tartışmalı: kalıcı lezyonlarla yenilenmenin korunduğu çalışmalar da var (Frohardt ve ark. 2000).
+- **V4-09**: Oturum içi düşüş amigdaladaki kısa süreli baskıdan geliyor; bu saatler içinde siliniyor. Kalıcı sönme izi IL'de.
+- **V4-11**: Kısa süreli baskı (amigdalada, yarı ömrü ~2 saat) silinince korkunun bir kısmı döner; IL'deki kalıcı iz geri kalanını tutar. Model geri dönüşü 1 günde tamamlıyor, 1 gün ile 7 gün aynı çıkıyor; insanda ve sıçanda geri dönüş haftalar boyunca artmaya devam eder.
+- **V4-08**: Şoklar kafesin kendisini korkutucu yapıyor; bağlam korkusu sesin korkusuyla toplanıyor. Bu yüzden etki yalnızca aynı kafeste çıkıyor.
+- **V4-04**: Amigdalanın öğrenmesi tahmin hatasıyla (Rescorla-Wagner gibi): şok zaten bekleniyorsa yeni ses öğrenilmiyor.
+- **V4-10**: Kafesin bütün olarak temsili hipokampusta kuruluyor; amigdala bunu şokla eşleştiriyor. Ses ise amigdalaya doğrudan geliyor.
+- **V4-12**: Bechara'nın hastaları insandı ve tepki deri iletkenliğiyle ölçüldü; burada aynı ayrışma koşullanmış korku çıktısı ve bölüm belleği üzerinden kuruldu. Tepki, bağlam korkusu karışmasın diye yeni bir odada sese karşı ölçüldü.
+- **V4-13**: Duygusal olay amigdalayı (BLA) ve noradrenalini harekete geçiriyor; BLA, hipokampusta o izleri uykuda yeniden oynatılmak için öne alıyor (sinaptik etiketleme). Öne alma kazancı bu bulgu için seçildi. Yan etki: nötr olayların haftalık hatırlanması biraz düşüyor; bu, uykudaki duygusal bellek takası bulgusuyla uyumlu (Payne ve ark. 2008), ama ayrıca hedeflenmedi.
+- **V4-14**: Propranolol BLA'daki beta-adrenerjik etkiyi kesiyor; bu model etkiyi tümüyle kesiyor (insanda kısmi).
+- **V4-02**: Beklenen kayıp insuladan amigdalaya gidiyor; amigdala bunu noradrenalin düzeyiyle ölçekleyip seçime ekstra bir ceza olarak ekliyor. Dinlenme düzeyinde λ = 1 + 1 = 2 olacak biçimde kuruldu (tasarımla); λ'nın kendisi seçimlerden istatistikle kestiriliyor.
+- **V4-15**: De Martino'nun iki hastası (Urbach-Wiethe) λ≈1 gösterdi. Model aynı yolu kullandığı için bu sonuç kuruluştan geliyor.
+- **V4-16**: Sokol-Hessner'da etki daha küçüktü (λ yaklaşık %20 düştü) ve kişiden kişiye değişti; model beta etkisini tümüyle kestiği için düşüş daha büyük.
+- **V4-03**: ACC, belirsizlik ve kalan seçim sayısıyla büyüyen bir bilgi primi ekliyor (tasarımla). Wilson ve ark. uzun ufukta seçimlerin daha rastgele olduğunu da buldu (rastgele keşif); model bunu üretmiyor, seçim keskinliği iki ufukta aynı.
+- **V4-17**: İki tepki birbirini baskılayan sızıntılı biriktiricilerle yarışıyor; dikkat başta geniş, birkaç yüz ms'de hedefe daralıyor. ACC iki tepkinin aynı anda etkin olmasını çatışma olarak ölçüyor. Gürültü, sürüş ve dikkat değerleri bu görev için seçildi.
+- **V4-18**: ACC'nin ölçtüğü çatışma bir sonraki denemede PFC'nin dikkatini hedefe daha çok yöneltiyor. Model bunu yalnızca çatışma izleme ile yapıyor; insandaki etkinin bir kısmı uyaran tekrarından gelir (Mayr ve ark. 2003) ve burada ayrıştırılmadı.
+- **V4-19**: Hatadan hemen sonra doğru tepki de yükselmeye devam ediyor; ACC bunu tepki sonrası çatışma olarak görüp bir sonraki denemede tepki eşiğini yükseltiyor (Yeung ve ark. 2004).
+- **V4-20**: CRH → ACTH → kortizol zincirinin zaman sabitleri bilinen fizyolojiden alındı (kortizolün yarı ömrü ~1 saat); tepe zamanı bunlardan çıkıyor. Stres amigdaladan (CeA) PVN'ye geliyor.
+- **V4-21**: Hipotalamusa (suprakiyazmatik çekirdekten gelen) günlük bir sürüş doğrudan yazıldı; ritmin kendisi kuruluştan geliyor.
+- **V4-22**: Glukokortikoid reseptörü geri bildiriminin gücü bu test için seçildi. Depresyondaki baskılanmama (Carroll'un asıl bulgusu) henüz denenmedi.
+- **V4-23**: Hipokampus kortizolü algılayıp PVN'ye giden stres sürüşünü frenliyor; frenin gücü seçildi. Modelde lezyon tepeyi de yükseltiyor, ama inişin hızı değişmiyor (kortizolün kendi yıkım hızına bağlı). Herman ve ark.'nda daha çok uzama görülür.
+- **V4-24**: Modelde stres yalnızca amigdala üzerinden PVN'ye ulaşıyor, bu yüzden lezyon yanıtı tümüyle siliyor. Gerçekte fiziksel stresler (ağrı, kan kaybı) beyin sapından doğrudan gelir ve amigdala hasarında da kalır; bu yol henüz yok.
 
 ## Grafikler
 
@@ -337,3 +386,147 @@ Durum: ❌ KALDI — toplu 0.28, aralıklı 0.27
 Durum: ❌ KALDI — ertesi sabah: plasebo 0.72, fizostigmin 0.72; 6 gün sonra: plasebo 0.35, fizostigmin 0.32
 
 ![V3-16](V3-16.png)
+
+### V4-01 Korku koşullanması ve sönmesi
+
+Durum: ✅ GEÇTİ — öğrenme sonu donma %81; sönmenin ilk denemesi %96, son denemeleri %1
+
+![V4-01](V4-01.png)
+
+### V4-06 Korkuda bağlam yenilenmesi: sönme başka kafeste olunca korku geri gelir
+
+Durum: ✅ GEÇTİ — donma: A'da test %100, B'de test %27
+
+![V4-06](V4-06.png)
+
+### V4-07 Hipokampus baskılanınca korku yenilenmesi kaybolur
+
+Durum: ✅ GEÇTİ — baskılı: A'da test %35, B'de test %35; normal A'da test %100
+
+![V4-07](V4-07.png)
+
+### V4-09 IL (vmPFC) lezyonu: sönme oturumda olur ama ertesi gün hatırlanmaz
+
+Durum: ✅ GEÇTİ — lezyonlu: sönme %96 → %30, ertesi gün %82; normal ertesi gün %36
+
+![V4-09](V4-09.png)
+
+### V4-11 Korkuda kendiliğinden geri dönüş: sönmeden sonra zaman geçince korku kısmen döner
+
+Durum: ✅ GEÇTİ — donma: hemen (2 dk) %1, 1 gün %36, 7 gün %36 (öğrenme sonu %81)
+
+![V4-11](V4-11.png)
+
+### V4-08 Yeniden başlatma: sönmeden sonra habersiz şoklar korkuyu geri getirir (aynı kafeste)
+
+Durum: ✅ GEÇTİ — donma: şok A'da %100, şok B'de %36, şok yok %36
+
+![V4-08](V4-08.png)
+
+### V4-04 Korkuda engelleme: önceden şoku haber veren ses, yeni sesin öğrenilmesini engeller
+
+Durum: ✅ GEÇTİ — Y'ye donma: engelleme %12, kontrol %39
+
+![V4-04](V4-04.png)
+
+### V4-05 Şok şiddeti arttıkça koşullanmış korku artar
+
+Durum: ✅ GEÇTİ — donma: şiddet 0.3: %17, şiddet 0.6: %34, şiddet 1: %56
+
+![V4-05](V4-05.png)
+
+### V4-10 Hipokampus lezyonu bağlam korkusunu bozar, sese korku kalır
+
+Durum: ✅ GEÇTİ — sese: normal %56, lezyonlu %55; kafese: normal %37, lezyonlu %0
+
+![V4-10](V4-10.png)
+
+### V4-12 Amigdala/hipokampus çift ayrışması: korku tepkisi ile 'ne olduğunu bilme' ayrı
+
+Durum: ✅ GEÇTİ — normal: tepki %55, hatırlama %100; amigdala lezyonu: tepki %0, hatırlama %100; hipokampus lezyonu: tepki %55, hatırlama %0
+
+![V4-12](V4-12.png)
+
+### V4-13 Duygusal olaylar zamanla nötrlerden daha iyi hatırlanır
+
+Durum: ✅ GEÇTİ — 30 dk: duygusal %79, nötr %85; 1 hafta: duygusal %28, nötr %8
+
+![V4-13](V4-13.png)
+
+### V4-14 Propranolol ve amigdala hasarı duygusal bellek üstünlüğünü kaldırır
+
+Durum: ✅ GEÇTİ — 1 haftada duygusal-nötr farkı: plasebo +20 puan, propranolol -1 puan, amigdala lezyonu -5 puan
+
+![V4-14](V4-14.png)
+
+### V4-02 Kayıptan kaçınma: kayıp, aynı büyüklükteki kazancın yaklaşık 2 katı ağır gelir
+
+Durum: ✅ GEÇTİ — ortanca λ = 2.05 (kişiler arası 1.59-2.77)
+
+![V4-02](V4-02.png)
+
+### V4-15 Amigdala hasarı kayıptan kaçınmayı ortadan kaldırır
+
+Durum: ✅ GEÇTİ — ortanca λ: amigdala lezyonu 1.04, normal 2.05
+
+![V4-15](V4-15.png)
+
+### V4-16 Propranolol (beta-bloker) kayıptan kaçınmayı azaltır
+
+Durum: ✅ GEÇTİ — ortanca λ: propranolol 1.04, plasebo 2.05
+
+![V4-16](V4-16.png)
+
+### V4-03 Uzun ufukta daha çok yönlü keşif (az bilinen seçeneği deneme)
+
+Durum: ✅ GEÇTİ — bilgi primi: ufuk 1'de +0.6, ufuk 6'da +2.8 puan (fark 2.2); seçim keskinliği ufuk 1: 0.13, ufuk 6: 0.13
+
+![V4-03](V4-03.png)
+
+### V4-17 Flanker etkisi: uyumsuz yan oklar tepkiyi yavaşlatır, hatayı ve ACC çatışmasını artırır
+
+Durum: ✅ GEÇTİ — tepki süresi uyumlu 490 ms, uyumsuz 598 ms; hata %0.5 / %11.2; ACC çatışması 0.025 / 0.060
+
+![V4-17](V4-17.png)
+
+### V4-18 Gratton etkisi: uyumsuz denemeden sonra flanker etkisi küçülür
+
+Durum: ✅ GEÇTİ — flanker etkisi: uyumlu sonrası 118 ms, uyumsuz sonrası 97 ms
+
+![V4-18](V4-18.png)
+
+### V4-19 Hatadan sonra yavaşlama
+
+Durum: ✅ GEÇTİ — doğrudan sonra 539 ms, hatadan sonra 593 ms (95 hata sonrası deneme)
+
+![V4-19](V4-19.png)
+
+### V4-20 Kısa bir stresten sonra kortizol 20-40 dakikada tepe yapar, ~1-2 saatte iner
+
+Durum: ✅ GEÇTİ — tepe 36. dakikada, başlangıcın 1.9 katı; 120. dakikada artışın %15'i kalıyor
+
+![V4-20](V4-20.png)
+
+### V4-21 Kortizolün günlük ritmi: uyanmadan önce tepe, gece yarısı en düşük
+
+Durum: ✅ GEÇTİ — tepe saat 8:00, en düşük saat 21:00, oran 4.4
+
+![V4-21](V4-21.png)
+
+### V4-22 Deksametazon baskılama testi: gece verilen deksametazon sabah kortizolünü bastırır
+
+Durum: ✅ GEÇTİ — sabah kortizolü ilaçsız düzeyin %29'i
+
+![V4-22](V4-22.png)
+
+### V4-23 Hipokampus hasarı stresten sonra kortizolü daha yüksek ve uzun tutar
+
+Durum: ✅ GEÇTİ — lezyonlu/normal kortizol oranı: 60. dk 1.15, 90. dk 1.14; tepe 1.14; yarıya inme 103 / 100 dk
+
+![V4-23](V4-23.png)
+
+### V4-24 Amigdala hasarı psikolojik strese kortizol yanıtını küçültür
+
+Durum: ✅ GEÇTİ — kortizol artışı: normal 0.59, amigdala lezyonu -0.00
+
+![V4-24](V4-24.png)

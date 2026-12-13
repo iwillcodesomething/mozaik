@@ -64,6 +64,9 @@ class PrefrontalCortex(Region):
     wait_timing_cv: float = 0.25      # scalar timing noise (Gibbon 1977)
     wait_5ht_gain: float = 1.5        # logit shift per unit serotonin
     wait_quit_value: float = 0.35     # value of giving up, fraction of R
+    # V4: attention to the task-relevant stimulus, raised by ACC control
+    att_bias: float = 0.5
+    att_gain: float = 2.0
     name: str = "pfc"
     full_name: str = "Prefrontal korteks (OFC/mPFC, lateral PFC, rIFG)"
     references: tuple = ("McClure et al. 2004", "Figner et al. 2010",
@@ -76,11 +79,16 @@ class PrefrontalCortex(Region):
                      Port("evidence", description="sensory evidence"),
                      Port("waiting", description="(seconds waited, expected "
                           "delay) while waiting for a reward"),
+                     Port("prospect", description="(gain, loss[, p win]) (V4)"),
+                     Port("samples", description="outcomes seen per option (V4)"),
+                     Port("flanker", description="flanker display present (V4)"),
+                     Port("control", description="control signal from ACC (V4)"),
                      Port("action", description="efference copy of the "
                           "action selected by the basal ganglia, via thalamus"))
     outputs: tuple = (Port("goal_values"), Port("patient_values"),
                       Port("stop"), Port("demand"), Port("detect"),
-                      Port("wait_values"), Port("wait_belief"))
+                      Port("wait_values"), Port("wait_belief"),
+                      Port("option_values"), Port("counts"), Port("attention"))
 
     def __post_init__(self):
         self.reset_learning()
@@ -178,4 +186,24 @@ class PrefrontalCortex(Region):
             b = self.wait_belief(float(waited), float(delay), field)
             out["wait_belief"] = b
             out["wait_values"] = np.array([b, self.wait_quit_value])
+
+        # V4: value of a described mixed gamble, accept vs reject
+        # (expected value; the extra weight of losses comes from the amygdala)
+        if inputs.get("prospect") is not None:
+            pr = np.asarray(inputs["prospect"], dtype=float)
+            pw = pr[2] if pr.size > 2 else 0.5
+            out["option_values"] = np.array([pw * pr[0] - (1 - pw) * pr[1], 0.0])
+
+        # V4: options whose past outcomes are on display (horizon task):
+        # working-memory average of what each gave
+        if inputs.get("samples") is not None:
+            smp = inputs["samples"]
+            out["option_values"] = np.array([float(np.mean(x)) if len(x) else 0.0
+                                             for x in smp])
+            out["counts"] = np.array([len(x) for x in smp], dtype=float)
+
+        # V4: attentional weight on the target, raised by ACC control
+        if inputs.get("flanker") is not None:
+            c = float(inputs.get("control", 0.0) or 0.0)
+            out["attention"] = float(1 / (1 + np.exp(-(self.att_bias + self.att_gain * c))))
         return out
