@@ -92,3 +92,7 @@ Ekrem'e soru sormadan verilen kararlar ve gerekçeleri. Yeni kararlar en alta ek
 54. **Telefonda denenebilen tek dosya.** Beyni denemek için sunucu ya da kurulum gerektirmeyen, önceden hesaplanmış tek bir HTML sayfası yapıldı (`python -m mozaik.demo`). Sekiz deney var (korku, yenilenme, kumar, seçim, bellek, kortizol, flanker, ufuk); her birinde hasar ve ilaç seçenekleri açılıp kapanıyor. Deneyler Actions'ta bir kez çalıştırılıp sonuçları sayfanın içine gömülüyor; sayfa internetsiz açılır.
 55. **Yayın yeri.** Sayfa main'e her gönderimde `deneme-sayfasi` adlı GitHub Release'e yükleniyor; bağlantı sabit: `releases/latest/download/mozaik.html`. Repo özel olduğu için açmak GitHub girişi ister. GitHub Pages açılmadı: özel repoda ücretli plan gerekebilir ve siteyi herkese açık yapabilir; bu Ekrem'in kararı.
 56. **Sınır.** Sayfa modelin canlı çalışması değil; seçenekler önceden hesaplanmış sonuçlar arasında geçiş yapıyor. Parametreyi elle değiştirip yeniden çalıştırmak yok.
+
+## 2026-12-13 · V5 duyular ve talamus
+
+57. **V4 ve deneme sayfası main'e alındı.** Ekrem "eğer okeyse birleştir" dedi; PR #4 ve PR #5 squash ile birleştirildi. Deneme sayfası main'den yapılıp `deneme-sayfasi` Release'ine yüklendi (sayfadaki sürüm 345b61a). V5 `v5-duyular` dalında, ayrı taslak PR'da; birleştirme onayı ayrıca beklenir.
