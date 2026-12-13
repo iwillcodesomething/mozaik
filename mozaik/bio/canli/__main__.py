@@ -38,7 +38,7 @@ def export(seed=0) -> dict:
     blobs = [net.spost.astype("<u2"), net.sw.astype("<f4"), net.sdel.astype("<u1"),
              net.sproj.astype("<u2"), net.pre_ptr.astype("<u4")]
     raw = b"".join(b.tobytes() for b in blobs)
-    mods = {k: dict(pop=m.pop.name, tonic=m.tonic, deadzone=m.deadzone, cap=m.cap,
+    mods = {k: dict(pop=m.pop.name, tonic=m.tonic, deadzone=m.deadzone, cap=m.cap, dip_gain=m.dip_gain, tau_level=m.tau_level,
                     tau_tonic=m.tau_tonic) for k, m in net.modulators.items()}
     return dict(
         N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods,

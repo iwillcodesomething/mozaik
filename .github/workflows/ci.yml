@@ -72,12 +72,16 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Deneyleri önceden çalıştır, tek dosyalık sayfayı yap
         run: python -m mozaik.demo --out out/deneme
+      - name: Canlı beyin sayfasını yap (biyolojik katman, tarayıcıda çalışır)
+        run: python -m mozaik.bio.canli --out out/deneme
       - name: Sayfayı yükle (Actions çıktısı)
         continue-on-error: true   # storage quota; the release link does not use Actions storage
         uses: actions/upload-artifact@v4
         with:
           name: mozaik-deneme-sayfasi
-          path: out/deneme/mozaik.html
+          path: |
+            out/deneme/mozaik.html
+            out/deneme/mozaik-canli.html
           retention-days: 14
       - name: main'de sayfayı sabit bağlantıya koy (GitHub Release)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -89,4 +93,42 @@ jobs:
               --title "Mozaik deneme sayfası" \
               --notes "Telefonda açılan, internetsiz çalışan deneme sayfası. main'e her gönderimde yeniden yapılır; sayfanın altında hangi sürümden yapıldığı yazar."
           fi
-          gh release upload deneme-sayfasi out/deneme/mozaik.html --clobber
+          gh release upload deneme-sayfasi out/deneme/mozaik.html out/deneme/mozaik-canli.html --clobber
+      - name: Taslak PR'da canlı sayfanın önizlemesini koy (birleştirmeden önce telefonda denemek için)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          tag="onizleme-${BRANCH//[^a-zA-Z0-9-]/-}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_HEAD_REF" --prerelease \
+              --title "Önizleme: $BRANCH" \
+              --notes "Bu daldaki taslak PR'ın sayfaları. Birleştirilmedi; her gönderimde yenilenir."
+          fi
+          gh release upload "$tag" out/deneme/mozaik.html out/deneme/mozaik-canli.html --clobber
+
+  biyolojik:
+    name: Biyolojik katman bulguları
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Spiking beyin iskeletinde bulguları ölç (sonuç tablosu çalışmanın özetinde)
+        run: python -m mozaik.bio.bulgular --out out/bio
+      - name: Sonuçları yükle
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: mozaik-biyolojik
+          path: out/bio
+          retention-days: 14

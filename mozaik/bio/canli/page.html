@@ -108,7 +108,7 @@ function setup() {
   const preOf = new Int32Array(S); for (let i = 0; i < N; i++) for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) preOf[k] = i;
   for (let j = 0; j < L; j++) { const k = PL[j], p = D.projs[PROJ[k]];
     const sign = p.plastic === "d2" ? -1 : 1; PLLR[j] = p.lr * sign; PLHEBB[j] = p.plastic === "hebb" ? 1 : 0;
-    PLWMAX[j] = p.wmax; PLPRE[j] = p.rule === "pre" ? 1 : 0; PLDEC[j] = Math.exp(-D.every / p.tau_e);
+    PLWMAX[j] = p.wmax; PLPRE[j] = p.rule === "pre" ? 1 : (p.rule === "coinc" ? 2 : 0); PLDEC[j] = Math.exp(-D.every / p.tau_e);
     PLMOD[j] = Math.max(0, modNames.indexOf(p.mod)); PLRELAX[j] = p.relax ? D.every / p.relax : 0; PLW0[j] = W[k];
     PLPOST[j] = POST[k]; PLPREIDX[j] = preOf[k]; }
   PLPREPTR = new Int32Array(N + 1); for (let j = 0; j < L; j++) PLPREPTR[PLPREIDX[j] + 1]++;
@@ -129,7 +129,7 @@ function forgetAll() { W.set(W0all); resetState(); }
 const DEC = D ? D.syn_types.map(s => Math.exp(-1 / ({ ampa: 5, nmda: 100, gaba_a: 10, gaba_b: 150 })[s])) : [];
 const TRD = Math.exp(-1 / 20);
 function signal(m) { let x = (m.level - m.baseline) / m.tonic; const s = Math.sign(x);
-  x = Math.min(Math.max(Math.abs(x) - m.deadzone, 0), m.cap); return m.gain * s * x + m.offset; }
+  x = Math.min(Math.max(Math.abs(x) - m.deadzone, 0), m.cap); if (s < 0) x *= (m.dip_gain || 1); return m.gain * s * x + m.offset; }
 const fired = new Int32Array(100000);
 function step() {
   const slot = t % DMAX, base = slot * NT * N;
@@ -164,14 +164,14 @@ function step() {
       if (SNMDA[pj] > 0) BUF[(sl * NT + 1) * N + post] += W[k] * SNMDA[pj];
     }
     if (plOn) {
-      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (!PLPRE[j]) ELIG[j] += D.a_plus * TRACE[PLPREIDX[j]]; }
+      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (PLPRE[j] !== 1) ELIG[j] += D.a_plus * TRACE[PLPREIDX[j]]; }
       for (let j = PLPREPTR[i]; j < PLPREPTR[i + 1]; j++) {
-        if (PLPRE[j]) { (newPre || (newPre = [])).push(j); } else ELIG[j] -= D.a_minus * TRACE[PLPOST[j]]; }
+        if (PLPRE[j] === 1) { (newPre || (newPre = [])).push(j); } else if (PLPRE[j] === 0) ELIG[j] -= D.a_minus * TRACE[PLPOST[j]]; }
     }
   }
   if (newPre) preHist[t % D.pre_lag] = newPre;
   for (const m of Object.values(MODS)) { let c = 0; for (let i = m.p.offset; i < m.p.offset + m.p.n; i++) c += SPK[i];
-    const r = c / m.p.n * 1000; m.level += (r - m.level) / 20; m.baseline += (r - m.baseline) / m.tau_tonic; }
+    const r = c / m.p.n * 1000; m.level += (r - m.level) / (m.tau_level || 20); m.baseline += (r - m.baseline) / m.tau_tonic; }
   if (plOn && t % D.every === 0) {
     const sig = modNames.map(n => MODS[n] ? signal(MODS[n]) : 0);
     for (let j = 0; j < PL.length; j++) { const k = PL[j]; const mod = PLHEBB[j] ? 1 : sig[PLMOD[j]];

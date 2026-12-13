@@ -11,10 +11,10 @@
 | V1 | **Ödül döngüsü:** VTA (dopamin = ödül tahmin hatası), striatum (seçim ve alışkanlık), prefrontal korteks (fren, ertelenmiş karar) | dopaminin ödülden ipucuna kayması, sönme, keşfet/sürdür dengesi, gecikmeli ödülü indirgeme | main'de (PR #1) |
 | V2 | **Uyarılma ve dikkat:** locus coeruleus (noradrenalin), bazal önbeyin (asetilkolin), raphe (serotonin) | stres altında karar, dikkat dağılması, sabır | main'de (PR #2) |
 | V3 | **Hafıza:** hipokampus (yeni anı, yer hücreleri), entorinal korteks, uzun süreli hafızaya aktarım | öğrenme eğrisi, unutma eğrisi, yer bulma | main'de (PR #3) |
-| V4 | **Duygu:** amigdala, insula, anterior singulat, hipotalamus ve stres ekseni (kortizol) | korku koşullanması ve sönmesi, kayıptan kaçınma, çatışma algısı | Taslak PR'da |
-| V5 | **Duyular ve talamus:** talamus, görme korteksi (V1–V4 hiyerarşisi), işitme korteksi | basit nesne tanıma, dikkatle seçici algı | |
+| V4 | **Duygu:** amigdala, insula, anterior singulat, hipotalamus ve stres ekseni (kortizol) | korku koşullanması ve sönmesi, kayıptan kaçınma, çatışma algısı | main'de (PR #4) |
+| V5 | **Duyular ve talamus:** talamus, görme korteksi (V1–V4 hiyerarşisi), işitme korteksi | basit nesne tanıma, dikkatle seçici algı | Donduruldu (`v5-duyular` dalında, silinmedi) |
 | V6 | **Hareket:** motor korteks, tam bazal ganglion döngüleri, beyincik | tepki süresi, hareket öğrenme, hata düzeltme | |
-| V7 | **Sivri nöronlara geçiş:** bölgelerin içi Izhikevich veya benzeri nöron modelleriyle yeniden kurulur; plastisite (STDP vb.) | davranış testlerinin hepsi hâlâ geçmeli | |
+| V7 | **Sivri nöronlara geçiş:** bölgelerin içi Izhikevich veya benzeri nöron modelleriyle yeniden kurulur; plastisite (STDP vb.) | davranış testlerinin hepsi hâlâ geçmeli | **Öne alındı (13 Aralık):** `biyolojik-katman` dalında bütün beyin iskeleti, bkz. [BIYOLOJIK.md](BIYOLOJIK.md) |
 | V8 | **Bütün beyin bağlantı haritası:** halka açık atlaslardan bölgeler arası bağlantı güçleri, elle kurulan bağların yerine | beyin ritimleri (alfa, gama vb.) kendiliğinden ortaya çıkıyor mu | |
 | V9 | **Uyku ve uzun süreli öğrenme:** uyku evreleri, hafızanın uykuda pekişmesi, günler boyu çalışan simülasyon | | |
 | V10 | **Ölçek:** GPU ile milyonlarca nöron; Actions'ta çalışacak küçük sürüm ve büyük sürüm ayrımı | | |

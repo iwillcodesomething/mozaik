@@ -154,9 +154,18 @@ class Modulator:
     noradrenaline (locus coeruleus), serotonin (raphe), acetylcholine (basal
     forebrain). Its phasic signal gates synaptic learning (third factor)."""
 
-    def __init__(self, name, pop, tonic, deadzone=0.3, tau_tonic=10000.0, cap=5.0):
+    def __init__(self, name, pop, tonic, deadzone=0.3, tau_tonic=10000.0, cap=5.0,
+                 dip_gain=1.0, tau_level=20.0):
         self.name, self.pop, self.tonic = name, pop, float(tonic)
         self.deadzone, self.tau_tonic, self.cap = deadzone, tau_tonic, cap
+        # A pause in firing can only fall to zero, so a dip is small in Hz but
+        # large for high-affinity D2 receptors (Dreyer et al. 2010): dips are
+        # weighted by dip_gain.
+        self.dip_gain = dip_gain
+        # released dopamine is cleared by reuptake over ~100-200 ms in the
+        # striatum (Garris et al. 1994), so the signal read by synapses is a
+        # filtered version of the firing rate
+        self.tau_level = tau_level
         self.gain, self.offset = 1.0, 0.0
         self.reset()
 
@@ -166,7 +175,7 @@ class Modulator:
 
     def update(self, spikes, dt):
         r = spikes[self.pop.sl].mean() * 1000.0 / dt
-        self.level += (r - self.level) * (dt / 20.0)
+        self.level += (r - self.level) * (dt / self.tau_level)
         self.baseline += (r - self.baseline) * (dt / self.tau_tonic)
 
     def signal(self):
@@ -176,6 +185,8 @@ class Modulator:
         receptor stimulation (+, agonist) or block (-, antagonist)."""
         x = (self.level - self.baseline) / self.tonic
         x = np.sign(x) * min(max(abs(x) - self.deadzone, 0.0), self.cap)
+        if x < 0:
+            x *= self.dip_gain
         return self.gain * x + self.offset
 
 
@@ -250,6 +261,7 @@ class Network:
         hebb = np.array([pr.plastic == "hebb" for pr in self.projs] + [False])
         wmax = np.array([pr.w_max for pr in self.projs] + [0.0])
         prerule = np.array([pr.elig_rule == "pre" for pr in self.projs] + [False])
+        nodep = np.array([pr.elig_rule == "coinc" for pr in self.projs] + [False])
         tau_e = np.array([pr.tau_elig for pr in self.projs] + [1000.0])
         relax = np.array([self.consolidate_every / pr.relax_tau if pr.relax_tau else 0.0
                           for pr in self.projs] + [0.0])
@@ -262,6 +274,7 @@ class Network:
         self.pl_wmax = wmax[self.sproj[plast]]
         self.pl_pre, self.pl_post = self.spre[plast], self.spost[plast]
         self.pl_prerule = prerule[self.sproj[plast]]
+        self.pl_nodep = nodep[self.sproj[plast]]
         self.pl_mod = modi[self.sproj[plast]]
         self.pl_relax = relax[self.sproj[plast]]
         self.pl_w0 = self.sw[plast].copy()
@@ -282,6 +295,8 @@ class Network:
         self.spikes = np.zeros(N, bool)
         self.ext = np.zeros(N)
         self.trace = np.zeros(N)
+        self.ca = np.zeros(N)
+        self._ca_decay = np.exp(-self.dt / 100.0)
         self.rate = np.zeros(N)
         self.refr = np.zeros(N)
         self._pre_hist = [None] * self.pre_lag
@@ -334,6 +349,10 @@ class Network:
             self._deliver(fired)
             if len(self.pl) and self.plasticity:
                 self._stdp(fired)
+        # slow postsynaptic activity trace (calcium / up-state proxy, 100 ms),
+        # read by the "coinc" rule before this step's spikes are added
+        self.ca *= self._ca_decay
+        self.ca[s] += 1.0
         for m in self.modulators.values():
             m.update(s, dt)
         if len(self.pl) and self.plasticity and self.t % self.consolidate_every == 0:
@@ -391,14 +410,21 @@ class Network:
         kk = self.pl_by_post[self._syn_of(self.pl_post_ptr, fired)]
         if len(kk):
             kk = kk[~self.pl_prerule[kk]]
-            self.elig[kk] += self.a_plus * self.trace[self.pl_pre[kk]]
+            inc = self.a_plus * self.trace[self.pl_pre[kk]]
+            nd = self.pl_nodep[kk]
+            if nd.any():
+                # "coinc": LTP needs input AND recent postsynaptic firing
+                # (an up-state / burst, as in the triplet rule of Pfister &
+                # Gerstner 2006); single background spikes count little
+                inc[nd] *= self.ca[self.pl_post[kk[nd]]]
+            self.elig[kk] += inc
         # pre spike: depression from postsynaptic traces ("pre" rule: +1)
         kk = self._syn_of(self.pl_pre_ptr, fired)
         if len(kk):
             pr = self.pl_prerule[kk]
             if pr.any():
                 self._pre_hist[self.t % self.pre_lag] = kk[pr]
-            k2 = kk[~pr]
+            k2 = kk[~(pr | self.pl_nodep[kk])]
             self.elig[k2] -= self.a_minus * self.trace[self.pl_post[k2]]
 
     def _consolidate(self):

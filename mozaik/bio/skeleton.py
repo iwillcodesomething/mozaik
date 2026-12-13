@@ -38,6 +38,13 @@ N_BINS = 24       # time-cell bins per stimulus (50 ms each)
 BIN_MS = 50
 RELAX_MS = 120_000.0  # corticostriatal weights drift back over ~2 minutes (synaptic homeostasis)
 DA_DEADZONE = 0.0   # a dead zone eats small dips but not bursts, so learning drifts upward
+DA_CAP = 5.0
+DA_DIP_GAIN = 1.0
+DA_TAU_LEVEL = 20.0
+# corticostriatal eligibility: "stdp" (pre-post minus post-pre) or "coinc"
+# (pre-before-post coincidence only; dopamine alone sets the sign, as in
+# Yagishita 2014 / Shindou 2019)
+STR_ELIG = "coinc"
 NE_TONIC_HZ = 2.0   # locus coeruleus tonic firing (Aston-Jones & Bloom 1981)
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
@@ -156,7 +163,7 @@ def _chain_masks(n_per, n_bins):
     return [np.arange(b * n_per, (b + 1) * n_per) for b in range(n_bins)]
 
 
-def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=4e-5,
+def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=6e-5,
                    lr_value=3e-5, lr_fear=4e-6, overrides=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
@@ -196,10 +203,10 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=4e-5,
           reference="korteks -> pons -> yosunsu lif -> granül (Schmahmann 1997)")
         for a in range(N_ACT):
             C(f"CTX_sens_{k}", f"STR_D1_{a}", p=0.25, w=0.035, delay=4, nmda_ratio=0.3,
-              plastic="d1", lr=lr_dorsal, relax_tau=RELAX_MS,
+              plastic="d1", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG,
               reference="kortikostriatal, D1 MSN; dopaminle STDP (Shen 2008; Reynolds 2001)")
             C(f"CTX_sens_{k}", f"STR_D2_{a}", p=0.25, w=0.035, delay=4, nmda_ratio=0.3,
-              plastic="d2", lr=lr_dorsal, relax_tau=RELAX_MS,
+              plastic="d2", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG,
               reference="kortikostriatal, D2 MSN; dopamin LTD/LTP tersi (Shen 2008)")
         C(f"CTX_sens_{k}", "STR_FSI", p=0.1, w=0.03, delay=4,
           reference="korteks -> striatal FSI (Mallet 2005)")
@@ -320,7 +327,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=4e-5,
     C("CB_DCN", "IO", p=0.2, w=0.03, syn="gaba_a", delay=4, reference="DCN -> alt zeytin (nükleoolivar)")
 
     net.finalize()
-    net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE)
+    net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, cap=DA_CAP,
+                      dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     # only strong locus coeruleus bursts (as after a shock, not the brief
     # orienting response to any new tone) open amygdala plasticity
     net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=11.0)

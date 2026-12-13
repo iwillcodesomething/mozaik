@@ -107,8 +107,8 @@ def bandit(sk: Skeleton, probs=(0.8, 0.2), n_trials=100, stim=0, rng=None,
 
 @dataclass
 class PavlovResult:
-    da_cue: List[float] = field(default_factory=list)      # DA rate in 0-200 ms after cue, Hz
-    da_reward: List[float] = field(default_factory=list)   # DA rate in 0-200 ms after reward time, Hz
+    da_cue: List[float] = field(default_factory=list)      # DA rate 30-130 ms after cue, Hz
+    da_reward: List[float] = field(default_factory=list)   # DA rate 30-130 ms after reward time, Hz
     da_base: List[float] = field(default_factory=list)     # DA rate in 300 ms before cue, Hz
     traces: List[np.ndarray] = field(default_factory=list)
 
@@ -145,8 +145,10 @@ def pavlov(sk: Skeleton, n_trials=60, stim=1, delay_ms=600, reward=1.0, **kw) ->
         tr = pavlov_trial(sk, stim, delay_ms, reward, **kw)
         res.traces.append(tr)
         res.da_base.append(tr[:300].mean())
-        res.da_cue.append(tr[300 + 30:300 + 230].mean())
-        res.da_reward.append(tr[300 + delay_ms + 30:300 + delay_ms + 230].mean())
+        # phasic responses last ~100 ms (Schultz 1998); a wider window averages
+        # the burst together with the pause that follows it
+        res.da_cue.append(tr[300 + 30:300 + 130].mean())
+        res.da_reward.append(tr[300 + delay_ms + 30:300 + delay_ms + 130].mean())
     return res
 
 
