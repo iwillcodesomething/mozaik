@@ -25,6 +25,45 @@
 | V13 | **Klinik araştırma modelleri:** depresyon, DEHB, bağımlılık gibi durumlar parametre değişiklikleriyle; bilinen bulgularla karşılaştırma. Tıbbi iddia yok | | |
 | V14 | **Kuzey yıldızı, neredeyse birebir:** bütün bölgeler, sivri nöronlar, gerçek bağlantı haritası ve öğrenme bir arada | doğruluk tablosundaki bulguların olabildiğince çoğu tek sistemde | |
 
+## Temeli sağlamlaştırma (bağımsız inceleme, 13 Aralık)
+
+Proje dışından yapılan bir mühendislik incelemesinin önerdiği beş temel adım. Yeni hatlar (dil, duygu-vicdan, tüketici) durmaz, ama her yeni bulgu aşağıdaki sabitlenmiş ölçüm düzeniyle (çok denek, güven aralığı) ölçülür.
+
+İncelemedeki sayıların bu oturumda kendi ölçümümle karşılaştırması: 3.650 nöron ve 133.650 sinapsla 2 saniyelik beyin zamanı 1,0 saniyede hesaplandı (incelemede 1,4 sn; makine farkı). Son tam CI çalıştırması 82 iş dakikası sürdü (doğruluk 53, biyolojik 28 dk; incelemede ~85). Biyolojik katmanın 17 bulgusu için 27 ayarlı değer var (incelemede ~30). İncelemedeki "24 KB sayfa" doğru değil: canlı sayfa 0,94 MB, dil ağıyla 1,7 MB.
+
+| Adım | Ne yapılacak | Başarı ölçütü |
+|---|---|---|
+| T1 Sonuçları sabitlemek | Her topluluk ve yol, kendi adından türeyen ayrı bir rastgele sayı akışı kullanır. Bulgu başına en az 12–20 denek. Her sonuç %95 güven aralığıyla raporlanır; "geçti" kararı aralığın alt sınırına göre verilir. Ölçütler ayardan önce ayrı bir dosyada dondurulur, değişiklikleri KARARLAR'a gerekçeyle yazılır. | Ağa boş bir topluluk eklemek mevcut bulguların hiçbirinin sayısını değiştirmez. Her tablo satırında denek sayısı ve güven aralığı var. |
+| T2 Motoru hızlandırmak, iki kopyayı eşitlemek | Denekler tek dizide paralel çalışır; sıcak döngüler hızlandırılır. CI'da aynı ağ Python ve JavaScript motorunda çalıştırılıp ateşleme hızları karşılaştırılır. | Denek başına en az 5 kat hız; biyolojik iş 3 kat denekle 15 dakikanın altında; iki motor arasındaki fark topluluk başına %5'in altında. |
+| T3 CI'ı bütçeye sığdırmak | PR'da hızlı katman (birim testleri ve kısa duman testi); tam doğrulama gece bir kez veya etiketle; aynı daldaki eski çalıştırma yenisi başlayınca iptal; Actions dosyaları kısa saklanır, kalıcı sonuçlar sürüm dosyasına. | Aylık dakika planın altında; yükleme hatası sıfır; PR başına yeşil/kırmızı karar 10 dakikada. |
+| T4 Bağlantıları atlas verisinden almak (V8'i öne çekmek) | Bölgeler arası güçler Allen fare bağlantı atlasından veya makak verisinden normalize edilir; lisans indirmeden önce [VERI.md](VERI.md)'ye yazılır. Mevcut bulgular yeniden ayarsız ölçülür. | Yolların en az %70'inin gücü veriden ve kaynaklı; ayarlı değer sayısı bugünkünden az; kaç bulgunun ayarsız korunduğu açıkça raporlanır. |
+| T5 Korteksi katmanlı yapmak | PFC, duyu ve motor korteks küçültülmüş Potjans ve Diesmann (2014) mikro devresiyle (L2/3, L4, L5, L6) değiştirilir. İlk sınav ayarsız: katman başına dinlenme hızları ve düzensiz ateşleme. | Her katmanın dinlenme hızı makaledeki değerin 2 katı içinde; ateşleme aralıklarının değişkenlik katsayısı 0,7–1,2; uyaranla gama gücü artıyor. |
+
+**Uzun vade (sırayla):**
+
+6. **Eski 76 bulguyu biyolojik katmana taşımak:** önce 40, sonra 60 bulgu; ayarlı değer / bulgu oranı 1'in altında. Ardından formül modeli karşılaştırma modeli olarak dondurulur.
+7. **Kullanım katmanı:** telefondan Actions'ta "Deney çalıştır" düğmesi (deney, denek sayısı, hasar, ilaç, kişilik seçenekleri), sanal denek grubu, doğruluk panosu, anlamlı sürüm etiketleri ve DEGISIKLIKLER.md.
+8. **Bireysel farklar ve sanal tüketici:** kişilik parametrelerinin dağılımı; kayıptan kaçınma (~2 kat), hiperbolik indirim, riskten kaçınma ayarsız gruplarda. Gerçek piyasa iddiası için önce açık bir anket veri setiyle karşılaştırma.
+9. **Duygu ve vicdan hattı:** aşağıdaki bölüm; her duygu ölçülebilir bir bulguyla tanımlanır, kaydırıcılar bu bulguların parametreleridir.
+10. **Dil hattı D1–D3:** iki dilde ve bir yapay dilde aynı ayarla; çalışma belleği ve sıra beklentisi için Spaun/NEF tarzı yapılar (Eliasmith 2012) denenir.
+11. **Ölçek:** telefonda WebAssembly veya WebGPU ile 20–50 bin nöron (gerçek cihazda ölçülmeden söz verilmez); Actions'ta 50–100 bin; milyonlarca nöron yalnızca ekran kartıyla ve isteğe bağlı.
+
+## Duygu ve vicdan hattı
+
+**Hedef (13 Aralık, Ekrem):** insan duygularını gerçekten simüle etmek; kişilik ayarlanabilsin, beyin gerekirse duygusuz, gerekirse vicdanlı olabilsin. Ekrem bunu genel yapay zekâya giden yolda önemli görüyor.
+
+**Dürüst sınır:** simüle edilebilecek olan, duyguların ölçülebilir karşılıklarıdır (bölge tepkileri, seçimler). Ağın bir şey hissettiği iddia edilmez; sayfada ve belgelerde de böyle yazılır.
+
+| Adım | Kapsam | Ölçülecek bulgu |
+|---|---|---|
+| E1 | Temel duygular: haz (ödül), hayal kırıklığı/öfke (beklenen ödülün gelmemesi), üzüntü (uzun süren ödülsüzlük), stres (HPA) | ödül yokluğunda habenula ve dopamin düşüşü (Matsumoto ve Hikosaka 2007); hayal kırıklığında tepki gücünün artması (Amsel 1958); süreğen stresle kortizol artışı |
+| E2 | Başkasının acısına tepki: ön insula ve ACC'ye "başkasının acısı" girdisi | kendi acısı ile başkasının acısı aynı insula/ACC bölgesini etkinleştirir (Singer ve ark. 2004) |
+| E3 | Haksızlığa tepki: ultimatom oyunu | düşük teklifleri yaklaşık yarı yarıya reddetme ve reddi önceden insula tepkisinin göstermesi (Sanfey ve ark. 2003) |
+| E4 | Ahlaki karar: vmPFC ve amigdala | vmPFC hasarında kişisel ahlaki ikilemlerde faydacı seçimlerin artması (Koenigs ve ark. 2007) |
+| E5 | Kişilik ayarları: amigdala/vmPFC tepkiselliği, oksitosin, serotonin | empati düşük ayarlanınca E2–E3 tepkilerinin azalması; serotonin düşürülünce haksız teklifi reddetmenin artması (Crockett ve ark. 2008) |
+
+Canlı sayfada bir "Duygu" görünümü: bölgelerin etkinliğiyle o anki duygu durumu ve kişilik kaydırıcıları.
+
 ## Dil hattı (bebek gibi öğrenme)
 
 Biyolojik katmanın üstüne kurulur; her adım bebek dil gelişimi bulgularıyla ölçülür ve kendi dalında, taslak PR olarak gelir.
@@ -47,7 +86,7 @@ Canlı sayfada bir "Konuş" sekmesi: Ekrem yazar, beyin duyar; hangi kelimeleri 
 
 V12'nin erken ve küçük hâli, biyolojik katmanın ödül ve karar döngüsünün üstünde: fiyatı, ödülü ve riski farklı seçenekler verilir, beyin öğrenerek seçer; seçim oranları ve hangi bölgelerin seçimi sürdüğü gösterilir. Bilinen davranış bulgularıyla ölçülür (kayıptan kaçınma, gecikmeli ödülde indirim, riskten kaçınma). Canlı sayfada bir sekme olur.
 
-**Sıra (13 Aralık kararı):** önce biyolojik katmandaki durma görevi bitirilir; sonra dil hattının D1 adımı; sonra sentetik tüketici; ipucu tepkisinin büyümesi ve kalan bölgeler bunların arasında sürer. Gerekçe: dil Ekrem'in ana yönü ve hiçbir şeye bağlı değil; sentetik tüketici ödül döngüsünün gerçekçiliğine (ipucu tepkisi, risk) bağlı.
+**Sıra (13 Aralık, güncel):** durma görevi bitti. Sıradaki işler: (1) açık depoya hazırlık (taslak PR #7), (2) sonuçları sabitlemek (T1), (3) motoru hızlandırmak ve CI bütçesi (T2–T3), (4) dil D1 ve Konuş sekmesi, (5) duygu ve vicdan hattı, (6) sentetik tüketici. Atlas bağlantıları (T4) ve katmanlı korteks (T5) bunların arasına girer. Gerekçe: yeni katmanların sonuçları ancak sabit bir ölçüm düzeninde anlamlı; dil, duygu-vicdan ve tüketici Ekrem'in açıkça istediği hatlar olduğu için dondurulmuyor.
 
 ## Ölçek planı
 
