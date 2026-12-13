@@ -369,7 +369,10 @@ def _fmt(v):
 
 def _job(args):
     fn, seed, kw = args
-    return fn(seed, **kw)
+    t = time.time()
+    out = fn(seed, **kw)
+    print(f"{fn.__name__} denek {seed}: {time.time() - t:.0f} s", flush=True)
+    return out
 
 
 def run_all(quick=False, separate=False, workers=None):
