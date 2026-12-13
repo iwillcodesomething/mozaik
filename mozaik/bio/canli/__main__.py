@@ -21,6 +21,7 @@ import numpy as np
 
 from ..engine import CELL_TYPES, SYN_TYPES
 from .. import tasks as T
+from .. import skeleton as S
 from ..skeleton import BIN_MS, N_ACT, N_BINS, N_STIM, build_skeleton
 
 
@@ -47,7 +48,7 @@ def export(seed=0) -> dict:
         N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods,
         syn_types=SYN_TYPES, n_act=N_ACT, n_stim=N_STIM, n_bins=N_BINS, bin_ms=BIN_MS,
         pre_lag=net.pre_lag, refractory=net.refractory, every=net.consolidate_every,
-        a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF,
+        a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC,
         blob=base64.b64encode(gzip.compress(raw, 9)).decode("ascii"),
     )
 

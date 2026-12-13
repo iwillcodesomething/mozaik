@@ -123,8 +123,13 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Spiking beyin iskeletinde bulguları ölç (sonuç tablosu çalışmanın özetinde)
-        run: python -m mozaik.bio.bulgular --out out/bio
+      - name: Spiking beyin iskeletinde bulguları ölç; ayar grubu ve ayarda hiç kullanılmamış ayrı grup (tablolar çalışmanın özetinde)
+        run: |
+          python -m mozaik.bio.bulgular --out out/bio > ayar.log 2>&1 & p1=$!
+          python -m mozaik.bio.bulgular --ayri-grup --out out/bio/ayri-grup > ayri.log 2>&1 & p2=$!
+          s=0; wait $p1 || s=1; wait $p2 || s=1
+          cat ayar.log ayri.log
+          exit $s
       - name: Sonuçları yükle
         continue-on-error: true
         uses: actions/upload-artifact@v4

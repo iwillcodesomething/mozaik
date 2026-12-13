@@ -122,19 +122,30 @@ def fear_findings(seeds=(0, 1), n_train=12):
                  durum=GECTI if ok else (KISMEN if b > 2 * max(a, 0.5) else KALDI))]
 
 
-def run_all(quick=False):
+def run_all(quick=False, separate=False):
     seeds = (0,) if quick else (0, 1)
+    # Choice behaviour varies a lot between simulated subjects (one subject can
+    # drift to the poor machine for a block), so the two-machine task uses six
+    # subjects; two gave too noisy an estimate (KARARLAR #74).
+    bseeds = (0,) if quick else tuple(range(6))
+    if separate:
+        from ..validation.holdout import TEST_OFFSET
+        seeds = tuple(s + TEST_OFFSET for s in seeds)
+        bseeds = tuple(s + TEST_OFFSET for s in bseeds)
     rows = []
     t0 = time.time()
     rows += pavlov_findings(seeds, n_trials=40 if quick else 100)
-    rows += bandit_findings(seeds, n_trials=40 if quick else 100)
+    rows += bandit_findings(bseeds, n_trials=40 if quick else 100)
     rows += fear_findings(seeds, n_train=4 if quick else 12)
     return rows, time.time() - t0
 
 
 def table(rows):
-    lines = ["| Kimlik | Bulgu | Sonuç | Ölçüt | Durum |", "|---|---|---|---|---|"]
-    lines += [f"| {r['id']} | {r['ad']} | {r['sonuc']} | {r['olcut']} | {r['durum']} |" for r in rows]
+    from ..validation.holdout import bio_tuned_ids
+    tuned = bio_tuned_ids()
+    lines = ["| Kimlik | Bulgu | Sonuç | Ölçüt | Ayarlı değer | Durum |", "|---|---|---|---|---|---|"]
+    lines += [f"| {r['id']} | {r['ad']} | {r['sonuc']} | {r['olcut']} | {'evet' if r['id'] in tuned else 'hayır'} | {r['durum']} |"
+              for r in rows]
     return "\n".join(lines)
 
 
@@ -142,12 +153,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="out/bio")
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--ayri-grup", action="store_true",
+                    help="ayarda hiç kullanılmamış ayrı tohum grubu (holdout.TEST_OFFSET)")
     a = ap.parse_args()
-    rows, secs = run_all(a.quick)
+    rows, secs = run_all(a.quick, a.ayri_grup)
     os.makedirs(a.out, exist_ok=True)
     md = table(rows)
     n = sum(r["durum"] == GECTI for r in rows)
-    head = f"Biyolojik katman: {n}/{len(rows)} bulgu geçti ({secs:.0f} s)\n\n"
+    grp = "ayrı grup (ayarda kullanılmamış tohumlar)" if a.ayri_grup else "ayar grubu"
+    head = f"Biyolojik katman, {grp}: {n}/{len(rows)} bulgu geçti ({secs:.0f} s)\n\n"
     open(os.path.join(a.out, "biyolojik.md"), "w").write(head + md + "\n")
     json.dump(rows, open(os.path.join(a.out, "biyolojik.json"), "w"), ensure_ascii=False, indent=1)
     print(head + md)

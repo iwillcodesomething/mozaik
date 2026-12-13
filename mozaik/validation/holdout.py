@@ -57,6 +57,27 @@ TUNED = (
 )
 
 
+# Biological layer (mozaik/bio): values chosen while making its findings pass.
+# They are checked by running mozaik.bio.bulgular with --ayri-grup (seeds
+# shifted by TEST_OFFSET), never used while tuning.
+BIO_TUNED = (
+    Tuned("LH_DA_W", "0,15", "bio/skeleton (LH -> VTA_DA)", ("V1-01", "V1-02"), "bio"),
+    Tuned("EXP_LR, EXP_W0, EXP_WMAX", "2e-5; 0,004; 0,2", "bio/skeleton (HPC zaman -> VTA_GABA)",
+          ("V1-02", "V1-04"), "bio"),
+    Tuned("VTA_GABA -> VTA_DA w, LH -> VTA_GABA w", "0,2; 0,005", "bio/skeleton", ("V1-02", "V1-04"), "bio"),
+    Tuned("DA_DEADZONE, DA_DEADZONE_DIP, DA_TAU_DIP, DA_DIP_GAIN", "0,5; 0,3; 300 ms; 3",
+          "bio/skeleton (dopamin okuması)", ("V1-04", "V1-09", "V1-11", "V1-12"), "bio"),
+    Tuned("STR_TAU_ELIG, STR_CTX_W, ACT_EFF, lr_dorsal", "500 ms; 0,02; 6; 1e-5",
+          "bio/skeleton, bio/tasks (striatum)", ("V1-09", "V1-11", "V1-12"), "bio"),
+    Tuned("NE_TAU_LEVEL, NE_DEADZONE, SHOCK_LC", "200 ms; 6; 1,5", "bio/skeleton (LC -> amigdala)",
+          ("V4-01a",), "bio"),
+)
+
+
+def bio_tuned_ids() -> set:
+    return {fid for t in BIO_TUNED for fid in t.findings}
+
+
 def tuned_ids() -> set:
     return {fid for t in TUNED for fid in t.findings}
 

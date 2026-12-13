@@ -62,13 +62,24 @@ STR_CTX_W = 0.02
 # learned reward expectation in VTA GABA neurons
 INPUT_SPREAD = 0.0   # 0.6 weakened and scattered the first reward burst; kept as an option
 EXP_W0 = 0.004
+# reward drive to dopamine cells: unexpected reward should raise the
+# population from ~4 Hz to ~15-20 Hz for ~100 ms (Schultz 1998)
+LH_DA_W = 0.15
 EXP_WMAX = 0.2
-EXP_LR = 1e-5
+EXP_LR = 2e-5
 EXP_RULE = "pre"
 EXP_DELAY = 100
 EXP_TAU_ELIG = 50.0
 EFF_GAIN = 1.0   # stronger loop gain made one channel stay on at rest (bistable)
 NE_TONIC_HZ = 2.0   # locus coeruleus tonic firing (Aston-Jones & Bloom 1981)
+# Noradrenaline is cleared more slowly than striatal dopamine, so the level read
+# by amygdala synapses is a smoothed rate; brief synchronous LC volleys at rest
+# and the orienting response to a tone stay below the dead zone, the strong
+# burst after a foot shock does not (Johansen 2014). Tuned (see holdout.py).
+NE_TAU_LEVEL = 200.0
+NE_DEADZONE = 6.0
+# a foot shock drives the locus coeruleus strongly (Aston-Jones & Cohen 2005)
+SHOCK_LC = 1.5
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
 import json
@@ -171,7 +182,7 @@ class Skeleton:
     def shock(self, strength=10.0):
         self.pop("BLA").ext += strength
         self.pop("PVN").ext += strength * 0.5
-        self.pop("LC").ext += strength * 0.5
+        self.pop("LC").ext += strength * SHOCK_LC
         self.pop("LHb").ext += strength * 0.5
 
     def stop_signal(self, strength=12.0):
@@ -338,7 +349,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
       reference="ventral pallidum -> VTA, tonik inhibisyon (Floresco 2003)")
     C("VS", "VTA_DA", p=0.3, w=0.0045, syn="gaba_b", delay=60,
       reference="striozomal MSN -> dopamin nöronu, yavaş GABA-B; 60 ms gecikme GABA-B yanıtının yavaş yükselişini temsil eder (Fujiyama 2011; Joel, Niv & Ruppin 2002)")
-    C("LH", "VTA_DA", p=0.3, w=0.08, delay=3,
+    C("LH", "VTA_DA", p=0.3, w=LH_DA_W, delay=3,
       reference="lateral hipotalamus -> VTA, ödül (Nieh 2016)")
     C("PPN", "VTA_DA", p=0.1, w=0.02, delay=3, reference="PPN -> VTA (Okada 2009)")
     # --- negative prediction error: lateral habenula -> RMTg -> dopamine ---
@@ -383,7 +394,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     # only strong locus coeruleus bursts (as after a shock, not the brief
     # orienting response to any new tone) open amygdala plasticity
-    net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=11.0)
+    net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=NE_DEADZONE, tau_level=NE_TAU_LEVEL)
     net.da_gain = da_gain
     net.reset()
     grng = np.random.default_rng(seed + 7919)

@@ -181,3 +181,31 @@ Bulgu adına dokununca grafiği açılır.
 - **V4-23**: Hipokampus kortizolü algılayıp PVN'ye giden stres sürüşünü frenliyor; frenin gücü seçildi. Modelde lezyon tepeyi de yükseltiyor, ama inişin hızı değişmiyor (kortizolün kendi yıkım hızına bağlı). Herman ve ark.'nda daha çok uzama görülür.
 - **V4-24**: Modelde stres yalnızca amigdala üzerinden PVN'ye ulaşıyor, bu yüzden lezyon yanıtı tümüyle siliyor. Gerçekte fiziksel stresler (ağrı, kan kaybı) beyin sapından doğrudan gelir ve amigdala hasarında da kalır; bu yol henüz yok.
 <!-- DOGRULUK-TABLOSU:BITIR -->
+
+## Biyolojik katman (ateşleyen nöronlardan iskelet, PR #6)
+
+Yukarıdaki tablo eski formül modelinindir. Biyolojik katman aynı ölçütleri ateşleyen nöronlardan oluşan ağda yeniden kazanmak zorunda; ayrıntı [BIYOLOJIK.md](BIYOLOJIK.md). Bu bölüm elle güncellenir (`python -m mozaik.bio.bulgular`, `--ayri-grup`).
+
+**Biyolojik katman, ayar grubu: 7/7 bulgu geçti**
+
+| Kimlik | Bulgu | Sonuç | Ölçüt | Ayarlı değer | Durum |
+|---|---|---|---|---|---|
+| V1-01 | Beklenmedik ödülde dopamin patlaması | ilk denemede ödülde +8.8 Hz | ödülde taban çizgisinin en az 5 Hz üstü | evet | ✅ GEÇTİ |
+| V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | ilk 10 deneme ipucu +2.4/ödül +4.5 Hz; son 10 ipucu +2.0/ödül -1.5 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | evet | ✅ GEÇTİ |
+| V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | beklenen anda 4.4 Hz düşüş (eğitimsiz beyinde 3.3 Hz) | düşüş beklenen ödül anında, en az 2 Hz ve eğitimsiz beyindekinden en az 1 Hz büyük | evet | ✅ GEÇTİ |
+| V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | son 20 denemede %86 (tohumlar: %55, %85, %90, %95, %95, %95) | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | evet | ✅ GEÇTİ |
+| V1-11 | Kazanınca kalma, kaybedince kalmaktan daha sık | kazan-kal %93, kaybet-kal %62 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | evet | ✅ GEÇTİ |
+| V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | kaybet-değiştir %38 | insanlarda yaklaşık %30-60, ve kazanınca daha az değiştirir (yoksa rastgele seçim de bu aralığa düşer) | evet | ✅ GEÇTİ |
+| V4-01a | Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır | merkezi amigdala: eşlenen ses 10.2 → 35.4 Hz, eşlenmeyen ses 17.1 Hz | eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi; sönme henüz yok) | evet | ✅ GEÇTİ |
+
+**Biyolojik katman, ayrı grup (ayarda kullanılmamış tohumlar): 7/7 bulgu geçti**
+
+| Kimlik | Bulgu | Sonuç | Ölçüt | Ayarlı değer | Durum |
+|---|---|---|---|---|---|
+| V1-01 | Beklenmedik ödülde dopamin patlaması | ilk denemede ödülde +6.9 Hz | ödülde taban çizgisinin en az 5 Hz üstü | evet | ✅ GEÇTİ |
+| V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | ilk 10 deneme ipucu +2.5/ödül +6.0 Hz; son 10 ipucu +2.1/ödül -1.1 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | evet | ✅ GEÇTİ |
+| V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | beklenen anda 4.2 Hz düşüş (eğitimsiz beyinde 3.1 Hz) | düşüş beklenen ödül anında, en az 2 Hz ve eğitimsiz beyindekinden en az 1 Hz büyük | evet | ✅ GEÇTİ |
+| V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | son 20 denemede %94 (tohumlar: %90, %90, %100, %100, %95, %90) | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | evet | ✅ GEÇTİ |
+| V1-11 | Kazanınca kalma, kaybedince kalmaktan daha sık | kazan-kal %96, kaybet-kal %63 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | evet | ✅ GEÇTİ |
+| V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | kaybet-değiştir %37 | insanlarda yaklaşık %30-60, ve kazanınca daha az değiştirir (yoksa rastgele seçim de bu aralığa düşer) | evet | ✅ GEÇTİ |
+| V4-01a | Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır | merkezi amigdala: eşlenen ses 10.7 → 34.7 Hz, eşlenmeyen ses 16.6 Hz | eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi; sönme henüz yok) | evet | ✅ GEÇTİ |
