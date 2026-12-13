@@ -2,65 +2,94 @@
 
 Bu rapor GitHub Actions'ta her çalıştırmada yeniden üretilir.
 
-**Toplam: denenen 36 bulgunun 36 tanesi geçti (listedeki 46 bulgunun 36 tanesi).**
+**Toplam: denenen 52 bulgunun 47 tanesi geçti (listedeki 57 bulgunun 47 tanesi).**
 
 | Sürüm | Geçti | Kısmen | Kaldı | Denenmedi |
 |---|---|---|---|---|
 | V1 | 23 | 0 | 0 | 0 |
 | V4 | 0 | 0 | 0 | 3 |
-| V3 | 0 | 0 | 0 | 5 |
 | V6 | 0 | 0 | 0 | 1 |
 | V11 | 0 | 0 | 0 | 1 |
-| V2 | 13 | 0 | 0 | 0 |
+| V2 | 12 | 0 | 1 | 0 |
+| V3 | 12 | 2 | 2 | 0 |
 
-| Kod | Bulgu | Kaynak | Durum | Ölçülen | Ölçüt | Nasıl |
-|---|---|---|---|---|---|---|
-| V1-01 | Beklenmedik ödülde dopamin patlaması | Schultz, Dayan & Montague 1997 | ✅ GEÇTİ | ödülde +15.0 Hz | ödülde taban çizgisinin en az 5 Hz üstü | tasarımla |
-| V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | Schultz, Dayan & Montague 1997 | ✅ GEÇTİ | başta ipucu 0.0/ödül 15.0 Hz; sonda ipucu 11.1/ödül 0.0 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | kendiliğinden |
-| V1-03 | Tamamen beklenen ödüle tepki yok | Schultz, Dayan & Montague 1997 | ✅ GEÇTİ | +0.00 Hz | eğitimden sonra ödüldeki tepki \|x\| < 1 Hz | kendiliğinden |
-| V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | Schultz, Dayan & Montague 1997 | ✅ GEÇTİ | en düşük nokta ödül anında (-5.0 Hz) | düşüş beklenen ödül anında ve en az 2 Hz | kendiliğinden |
-| V1-05 | Ödül olasılığına göre ölçeklenme | Fiorillo, Tobler & Schultz 2003 | ✅ GEÇTİ | ipucu: 0.0, 3.2, 5.7, 8.2, 11.1 \| ödül: 10.8, 7.3, 4.0, 0.0 | ipucu tepkisi olasılıkla artar, ödül tepkisi azalır | kendiliğinden |
-| V1-06 | Olumsuz hatanın ateşlemede daha dar aralıkta kodlanması | Bayer & Glimcher 2005 | ✅ GEÇTİ | +1 hata: +15.0 Hz, -1 hata: -5.0 Hz (oran 3.0) | olumlu tepki aralığı olumsuzun en az 2 katı | tasarımla |
-| V1-07 | Sönme: ödül kesilince ipucu tepkisi ve değer söner | Pavlov 1927; Pan ve ark. 2008 | ✅ GEÇTİ | ipucu tepkisi 11.1 → 0.0 Hz; ilk denemede ödül anında -5.0 Hz | 150 denemede ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında düşüş olur | kendiliğinden |
-| V1-08 | Engelleme (blocking) | Kamin 1969; Waelti, Dickinson & Schultz 2001 | ✅ GEÇTİ | engellenen 0.00 Hz, kontrol 5.54 Hz | engellenen ipucunun tepkisi kontrolün yarısından az | kendiliğinden |
-| V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | Sutton & Barto 1998; Daw ve ark. 2006 | ✅ GEÇTİ | son 20 denemede %90 | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | kendiliğinden |
-| V1-10 | Tersine çevirmede önce ısrar, sonra uyum | Cools ve ark. 2002 | ✅ GEÇTİ | değişimden hemen sonra %12, 80 deneme sonra %88 | ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65 | kendiliğinden |
-| V1-11 | Kazanınca aynı seçimde kalma, kaybedince kalmaktan daha sık | Worthy ve ark. 2013 | ✅ GEÇTİ | kazan-kal %86, kaybet-kal %69 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | kendiliğinden |
-| V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | Worthy ve ark. 2013; den Ouden ve ark. 2013 | ✅ GEÇTİ | kaybet-değiştir %31 | insanlarda yaklaşık %30-60 | ayarlandı |
-| V1-13 | Deneyim arttıkça keşif azalır | Daw ve ark. 2006 | ✅ GEÇTİ | ilk 20 denemede değiştirme %29, 80-100 arası %15 | baştaki değiştirme oranı en az 10 puan yüksek | kendiliğinden |
-| V1-14 | Dopamin yüksekken ödülden, düşükken cezadan daha iyi öğrenme | Frank, Seeberger & O'Reilly 2004 | ✅ GEÇTİ | yüksek: A-seç 0.94, B-kaçın 0.76; normal: A-seç 0.91, B-kaçın 0.83; düşük: A-seç 0.80, B-kaçın 0.89 | yüksek dopaminde A-seç > B-kaçın, düşük dopaminde B-kaçın > A-seç | tasarımla |
-| V1-15 | Kısa eğitimde amaca yönelik, uzun eğitimde alışkanlık davranışı | Adams 1982; Tricomi, Balleine & O'Doherty 2009 | ✅ GEÇTİ | kısa eğitim: doyulan/değerli oranı 0.57; uzun eğitim: doyulan/değerli oranı 1.03 | kısa eğitimde oran < 0.7, uzun eğitimde > 0.85 | ayarlandı |
-| V1-16 | Gecikmeli ödül hiperbolik biçimde indirgenir | Mazur 1987; Kirby 1997 | ✅ GEÇTİ | hiperbolik R²=0.935, üstel R²=0.781 | hiperbolik uyum üstelden iyi ve R² > 0.85 | tasarımla |
-| V1-17 | Ortak gecikme eklenince tercih tersine döner | Ainslie 1975; Kirby & Herrnstein 1995 | ✅ GEÇTİ | bugün 80 / 30 gün sonra 100: büyük-geç %32; 90 gün sonra 80 / 120 gün sonra 100: büyük-geç %67 | yakın çiftte küçük-erken, uzak çiftte büyük-geç tercih edilir | kendiliğinden |
-| V1-18 | Lateral PFC zayıflayınca seçim dürtüselleşir | Figner ve ark. 2010; McClure ve ark. 2004 | ✅ GEÇTİ | k: 0.0085 → 0.0145 | PFC gücü yarıya inince k en az %30 artar | kendiliğinden |
-| V1-19 | İndirgeme katsayısı insan aralığında | Kirby, Petry & Bickel 1999 | ✅ GEÇTİ | k = 0.0085/gün | sağlıklı yetişkinlerde büyük miktarlar için ~0.002-0.05/gün | ayarlandı |
-| V1-20 | Dur sinyali geciktikçe durabilme azalır | Logan & Cowan 1984 | ✅ GEÇTİ | p(tepki): 0.01, 0.14, 0.62, 0.81, 0.94 | gecikmeyle artar (en az 0.5 puan) | kendiliğinden |
-| V1-21 | Durdurulamayan tepkiler normal tepkilerden hızlı | Logan & Cowan 1984 | ✅ GEÇTİ | durdurulamayan 486 ms, normal 532 ms | durdurulamayan tepki süresi < normal tepki süresi | kendiliğinden |
-| V1-22 | Durdurma süresi (SSRT) yaklaşık 200 ms | Verbruggen ve ark. 2019 | ✅ GEÇTİ | SSRT = 226 ms | sağlıklı yetişkinlerde ~150-300 ms | ayarlandı |
-| V1-23 | Sağ alt frontal korteks zayıflayınca durdurma yavaşlar | Aron ve ark. 2003 | ✅ GEÇTİ | SSRT 226 → 349 ms | rIFG gücü azalınca SSRT en az 20 ms uzar | kendiliğinden |
-| V4-03 | Uzun ufukta daha çok yönlü keşif (önce V2-02 olarak planlandı; frontal kutup/ACC ile V4'e ertelendi) | Wilson ve ark. 2014 | ⬜ DENENMEDİ |  |  | - |
-| V3-01 | Yeniden öğrenmede hızlanma (savings) | Napier ve ark. 1992 | ⬜ DENENMEDİ |  |  | - |
-| V3-02 | Sönmeden sonra kendiliğinden geri dönüş | Pavlov 1927; Bouton 2004 | ⬜ DENENMEDİ |  |  | - |
-| V3-03 | Bağlam değişince sönmüş tepkinin geri gelmesi (renewal) | Bouton 2004 | ⬜ DENENMEDİ |  |  | - |
-| V3-04 | Ebbinghaus unutma eğrisi | Ebbinghaus 1885 | ⬜ DENENMEDİ |  |  | - |
-| V3-05 | Yer hücreleri ve yer bulma | O'Keefe & Dostrovsky 1971; Morris 1984 | ⬜ DENENMEDİ |  |  | - |
-| V4-01 | Korku koşullanması ve sönmesi | LeDoux 2000; Milad & Quirk 2002 | ⬜ DENENMEDİ |  |  | - |
-| V4-02 | Kayıptan kaçınma (kayıp ~2 kat ağır) | Kahneman & Tversky 1979 | ⬜ DENENMEDİ |  |  | - |
-| V6-01 | Uzaktaki ödüle yaklaşırken dopamin rampası | Howe ve ark. 2013 | ⬜ DENENMEDİ |  |  | - |
-| V11-01 | Büyüklük etkisi: büyük ödüller daha az indirgenir | Green, Myerson & McFadden 1997 | ⬜ DENENMEDİ |  |  | - |
-| V2-01 | Uyarlanır kazanç: ortam değişince tonik noradrenalin yükselir, uyum sağlanınca düşer | Aston-Jones & Cohen 2005 | ✅ GEÇTİ | değişimden önce 0.14, hemen sonra 0.42, 80 deneme sonra 0.14 | değişimden sonraki 20 denemede önceki 20'nin en az 1,5 katı; sonra yeniden düşer | kendiliğinden |
-| V2-05 | Keşif seçimlerinden önce tonik noradrenalin daha yüksek | Jepma & Nieuwenhuis 2011 | ✅ GEÇTİ | keşif öncesi 0.413, sürdür öncesi 0.121 | keşif öncesi en az %20 yüksek | tasarımla |
-| V2-14 | Sabitlenmiş locus coeruleus tersine çevirmeye uyumu yavaşlatır | Yu & Dayan 2005; Jepma ve ark. 2016 | ✅ GEÇTİ | değişimden sonraki 40 denemede iyi seçenek: normal LC %34, sabit LC %19 | normal LC en az 3 puan daha hızlı uyum sağlar | kendiliğinden |
-| V2-13 | Beklenmedik sonuca fazik LC yanıtı; beklenen ödüle yanıt zayıflar | Bouret & Sara 2004; Preuschoff ve ark. 2011 | ✅ GEÇTİ | ilk ödüller 5.3 Hz, öğrenilmiş 1.5 Hz, gelmeyen ödül 6.6 Hz | beklenmedik ödül ve beklenmedik yokluk, öğrenilmiş ödülün en az 1,5 katı | tasarımla |
-| V2-07 | Noradrenalin ile prefrontal kontrol arasında ters U (Yerkes-Dodson) | Arnsten 2009; Yerkes & Dodson 1908 | ✅ GEÇTİ | SSRT: düşük (LC hasarı) 393 ms, normal 226 ms, orta artış (atomoksetin) 196 ms, yüksek (stres) 440 ms | hem çok düşük hem çok yüksek noradrenalinde SSRT, en iyi düzeyden en az 20 ms uzun | tasarımla |
-| V2-08 | Noradrenalin geri alım engelleyici (atomoksetin) durdurmayı hızlandırır, normal tepki hızını değiştirmez | Chamberlain ve ark. 2006 | ✅ GEÇTİ | SSRT 226 → 196 ms; normal tepki 532 → 527 ms | SSRT en az 10 ms kısalır, normal tepki süresi 20 ms'den az değişir | ayarlandı |
-| V2-04 | Stres altında amaca yönelik davranıştan alışkanlığa kayış | Schwabe & Wolf 2009, 2010 | ✅ GEÇTİ | kontrol: doyulan/değerli oranı 0.57, değerliye basma %63; stres: doyulan/değerli oranı 0.85, değerliye basma %52 | stres oranı en az 0,2 artırır; değerli yiyeceğe basma %50'nin üstünde kalır | ayarlandı |
-| V2-06 | Serotonin azalınca gecikmeli ödül daha dik indirgenir | Schweighofer ve ark. 2008 | ✅ GEÇTİ | k: 0.0085 → 0.0136 | serotonin azalınca k en az %30 artar | tasarımla |
-| V2-03 | Serotonin nöronları uyarılınca gecikmeli ödül için daha uzun beklenir | Miyazaki ve ark. 2014, 2018 | ✅ GEÇTİ | ödül gelmeyen denemelerde bekleme 7.4 → 8.6 s; ödüllü denemelerde ödüle kadar bekleme %100 / %100 | uyarım bekleme süresini en az 0,5 s uzatır; ödüllü denemelerin %90'ından fazlasında ödüle kadar beklenir | tasarımla |
-| V2-09 | Sinyal süresi uzadıkça fark etme artar | McGaughy & Sarter 1995 | ✅ GEÇTİ | isabet: 25 ms %41, 50 ms %88, 500 ms %100; yanlış alarm %10 | isabet süreyle artar; yanlış alarm %30'un altında | kendiliğinden |
-| V2-10 | Dikkat dağıtıcı fark etmeyi azaltır | McGaughy & Sarter 1995; St. Peters ve ark. 2011 | ✅ GEÇTİ | ortalama isabet %76 → %70; yanlış alarm %10 → %18 | dikkat dağıtıcı ortalama isabeti en az 5 puan düşürür | tasarımla |
-| V2-11 | Bazal önbeyin kolinerjik hasarı isabeti düşürür, doğru reddi korur | McGaughy, Kaiser & Sarter 1996 | ✅ GEÇTİ | ortalama isabet %76 → %43; yanlış alarm %10 → %10 | isabet en az 20 puan düşer; yanlış alarm 10 puandan az değişir | kendiliğinden |
-| V2-12 | Dikkat dağıtıcı varken kortikal asetilkolin artar | St. Peters ve ark. 2011; Sarter, Gehring & Kozak 2006 | ✅ GEÇTİ | asetilkolin düzeyi 1.50 → 1.80 (normal dinlenme = 1) | dikkat dağıtıcıyla en az %10 artar | tasarımla |
+**Ayarla tutturulan 13 bulgunun 12 tanesi, ayarlamada hiç kullanılmamış ayrı grupta da geçti.** Ayrı grup: aynı deney, bütün rastgele tohumlar 1000003 kaydırılmış (yeni sanal kişiler, yeni deneme sıraları, yeni gürültü). Ayarlanan parametreler aşağıda. Bunlardan 2 tanesinin deneyinde rastlantı yok; ayrı grup onlar için aynı sonucu verir ve bağımsız bir sınama sayılmaz.
+
+| Kod | Bulgu | Kaynak | Durum | Ölçülen | Ölçüt | Nasıl | Ayrı grup |
+|---|---|---|---|---|---|---|---|
+| V1-01 | Beklenmedik ödülde dopamin patlaması | Schultz, Dayan & Montague 1997 | ✅ GEÇTİ | ödülde +15.0 Hz | ödülde taban çizgisinin en az 5 Hz üstü | tasarımla | - |
+| V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | Schultz, Dayan & Montague 1997 | ✅ GEÇTİ | başta ipucu 0.0/ödül 15.0 Hz; sonda ipucu 11.1/ödül 0.0 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | kendiliğinden | - |
+| V1-03 | Tamamen beklenen ödüle tepki yok | Schultz, Dayan & Montague 1997 | ✅ GEÇTİ | +0.00 Hz | eğitimden sonra ödüldeki tepki \|x\| < 1 Hz | kendiliğinden | - |
+| V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | Schultz, Dayan & Montague 1997 | ✅ GEÇTİ | en düşük nokta ödül anında (-5.0 Hz) | düşüş beklenen ödül anında ve en az 2 Hz | kendiliğinden | - |
+| V1-05 | Ödül olasılığına göre ölçeklenme | Fiorillo, Tobler & Schultz 2003 | ✅ GEÇTİ | ipucu: 0.0, 3.2, 5.7, 8.2, 11.1 \| ödül: 10.8, 7.3, 4.0, 0.0 | ipucu tepkisi olasılıkla artar, ödül tepkisi azalır | kendiliğinden | - |
+| V1-06 | Olumsuz hatanın ateşlemede daha dar aralıkta kodlanması | Bayer & Glimcher 2005 | ✅ GEÇTİ | +1 hata: +15.0 Hz, -1 hata: -5.0 Hz (oran 3.0) | olumlu tepki aralığı olumsuzun en az 2 katı | tasarımla | - |
+| V1-07 | Sönme: ödül kesilince ipucu tepkisi ve değer söner | Pavlov 1927; Pan ve ark. 2008 | ✅ GEÇTİ | ipucu tepkisi 11.1 → 0.0 Hz; ilk denemede ödül anında -5.0 Hz | 150 denemede ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında düşüş olur | kendiliğinden | - |
+| V1-08 | Engelleme (blocking) | Kamin 1969; Waelti, Dickinson & Schultz 2001 | ✅ GEÇTİ | engellenen 0.00 Hz, kontrol 5.54 Hz | engellenen ipucunun tepkisi kontrolün yarısından az | kendiliğinden | - |
+| V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | Sutton & Barto 1998; Daw ve ark. 2006 | ✅ GEÇTİ | son 20 denemede %94 | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | kendiliğinden | - |
+| V1-10 | Tersine çevirmede önce ısrar, sonra uyum | Cools ve ark. 2002 | ✅ GEÇTİ | değişimden hemen sonra %9, 80 deneme sonra %90 | ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65 | kendiliğinden | - |
+| V1-11 | Kazanınca aynı seçimde kalma, kaybedince kalmaktan daha sık | Worthy ve ark. 2013 | ✅ GEÇTİ | kazan-kal %86, kaybet-kal %69 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | kendiliğinden | - |
+| V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | Worthy ve ark. 2013; den Ouden ve ark. 2013 | ✅ GEÇTİ | kaybet-değiştir %31 | insanlarda yaklaşık %30-60 | ayarlandı | ✅ GEÇTİ: kaybet-değiştir %31 (aynı sonuç: deneyde rastlantı yok, ayrı grup bu bulguyu bağımsız sınayamıyor) |
+| V1-13 | Deneyim arttıkça keşif azalır | Daw ve ark. 2006 | ✅ GEÇTİ | ilk 20 denemede değiştirme %31, 80-100 arası %9 | baştaki değiştirme oranı en az 10 puan yüksek | kendiliğinden | - |
+| V1-14 | Dopamin yüksekken ödülden, düşükken cezadan daha iyi öğrenme | Frank, Seeberger & O'Reilly 2004 | ✅ GEÇTİ | yüksek: A-seç 0.96, B-kaçın 0.77; normal: A-seç 0.92, B-kaçın 0.82; düşük: A-seç 0.80, B-kaçın 0.89 | yüksek dopaminde A-seç > B-kaçın, düşük dopaminde B-kaçın > A-seç | tasarımla | ✅ GEÇTİ: yüksek: A-seç 0.95, B-kaçın 0.78; normal: A-seç 0.91, B-kaçın 0.82; düşük: A-seç 0.81, B-kaçın 0.89 |
+| V1-15 | Kısa eğitimde amaca yönelik, uzun eğitimde alışkanlık davranışı | Adams 1982; Tricomi, Balleine & O'Doherty 2009 | ✅ GEÇTİ | kısa eğitim: doyulan/değerli oranı 0.61; uzun eğitim: doyulan/değerli oranı 0.95 | kısa eğitimde oran < 0.7, uzun eğitimde > 0.85 | ayarlandı | ✅ GEÇTİ: kısa eğitim: doyulan/değerli oranı 0.60; uzun eğitim: doyulan/değerli oranı 0.92 |
+| V1-16 | Gecikmeli ödül hiperbolik biçimde indirgenir | Mazur 1987; Kirby 1997 | ✅ GEÇTİ | hiperbolik R²=0.935, üstel R²=0.781 | hiperbolik uyum üstelden iyi ve R² > 0.85 | tasarımla | - |
+| V1-17 | Ortak gecikme eklenince tercih tersine döner | Ainslie 1975; Kirby & Herrnstein 1995 | ✅ GEÇTİ | bugün 80 / 30 gün sonra 100: büyük-geç %32; 90 gün sonra 80 / 120 gün sonra 100: büyük-geç %67 | yakın çiftte küçük-erken, uzak çiftte büyük-geç tercih edilir | kendiliğinden | - |
+| V1-18 | Lateral PFC zayıflayınca seçim dürtüselleşir | Figner ve ark. 2010; McClure ve ark. 2004 | ✅ GEÇTİ | k: 0.0085 → 0.0145 | PFC gücü yarıya inince k en az %30 artar | kendiliğinden | - |
+| V1-19 | İndirgeme katsayısı insan aralığında | Kirby, Petry & Bickel 1999 | ✅ GEÇTİ | k = 0.0085/gün | sağlıklı yetişkinlerde büyük miktarlar için ~0.002-0.05/gün | ayarlandı | ✅ GEÇTİ: k = 0.0085/gün (aynı sonuç: deneyde rastlantı yok, ayrı grup bu bulguyu bağımsız sınayamıyor) |
+| V1-20 | Dur sinyali geciktikçe durabilme azalır | Logan & Cowan 1984 | ✅ GEÇTİ | p(tepki): 0.01, 0.19, 0.58, 0.84, 0.94 | gecikmeyle artar (en az 0.5 puan) | kendiliğinden | - |
+| V1-21 | Durdurulamayan tepkiler normal tepkilerden hızlı | Logan & Cowan 1984 | ✅ GEÇTİ | durdurulamayan 486 ms, normal 531 ms | durdurulamayan tepki süresi < normal tepki süresi | kendiliğinden | - |
+| V1-22 | Durdurma süresi (SSRT) yaklaşık 200 ms | Verbruggen ve ark. 2019 | ✅ GEÇTİ | SSRT = 232 ms | sağlıklı yetişkinlerde ~150-300 ms | ayarlandı | ✅ GEÇTİ: SSRT = 231 ms |
+| V1-23 | Sağ alt frontal korteks zayıflayınca durdurma yavaşlar | Aron ve ark. 2003 | ✅ GEÇTİ | SSRT 232 → 355 ms | rIFG gücü azalınca SSRT en az 20 ms uzar | kendiliğinden | - |
+| V4-03 | Uzun ufukta daha çok yönlü keşif (önce V2-02 olarak planlandı; frontal kutup/ACC ile V4'e ertelendi) | Wilson ve ark. 2014 | ⬜ DENENMEDİ |  |  | - | - |
+| V4-01 | Korku koşullanması ve sönmesi | LeDoux 2000; Milad & Quirk 2002 | ⬜ DENENMEDİ |  |  | - | - |
+| V4-02 | Kayıptan kaçınma (kayıp ~2 kat ağır) | Kahneman & Tversky 1979 | ⬜ DENENMEDİ |  |  | - | - |
+| V6-01 | Uzaktaki ödüle yaklaşırken dopamin rampası | Howe ve ark. 2013 | ⬜ DENENMEDİ |  |  | - | - |
+| V11-01 | Büyüklük etkisi: büyük ödüller daha az indirgenir | Green, Myerson & McFadden 1997 | ⬜ DENENMEDİ |  |  | - | - |
+| V2-01 | Uyarlanır kazanç: ortam değişince tonik noradrenalin yükselir, uyum sağlanınca düşer | Aston-Jones & Cohen 2005 | ✅ GEÇTİ | değişimden önce 0.10, hemen sonra 0.43, 80 deneme sonra 0.13 | değişimden sonraki 20 denemede önceki 20'nin en az 1,5 katı; sonra yeniden düşer | kendiliğinden | - |
+| V2-05 | Keşif seçimlerinden önce tonik noradrenalin daha yüksek | Jepma & Nieuwenhuis 2011 | ✅ GEÇTİ | keşif öncesi 0.395, sürdür öncesi 0.116 | keşif öncesi en az %20 yüksek | tasarımla | - |
+| V2-14 | Sabitlenmiş locus coeruleus tersine çevirmeye uyumu yavaşlatır | Yu & Dayan 2005; Jepma ve ark. 2016 | ✅ GEÇTİ | değişimden sonraki 40 denemede iyi seçenek: normal LC %33, sabit LC %19 | normal LC en az 3 puan daha hızlı uyum sağlar | kendiliğinden | - |
+| V2-13 | Beklenmedik sonuca fazik LC yanıtı; beklenen ödüle yanıt zayıflar | Bouret & Sara 2004; Preuschoff ve ark. 2011 | ✅ GEÇTİ | ilk ödüller 5.3 Hz, öğrenilmiş 1.5 Hz, gelmeyen ödül 6.6 Hz | beklenmedik ödül ve beklenmedik yokluk, öğrenilmiş ödülün en az 1,5 katı | tasarımla | - |
+| V2-07 | Noradrenalin ile prefrontal kontrol arasında ters U (Yerkes-Dodson) | Arnsten 2009; Yerkes & Dodson 1908 | ✅ GEÇTİ | SSRT: düşük (LC hasarı) 401 ms, normal 232 ms, orta artış (atomoksetin) 220 ms, yüksek (stres) 461 ms | hem çok düşük hem çok yüksek noradrenalinde SSRT, en iyi düzeyden en az 20 ms uzun | tasarımla | - |
+| V2-08 | Noradrenalin geri alım engelleyici (atomoksetin) durdurmayı hızlandırır, normal tepki hızını değiştirmez | Chamberlain ve ark. 2006 | ✅ GEÇTİ | SSRT 232 → 220 ms; normal tepki 531 → 531 ms | SSRT en az 10 ms kısalır, normal tepki süresi 20 ms'den az değişir | ayarlandı | ✅ GEÇTİ: SSRT 231 → 200 ms; normal tepki 530 → 529 ms |
+| V2-04 | Stres altında amaca yönelik davranıştan alışkanlığa kayış | Schwabe & Wolf 2009, 2010 | ❌ KALDI | kontrol: doyulan/değerli oranı 0.61, değerliye basma %57; stres: doyulan/değerli oranı 0.90, değerliye basma %50 | stres oranı en az 0,2 artırır; değerli yiyeceğe basma %50'nin üstünde kalır | ayarlandı | ✅ GEÇTİ: kontrol: doyulan/değerli oranı 0.60, değerliye basma %62; stres: doyulan/değerli oranı 0.90, değerliye basma %54 |
+| V2-06 | Serotonin azalınca gecikmeli ödül daha dik indirgenir | Schweighofer ve ark. 2008 | ✅ GEÇTİ | k: 0.0085 → 0.0136 | serotonin azalınca k en az %30 artar | tasarımla | - |
+| V2-03 | Serotonin nöronları uyarılınca gecikmeli ödül için daha uzun beklenir | Miyazaki ve ark. 2014, 2018 | ✅ GEÇTİ | ödül gelmeyen denemelerde bekleme 7.3 → 8.6 s; ödüllü denemelerde ödüle kadar bekleme %100 / %100 | uyarım bekleme süresini en az 0,5 s uzatır; ödüllü denemelerin %90'ından fazlasında ödüle kadar beklenir | tasarımla | - |
+| V2-09 | Sinyal süresi uzadıkça fark etme artar | McGaughy & Sarter 1995 | ✅ GEÇTİ | isabet: 25 ms %39, 50 ms %90, 500 ms %100; yanlış alarm %10 | isabet süreyle artar; yanlış alarm %30'un altında | kendiliğinden | ✅ GEÇTİ: isabet: 25 ms %40, 50 ms %89, 500 ms %100; yanlış alarm %9 |
+| V2-10 | Dikkat dağıtıcı fark etmeyi azaltır | McGaughy & Sarter 1995; St. Peters ve ark. 2011 | ✅ GEÇTİ | ortalama isabet %76 → %71; yanlış alarm %10 → %18 | dikkat dağıtıcı ortalama isabeti en az 5 puan düşürür | tasarımla | ✅ GEÇTİ: ortalama isabet %77 → %71; yanlış alarm %9 → %15 |
+| V2-11 | Bazal önbeyin kolinerjik hasarı isabeti düşürür, doğru reddi korur | McGaughy, Kaiser & Sarter 1996 | ✅ GEÇTİ | ortalama isabet %76 → %44; yanlış alarm %10 → %10 | isabet en az 20 puan düşer; yanlış alarm 10 puandan az değişir | kendiliğinden | ✅ GEÇTİ: ortalama isabet %77 → %44; yanlış alarm %9 → %9 |
+| V2-12 | Dikkat dağıtıcı varken kortikal asetilkolin artar | St. Peters ve ark. 2011; Sarter, Gehring & Kozak 2006 | ✅ GEÇTİ | asetilkolin düzeyi 1.50 → 1.80 (normal dinlenme = 1) | dikkat dağıtıcıyla en az %10 artar | tasarımla | - |
+| V3-01 | Sönmeden sonra yeniden öğrenme ilk öğrenmeden hızlıdır (savings) | Napier, Macrae & Kehoe 1992; Bouton 2004 | ✅ GEÇTİ | 0,35 düzeyine ilk öğrenmede 16.0, yeniden öğrenmede 2.0 deneme | yeniden öğrenme, ilk öğrenmenin yarısından az deneme sürer | kendiliğinden | - |
+| V3-02 | Sönmeden sonra zaman geçince tepkinin kendiliğinden geri dönmesi | Pavlov 1927; Rescorla 2004 | ✅ GEÇTİ | tepki: hemen 0.10, 1 gün 0.18, 7 gün 0.21 (öğrenme sonu 0.54) | 7 gün sonra tepki, hemen test edilene göre en az 0,05 yüksek; tam geri dönmez | kendiliğinden | - |
+| V3-03 | Bağlam değişince sönmüş tepkinin geri gelmesi (ABA yenilenme) | Bouton & Bolles 1979; Bouton 2004 | ✅ GEÇTİ | A'da test 0.40, B'de test 0.09 (sönme sonu 0.09) | öğrenme bağlamına (A) dönünce tepki, sönme bağlamındakinden en az 0,1 yüksek | kendiliğinden | - |
+| V3-09 | Hipokampus baskılanınca bağlam yenilenmesi kaybolur | Corcoran & Maren 2001; Ji & Maren 2005 | ✅ GEÇTİ | baskılı: A'da test 0.15 (sönme sonu 0.18); normal: 0.40 | baskılıda test tepkisi sönme sonundan en fazla 0,05 yüksek ve normalden en az 0,1 düşük | kendiliğinden | - |
+| V3-05 | Yer hücreleri: çoğu hücrenin ortamda tek bir ateşleme alanı vardır | O'Keefe & Dostrovsky 1971; Wilson & McNaughton 1993 | ✅ GEÇTİ | yer hücrelerinin %99'i tek alanlı (ortanca alan 0.06 m²); küçük üç modüldeki grid hücrelerinin %100'i üç ve daha çok alanlı | yer hücrelerinin %60'tan fazlası tek alanlı; girdi veren küçük üç modüldeki grid hücrelerinin %90'dan fazlası çok alanlı (büyük modüllerin aralığı havuzdan geniş) | ayarlandı | ✅ GEÇTİ: yer hücrelerinin %100'i tek alanlı (ortanca alan 0.06 m²); küçük üç modüldeki grid hücrelerinin %100'i üç ve daha çok alanlı |
+| V3-06 | Grid hücreleri: altıgen düzende çok alan, modüller arası aralık oranı ~1,4 | Hafting ve ark. 2005; Stensola ve ark. 2012 | ✅ GEÇTİ | modül aralıkları 0.35, 0.50, 0.71, 1.00, 1.42, 2.02 m (oran 1.42) | ardışık modül aralıkları oranı 1,3-1,5; en küçük modülde hücrelerin %90'ından fazlası 6+ alanlı | tasarımla | - |
+| V3-07 | Su labirentinde gizli platformun yerini öğrenme | Morris 1984 | ✅ GEÇTİ | bulma süresi 1. gün 36 s, 5. gün 20 s; sınamada hedef çeyrekte %57 | 5. gün süre 1. günün %60'ından az; sınamada hedef çeyrekte %35'ten fazla (şans %25). Yön doğru ama süre %80'in altında kalırsa KISMEN | ayarlandı | ✅ GEÇTİ: bulma süresi 1. gün 40 s, 5. gün 20 s; sınamada hedef çeyrekte %37 |
+| V3-08 | Hipokampus lezyonu su labirentinde yer öğrenmeyi bozar | Morris ve ark. 1982 | ✅ GEÇTİ | 5. gün: lezyonlu 38 s, normal 20 s; sınamada hedef çeyrekte lezyonlu %25 | lezyonlunun 5. gün süresi normalin 1,5 katından fazla; hedef çeyrek tercihi yok (< %35) | kendiliğinden | - |
+| V3-04 | Unutma eğrisi: hızlı başlayıp yavaşlayan unutma (kuvvet yasası) | Ebbinghaus 1885; Wixted & Ebbesen 1991; Murre & Dros 2015 | 🟡 KISMEN | hatırlama: 0.33 sa 0.84, 1 sa 0.85, 8.8 sa 0.80, 24 sa 0.76, 48 sa 0.58, 144 sa 0.25, 744 sa 0.15; kuvvet R²=0.67, üstel R²=0.95; kaybın %12'i ilk gün | eğri sürekli düşer, kuvvet yasası üstelden iyi uyar, 31 günde ilk değerin yarısının altına iner ama sıfıra inmez; biçim tutmazsa KISMEN | ayarlandı | 🟡 KISMEN: hatırlama: 0.33 sa 0.83, 1 sa 0.82, 8.8 sa 0.78, 24 sa 0.73, 48 sa 0.60, 144 sa 0.22, 744 sa 0.11; kuvvet R²=0.66, üstel R²=0.97; kaybın %15'i ilk gün |
+| V3-11 | Unutulmuş bir listeyi yeniden öğrenmek yeni bir listeden kolaydır | Ebbinghaus 1885; Nelson 1978 | 🟡 KISMEN | tek zayıf tekrardan sonra: eski liste 0.32, yeni liste 0.21 | eski liste yeni listeden iki standart hatadan (0.11) fazla daha iyi; fark küçükse KISMEN | kendiliğinden | - |
+| V3-10 | Öğrenme eğrisi: tekrarla artan, giderek yavaşlayan kazanç | Ebbinghaus 1885; Newell & Rosenbloom 1981 | ✅ GEÇTİ | tekrar başına hatırlama: 0.37, 0.59, 0.67, 0.73, 0.78, 0.78 | eğri düşmeden artar, son değer ilkinden en az 0,3 yüksek, kazanç sonlara doğru küçülür | kendiliğinden | - |
+| V3-12 | Öğrendikten sonra uyumak, aynı süre uyanık kalmaktan daha iyi korur | Jenkins & Dallenbach 1924; Gais, Lucas & Born 2006 | ✅ GEÇTİ | uyku sonrası 0.76, uyanıklık sonrası 0.68 | uyku sonrası en az 0,05 daha iyi | kendiliğinden | - |
+| V3-13 | Hipokampus hasarında eski anılar yenilerden iyi korunur (Ribot gradyanı) | Ribot 1881; Scoville & Milner 1957; Squire & Alvarez 1995 | ✅ GEÇTİ | hasarlı: 7 gün 0.24, 1 gün 0.22, 1 saat 0.00; sağlam: 7 gün 0.24, 1 gün 0.37, 1 saat 0.65 | hasarlıda 7 gün önceki liste 1 saat öncekinden en az 0,05 iyi; 1 saat önceki neredeyse tamamen kayıp (< 0,1) | kendiliğinden | - |
+| V3-14 | Hipokampus hasarında yeni olay öğrenilemez, alışkanlık öğrenmesi sürer | Scoville & Milner 1957; Knowlton, Mangels & Squire 1996 | ✅ GEÇTİ | kelime çifti: sağlam 0.72, hasarlı 0.00; iyi seçenek: sağlam %97, hasarlı %97 | hasarlıda yeni çift hatırlama < 0,1; seçim öğrenmesi %75 üstü ve sağlamdan farkı 10 puandan az | kendiliğinden | - |
+| V3-15 | Aralıklı tekrar, toplu tekrardan daha kalıcıdır | Ebbinghaus 1885; Cepeda ve ark. 2006 | ❌ KALDI | toplu 0.28, aralıklı 0.27 | aralıklı tekrar en az 0,05 daha iyi | kendiliğinden | - |
+| V3-16 | Uykuda asetilkolin yükselirse olay belleğinin pekişmesi bozulur | Gais & Born 2004; Hasselmo 1999 | ❌ KALDI | ertesi sabah: plasebo 0.72, fizostigmin 0.72; 6 gün sonra: plasebo 0.35, fizostigmin 0.32 | ertesi sabah plasebo en az 0,05 daha iyi (Gais & Born'un ölçtüğü an); yalnızca 6 gün sonra fark varsa KISMEN | kendiliğinden | - |
+
+**Ayarla seçilen parametreler** (her biri bir sonucu tutturmak için seçildi; bulguları ayrı grupta yeniden doğrulanır):
+
+| Parametre | Değer | Yer | Bulgular | Sürüm |
+|---|---|---|---|---|
+| `da_learning_gain` | 1,5 | striatum | V1-14 | V1 |
+| `habit_trials` | 120 | striatum | V1-15 | V1 |
+| `limbic_rate_mean` | 0,05/gün | striatum | V1-19 | V1 |
+| `stop_ramp` | 5,5/s | pfc (rIFG) | V1-22 | V1 |
+| `utility_gain, max_utility_drive` | 3; 1,0 | locus_coeruleus | V1-12, V1-15 | V2 |
+| `ne_opt` | 1,4 | pfc | V2-08 | V2 |
+| `stres düzeyi (görev)` | 1,0 | tasks/choice | V2-04 | V2 |
+| `detect_threshold, signal_gain` | 5; 2,5 (kabaca sıçan verisi) | pfc, sensory | V2-09, V2-10, V2-11 | V2 |
+| `place_threshold, n_modules` | 0,35; 6 | hippocampus, entorhinal | V3-05 | V3 |
+| `alpha_nav` | 5 | striatum | V3-07 | V3 |
+| `eps_h, cascade, replay_salience, n_replay, bg_sd` | 0,015; 1/10/100 sa; 1; 340; 0,5 | hippocampus, tasks/memory | V3-04 | V3 |
 
 **Açıklamalar:**
 
@@ -72,12 +101,24 @@ Bu rapor GitHub Actions'ta her çalıştırmada yeniden üretilir.
 - **V2-13**: LC işaretsiz sürprizle (|tahmin hatası|) sürülüyor; bu V2'de VTA'dan kısayolla geliyor.
 - **V2-07**: Ters U biçimi prefrontal modele doğrudan konuldu; burada sınanan, durdurma davranışına doğru yansıması.
 - **V2-08**: Ters U'nun tepe noktası (ne_opt=1,4) bu bulguyu verecek biçimde normalin biraz üstüne kondu.
-- **V2-04**: Mekanizma: stres LC üzerinden noradrenalini yükseltiyor; bu prefrontal amaç değerlerini zayıflatıyor ve seçim kazancını düşürüyor. Yalnız test sırasındaki stres modellendi (Schwabe & Wolf 2010); eğitim öncesi stres (2009) henüz modelde etkisiz. Stres düzeyi 1 seçildi; 1,5'te seçim kazancı o kadar düşüyor ki değerli yiyeceğe basma da %49'a iniyordu.
+- **V2-04**: Mekanizma: stres LC üzerinden noradrenalini yükseltiyor; bu prefrontal amaç değerlerini zayıflatıyor ve seçim kazancını düşürüyor. Yalnız test sırasındaki stres modellendi (Schwabe & Wolf 2010); eğitim öncesi stres (2009) henüz modelde etkisiz. Stres düzeyi 1 seçildi; 1,5'te seçim kazancı o kadar düşüyor ki değerli yiyeceğe basma da %49'a iniyordu. V3'te striatumun girdisi hipokampustan gelmeye başlayınca stresli değerli basma %52'den %50'ye indi ve bulgu sınırın altında kaldı; fark, 30 kişi × 10 test denemesinin ölçüm gürültüsü (±3 puan) kadar. Eşik yeniden ayarlanmadı. Ayarlamada hiç kullanılmamış ayrı grupta stresli değerli basma %54 ve bulgu geçiyor; bu da farkın gürültüden geldiğini gösteriyor.
 - **V2-06**: İnsan verisi karışık: Schweighofer ve ark. 2008 etki buldu, Crockett ve ark. 2010 bulamadı. Model, serotoninin gecikmeleri kısa hissettirdiği varsayımını kullanıyor (Doya 2002).
 - **V2-03**: Serotoninin 'ödül gelecek' önsel inancını artırdığı varsayımı (Miyazaki ve ark. 2018) modele konuldu.
 - **V2-09**: Eşik ve sinyal kazancı, kabaca sıçan verisine (kısa sinyalde düşük, uzunda yüksek isabet) benzeyecek biçimde seçildi. Uzun sinyalde isabet %100'e dayanıyor; sıçanlarda yaklaşık %85-90.
 - **V2-10**: Dikkat dağıtıcının hedefle işlem kaynağı için yarışması (bölücü normalleştirme) modele konuldu.
 - **V2-12**: Prefrontal korteksin dikkat dağıtıcı varken bazal önbeyinden daha çok asetilkolin istemesi modele konuldu ('dikkat çabası').
+- **V3-01**: Sönme eski bağı silmez: hipokampus sönmeyi yeni bir 'durum' olarak ayırır; ödül geri gelince eski durum yeniden seçilir.
+- **V3-02**: Sönme durumunun yakınlık üstünlüğü zamanla azalır (kuvvet yasası, Anderson & Schooler 1991); eski durum yeniden pay alır.
+- **V3-09**: Kaynaklarda tartışmalı: bazı lezyon çalışmaları (Wilson ve ark. 1995) yenilenmeyi korunmuş buldu; burada Corcoran & Maren'in geçici baskılama sonucu hedef alındı.
+- **V3-05**: Ateşleme eşiği tek alan ile alan genişliği dengelensin diye seçildi (ayarlandı). Tek alan, farklı aralıklı grid modüllerinin yalnızca bir noktada üst üste binmesinden doğuyor (Solstad ve ark. 2006).
+- **V3-06**: Grid deseni yapı gereği üç düzlem dalgasının toplamı olarak yazıldı; nasıl ortaya çıktığı sivri nöron aşamasına (V6) kaldı.
+- **V3-07**: Yer hücreleri striatumdaki eleştirmen ve yön seçiciye girdi veriyor; dopamin hatası ikisini de eğitiyor (Foster, Morris & Dayan 2000). Yön öğrenme hızı bu göreve göre seçildi.
+- **V3-04**: Hipokampustaki izler her yeni deneyimle silikleşir (palimpsest); uykuda yeniden oynatılanlar yavaş öğrenen neokortekse geçer. Ebbinghaus'un kendi değerleri (tasarruf ölçüsü) burada doğrudan karşılaştırılmadı; yalnızca eğrinin biçimi hedeflendi. Silinme ve oynatma hızları bu eğri için seçildi.
+- **V3-11**: Hatırlanamayan bilgi de neokorteksteki zayıf izlerde kalır; küçük bir tekrar onları eşiğin üstüne çıkarır.
+- **V3-12**: Modelde fark iki yoldan geliyor: uykuda yeni deneyim kaydedilmez (araya girme yok) ve yeniden oynatma neokortekse aktarır.
+- **V3-13**: İnsanda gradyan yıllara yayılır; burada aktarım hızlı ayarlandığı için günler içinde görünüyor. Zaman ölçeği tutturulmadı.
+- **V3-14**: Knowlton ve ark. olasılıksal sınıflama görevini kullandı; burada aynı striatum yolunu ölçen iki seçenekli ödül görevi kullanıldı.
+- **V3-16**: Asetilkolin hem yeniden oynatma olaylarını (keskin dalga) hem CA3 geri beslemesini bastırıyor. Modelde ertesi sabah hatırlama hâlâ hipokampustan geldiği için oynatma kaybı ancak hipokampus izi silindikten sonra görünüyor.
 
 ## Grafikler
 
@@ -119,19 +160,19 @@ Durum: ✅ GEÇTİ — engellenen 0.00 Hz, kontrol 5.54 Hz
 
 ### V1-09 İki seçenekli görevde iyi seçeneği öğrenme
 
-Durum: ✅ GEÇTİ — son 20 denemede %90
+Durum: ✅ GEÇTİ — son 20 denemede %94
 
 ![V1-09](V1-09.png)
 
 ### V1-14 Dopamin yüksekken ödülden, düşükken cezadan daha iyi öğrenme
 
-Durum: ✅ GEÇTİ — yüksek: A-seç 0.94, B-kaçın 0.76; normal: A-seç 0.91, B-kaçın 0.83; düşük: A-seç 0.80, B-kaçın 0.89
+Durum: ✅ GEÇTİ — yüksek: A-seç 0.96, B-kaçın 0.77; normal: A-seç 0.92, B-kaçın 0.82; düşük: A-seç 0.80, B-kaçın 0.89
 
 ![V1-14](V1-14.png)
 
 ### V1-15 Kısa eğitimde amaca yönelik, uzun eğitimde alışkanlık davranışı
 
-Durum: ✅ GEÇTİ — kısa eğitim: doyulan/değerli oranı 0.57; uzun eğitim: doyulan/değerli oranı 1.03
+Durum: ✅ GEÇTİ — kısa eğitim: doyulan/değerli oranı 0.61; uzun eğitim: doyulan/değerli oranı 0.95
 
 ![V1-15](V1-15.png)
 
@@ -143,25 +184,25 @@ Durum: ✅ GEÇTİ — hiperbolik R²=0.935, üstel R²=0.781
 
 ### V1-20 Dur sinyali geciktikçe durabilme azalır
 
-Durum: ✅ GEÇTİ — p(tepki): 0.01, 0.14, 0.62, 0.81, 0.94
+Durum: ✅ GEÇTİ — p(tepki): 0.01, 0.19, 0.58, 0.84, 0.94
 
 ![V1-20](V1-20.png)
 
 ### V2-01 Uyarlanır kazanç: ortam değişince tonik noradrenalin yükselir, uyum sağlanınca düşer
 
-Durum: ✅ GEÇTİ — değişimden önce 0.14, hemen sonra 0.42, 80 deneme sonra 0.14
+Durum: ✅ GEÇTİ — değişimden önce 0.10, hemen sonra 0.43, 80 deneme sonra 0.13
 
 ![V2-01](V2-01.png)
 
 ### V2-05 Keşif seçimlerinden önce tonik noradrenalin daha yüksek
 
-Durum: ✅ GEÇTİ — keşif öncesi 0.413, sürdür öncesi 0.121
+Durum: ✅ GEÇTİ — keşif öncesi 0.395, sürdür öncesi 0.116
 
 ![V2-05](V2-05.png)
 
 ### V2-14 Sabitlenmiş locus coeruleus tersine çevirmeye uyumu yavaşlatır
 
-Durum: ✅ GEÇTİ — değişimden sonraki 40 denemede iyi seçenek: normal LC %34, sabit LC %19
+Durum: ✅ GEÇTİ — değişimden sonraki 40 denemede iyi seçenek: normal LC %33, sabit LC %19
 
 ![V2-14](V2-14.png)
 
@@ -173,13 +214,13 @@ Durum: ✅ GEÇTİ — ilk ödüller 5.3 Hz, öğrenilmiş 1.5 Hz, gelmeyen öd�
 
 ### V2-07 Noradrenalin ile prefrontal kontrol arasında ters U (Yerkes-Dodson)
 
-Durum: ✅ GEÇTİ — SSRT: düşük (LC hasarı) 393 ms, normal 226 ms, orta artış (atomoksetin) 196 ms, yüksek (stres) 440 ms
+Durum: ✅ GEÇTİ — SSRT: düşük (LC hasarı) 401 ms, normal 232 ms, orta artış (atomoksetin) 220 ms, yüksek (stres) 461 ms
 
 ![V2-07](V2-07.png)
 
 ### V2-04 Stres altında amaca yönelik davranıştan alışkanlığa kayış
 
-Durum: ✅ GEÇTİ — kontrol: doyulan/değerli oranı 0.57, değerliye basma %63; stres: doyulan/değerli oranı 0.85, değerliye basma %52
+Durum: ❌ KALDI — kontrol: doyulan/değerli oranı 0.61, değerliye basma %57; stres: doyulan/değerli oranı 0.90, değerliye basma %50
 
 ![V2-04](V2-04.png)
 
@@ -191,12 +232,108 @@ Durum: ✅ GEÇTİ — k: 0.0085 → 0.0136
 
 ### V2-03 Serotonin nöronları uyarılınca gecikmeli ödül için daha uzun beklenir
 
-Durum: ✅ GEÇTİ — ödül gelmeyen denemelerde bekleme 7.4 → 8.6 s; ödüllü denemelerde ödüle kadar bekleme %100 / %100
+Durum: ✅ GEÇTİ — ödül gelmeyen denemelerde bekleme 7.3 → 8.6 s; ödüllü denemelerde ödüle kadar bekleme %100 / %100
 
 ![V2-03](V2-03.png)
 
 ### V2-09 Sinyal süresi uzadıkça fark etme artar
 
-Durum: ✅ GEÇTİ — isabet: 25 ms %41, 50 ms %88, 500 ms %100; yanlış alarm %10
+Durum: ✅ GEÇTİ — isabet: 25 ms %39, 50 ms %90, 500 ms %100; yanlış alarm %10
 
 ![V2-09](V2-09.png)
+
+### V3-01 Sönmeden sonra yeniden öğrenme ilk öğrenmeden hızlıdır (savings)
+
+Durum: ✅ GEÇTİ — 0,35 düzeyine ilk öğrenmede 16.0, yeniden öğrenmede 2.0 deneme
+
+![V3-01](V3-01.png)
+
+### V3-02 Sönmeden sonra zaman geçince tepkinin kendiliğinden geri dönmesi
+
+Durum: ✅ GEÇTİ — tepki: hemen 0.10, 1 gün 0.18, 7 gün 0.21 (öğrenme sonu 0.54)
+
+![V3-02](V3-02.png)
+
+### V3-03 Bağlam değişince sönmüş tepkinin geri gelmesi (ABA yenilenme)
+
+Durum: ✅ GEÇTİ — A'da test 0.40, B'de test 0.09 (sönme sonu 0.09)
+
+![V3-03](V3-03.png)
+
+### V3-09 Hipokampus baskılanınca bağlam yenilenmesi kaybolur
+
+Durum: ✅ GEÇTİ — baskılı: A'da test 0.15 (sönme sonu 0.18); normal: 0.40
+
+![V3-09](V3-09.png)
+
+### V3-05 Yer hücreleri: çoğu hücrenin ortamda tek bir ateşleme alanı vardır
+
+Durum: ✅ GEÇTİ — yer hücrelerinin %99'i tek alanlı (ortanca alan 0.06 m²); küçük üç modüldeki grid hücrelerinin %100'i üç ve daha çok alanlı
+
+![V3-05](V3-05.png)
+
+### V3-06 Grid hücreleri: altıgen düzende çok alan, modüller arası aralık oranı ~1,4
+
+Durum: ✅ GEÇTİ — modül aralıkları 0.35, 0.50, 0.71, 1.00, 1.42, 2.02 m (oran 1.42)
+
+![V3-06](V3-06.png)
+
+### V3-07 Su labirentinde gizli platformun yerini öğrenme
+
+Durum: ✅ GEÇTİ — bulma süresi 1. gün 36 s, 5. gün 20 s; sınamada hedef çeyrekte %57
+
+![V3-07](V3-07.png)
+
+### V3-08 Hipokampus lezyonu su labirentinde yer öğrenmeyi bozar
+
+Durum: ✅ GEÇTİ — 5. gün: lezyonlu 38 s, normal 20 s; sınamada hedef çeyrekte lezyonlu %25
+
+![V3-08](V3-08.png)
+
+### V3-04 Unutma eğrisi: hızlı başlayıp yavaşlayan unutma (kuvvet yasası)
+
+Durum: 🟡 KISMEN — hatırlama: 0.33 sa 0.84, 1 sa 0.85, 8.8 sa 0.80, 24 sa 0.76, 48 sa 0.58, 144 sa 0.25, 744 sa 0.15; kuvvet R²=0.67, üstel R²=0.95; kaybın %12'i ilk gün
+
+![V3-04](V3-04.png)
+
+### V3-11 Unutulmuş bir listeyi yeniden öğrenmek yeni bir listeden kolaydır
+
+Durum: 🟡 KISMEN — tek zayıf tekrardan sonra: eski liste 0.32, yeni liste 0.21
+
+![V3-11](V3-11.png)
+
+### V3-10 Öğrenme eğrisi: tekrarla artan, giderek yavaşlayan kazanç
+
+Durum: ✅ GEÇTİ — tekrar başına hatırlama: 0.37, 0.59, 0.67, 0.73, 0.78, 0.78
+
+![V3-10](V3-10.png)
+
+### V3-12 Öğrendikten sonra uyumak, aynı süre uyanık kalmaktan daha iyi korur
+
+Durum: ✅ GEÇTİ — uyku sonrası 0.76, uyanıklık sonrası 0.68
+
+![V3-12](V3-12.png)
+
+### V3-13 Hipokampus hasarında eski anılar yenilerden iyi korunur (Ribot gradyanı)
+
+Durum: ✅ GEÇTİ — hasarlı: 7 gün 0.24, 1 gün 0.22, 1 saat 0.00; sağlam: 7 gün 0.24, 1 gün 0.37, 1 saat 0.65
+
+![V3-13](V3-13.png)
+
+### V3-14 Hipokampus hasarında yeni olay öğrenilemez, alışkanlık öğrenmesi sürer
+
+Durum: ✅ GEÇTİ — kelime çifti: sağlam 0.72, hasarlı 0.00; iyi seçenek: sağlam %97, hasarlı %97
+
+![V3-14](V3-14.png)
+
+### V3-15 Aralıklı tekrar, toplu tekrardan daha kalıcıdır
+
+Durum: ❌ KALDI — toplu 0.28, aralıklı 0.27
+
+![V3-15](V3-15.png)
+
+### V3-16 Uykuda asetilkolin yükselirse olay belleğinin pekişmesi bozulur
+
+Durum: ❌ KALDI — ertesi sabah: plasebo 0.72, fizostigmin 0.72; 6 gün sonra: plasebo 0.35, fizostigmin 0.32
+
+![V3-16](V3-16.png)

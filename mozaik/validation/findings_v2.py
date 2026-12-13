@@ -279,7 +279,13 @@ def f_stress_habit():
                        "modellendi (Schwabe & Wolf 2010); eğitim öncesi stres "
                        "(2009) henüz modelde etkisiz. Stres düzeyi 1 seçildi; "
                        "1,5'te seçim kazancı o kadar düşüyor ki değerli "
-                       "yiyeceğe basma da %49'a iniyordu.")
+                       "yiyeceğe basma da %49'a iniyordu. V3'te striatumun girdisi "
+                       "hipokampustan gelmeye başlayınca stresli değerli basma "
+                       "%52'den %50'ye indi ve bulgu sınırın altında kaldı; fark, "
+                       "30 kişi × 10 test denemesinin ölçüm gürültüsü (±3 puan) "
+                       "kadar. Eşik yeniden ayarlanmadı. Ayarlamada hiç kullanılmamış "
+                       "ayrı grupta stresli değerli basma %54 ve bulgu geçiyor; bu da "
+                       "farkın gürültüden geldiğini gösteriyor.")
 
 
 # ----------------------------------------------------------------------

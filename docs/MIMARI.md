@@ -13,9 +13,13 @@ mozaik/
     locus_coeruleus/  locus coeruleus (noradrenalin)
     basal_forebrain/  bazal önbeyin (asetilkolin)
     raphe/     dorsal raphe çekirdeği (serotonin)
-  circuits/    bölgeleri ve yolları birleştiren devreler (v1.py, v2.py; build_latest en yenisi)
+    entorhinal/  entorinal korteks (grid hücreleri; nesne/bağlam girdisi)
+    hippocampus/ hipokampus (yer hücreleri, hızlı olay belleği, uykuda yeniden oynatma, gizli durumlar)
+    neocortex/   neokorteks (yavaş öğrenen uzun süreli depo)
+  circuits/    bölgeleri ve yolları birleştiren devreler (v1.py, v2.py, v3.py; build_latest en yenisi)
   tasks/       deney düzenekleri: Pavlov koşullanması, seçim görevleri, gecikmeli seçim, dur sinyali,
-               sürekli dikkat, gecikmeli ödülü bekleme
+               sürekli dikkat, gecikmeli ödülü bekleme, sönme ve geri dönüş, kelime çifti
+               belleği (günlerce süren sanal yaşam), su labirenti
   validation/  bilinen bulgular kaydı ve doğruluk raporu
 tests/         sistem düzeyi testler
 docs/          belgeler, doğruluk tablosu ve grafikler (docs/rapor/)
@@ -85,3 +89,28 @@ Nörokimyasalların hedeflerdeki etkileri:
 LC'nin tonik düzeyi, son ödüllerin hızlı ortalaması uzun süreli ortalamanın altına düştükçe yükselir (uyarlanır kazanç kuramındaki "fayda düşüşü"). Fazik patlaması ise işaretsiz sürprizle orantılıdır.
 
 Tam liste koddadır: `mozaik/circuits/v2.py`.
+
+## V3 eklemeleri: hafıza
+
+| Kaynak | Hedef | İleti | Anatomik dayanak |
+|---|---|---|---|
+| konum (görev) | entorinal korteks (MEC) | yol entegrasyonu | medial entorinal grid sistemi (Hafting ve ark. 2005) |
+| bağlam, nesne, hatırlatma ipucu | entorinal korteks (LEC) | glutamat | lateral entorinal korteks (Witter ve ark. 2017) |
+| entorinal korteks | hipokampus | perforan yol | EC II → dentat girus/CA3, EC III → CA1 |
+| duyusal.özellikler | hipokampus | glutamat | duyusal ilişkilendirme korteksi → EC → hipokampus (kısaltılmış) |
+| hipokampus.özellikler (yer + durum) | striatum | glutamat | ventral subikulum → nükleus akumbens (Groenewegen ve ark. 1987) |
+| hipokampus.yeniden oynatma | neokorteks | glutamat | CA1/subikulum → EC V → neokorteks (uykuda keskin dalgalar) |
+| hipokampus.hatırlanan | neokorteks | glutamat | aynı geri izdüşüm, uyanık hatırlamada |
+| uyku (görev) | bazal önbeyin, hipokampus | durum | uykuda kolinerjik sessizlik (Hasselmo 1999) |
+
+Yeni mekanizmalar:
+
+- **Grid hücreleri:** her hücre, 60° aralı üç düzlem dalganın toplamı. 6 modül, aralıklar 0,35 m'den 1,42 katla büyür (Stensola ve ark. 2012).
+- **Yer hücreleri:** BTSP ile tek seferde oluşur (Bittner ve ark. 2017). Hayvan yeni bir yerdeyken (ya da rastgele bir "plato" anında) bir hücre o anki grid girdisini ağırlık olarak alır. Farklı aralıklı modüller yalnızca bir noktada üst üste bindiği için çoğu hücrenin tek alanı olur.
+- **Olay belleği (CA3):** seyrek örüntüler (yarısı ipucu, yarısı hatırlanacak öge), tek sunumda Hebb öğrenmesiyle kaydedilir. Her yeni kayıt eski izleri biraz siler (palimpsest). Erken LTP bileşeni birkaç saatte söner. Kayıt gücü asetilkolinle ölçeklenir.
+- **Uykuda yeniden oynatma:** kayıtlı bir örüntünün yarısından başlayıp CA3'ün tamamladığı örüntü neokortekse gönderilir. Asetilkolin hem oynatma olaylarının sayısını (keskin dalga) hem CA3 geri beslemesini bastırır.
+- **Neokorteks:** yalnızca oynatmadan, yavaş öğrenir, izleri çok yavaş söner (tamamlayıcı öğrenme sistemleri; McClelland ve ark. 1995). Hatırlamada kendi cevabını hipokampusunkiyle karşılaştırır; tutarlı olanı verir.
+- **Gizli durumlar (bağlam ve sönme):** hipokampus, ödül beklentisi art arda boşa çıkınca "yeni bir durum" açar (Gershman, Blei & Niv 2010; Redish ve ark. 2007). Hangi durumda olunduğu bağlama, yakınlığa (kuvvet yasası) ve son sonuca göre çıkarılır. Striatum, ipucunu durumla birleşik olarak görür; bu yüzden sönme eski öğrenmeyi silmez.
+- **Su labirentinde yön seçimi:** yer hücreleri striatumdaki eleştirmene ve yön seçen aktöre girdi verir; dopamin hatası ikisini de eğitir (Foster, Morris & Dayan 2000).
+
+Tam liste koddadır: `mozaik/circuits/v3.py`.
