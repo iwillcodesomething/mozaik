@@ -17,9 +17,11 @@ import numpy as np
 
 from mozaik.bio import tasks as T
 from mozaik.bio.skeleton import build_skeleton
+from mozaik.bio.olcutler import KURALLAR, describe, holds
 
 GECTI, KISMEN, KALDI = "✅ GEÇTİ", "🟡 KISMEN", "❌ KALDI"
 PROB_PS = (0.0, 0.25, 0.5, 1.0)
+MIN_DENEK_KURAL = 8     # below this, decisions use the subject mean only
 
 
 def _collect(subs):
@@ -441,6 +443,14 @@ def aggregate(groups, results, quick=False):
             name, xs = meas[r["id"]]
             m, lo, hi = ci95(xs)
             r["olcum"] = dict(ad=name, denekler=[float(x) for x in xs], ort=m, alt=lo, ust=hi)
+            rule = KURALLAR.get(r["id"])
+            # The interval rule needs enough subjects to mean anything (T1).
+            if rule and len(xs) >= MIN_DENEK_KURAL:
+                ok = holds(rule, lo, hi)
+                r["olcum"]["kural"] = describe(rule)
+                r["olcum"]["kural_tutuyor"] = ok
+                if r["durum"] == GECTI and not ok:
+                    r["durum"] = KISMEN
     return rows
 
 
@@ -462,6 +472,8 @@ def table(rows):
         o = r.get("olcum")
         g = (f"{o['ad']}: {_fmt(o['ort'])} [{_fmt(o['alt'])}, {_fmt(o['ust'])}], n={len(o['denekler'])}"
              if o else "–")
+        if o and "kural" in o:
+            g += f"; kural ({o['kural']}): {'tutuyor' if o['kural_tutuyor'] else 'tutmuyor'}"
         lines.append(f"| {r['id']} | {r['ad']} | {r['sonuc']} | {r['olcut']} | {g} | "
                      f"{'evet' if r['id'] in tuned else 'hayır'} | {r['durum']} |")
     return "\n".join(lines)
