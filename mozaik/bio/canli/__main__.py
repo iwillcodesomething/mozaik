@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+
 import datetime as _dt
 import gzip
 import json
@@ -19,6 +20,7 @@ import subprocess
 import numpy as np
 
 from ..engine import CELL_TYPES, SYN_TYPES
+from .. import tasks as T
 from ..skeleton import BIN_MS, N_ACT, N_BINS, N_STIM, build_skeleton
 
 
@@ -33,18 +35,19 @@ def export(seed=0) -> dict:
         projs.append(dict(name=pr.name, syn=pr.syn, nmda=pr.nmda_ratio,
                           plastic=pr.plastic or "", lr=pr.lr, wmax=pr.w_max,
                           rule=pr.elig_rule, tau_e=pr.tau_elig, relax=pr.relax_tau,
-                          mod=pr.modulator, ref=pr.reference))
+                          mod=pr.modulator, soft=bool(pr.soft_bounds), ref=pr.reference))
     assert net.N < 65536 and len(net.projs) < 65536
     blobs = [net.spost.astype("<u2"), net.sw.astype("<f4"), net.sdel.astype("<u1"),
              net.sproj.astype("<u2"), net.pre_ptr.astype("<u4")]
     raw = b"".join(b.tobytes() for b in blobs)
     mods = {k: dict(pop=m.pop.name, tonic=m.tonic, deadzone=m.deadzone, cap=m.cap, dip_gain=m.dip_gain, tau_level=m.tau_level,
+                    deadzone_dip=m.deadzone_dip, tau_dip=m.tau_dip,
                     tau_tonic=m.tau_tonic) for k, m in net.modulators.items()}
     return dict(
         N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods,
         syn_types=SYN_TYPES, n_act=N_ACT, n_stim=N_STIM, n_bins=N_BINS, bin_ms=BIN_MS,
         pre_lag=net.pre_lag, refractory=net.refractory, every=net.consolidate_every,
-        a_plus=net.a_plus, a_minus=net.a_minus,
+        a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF,
         blob=base64.b64encode(gzip.compress(raw, 9)).decode("ascii"),
     )
 

@@ -101,7 +101,7 @@ class Projection:
 
     def __init__(self, pre, post, p=0.1, w=0.05, syn="ampa", delay=2, nmda_ratio=0.0,
                  plastic=None, lr=0.0, w_max=0.0, topographic=None, reference="", name="",
-                 elig_rule="stdp", tau_elig=1000.0, modulator="da", relax_tau=0.0):
+                 elig_rule="stdp", tau_elig=1000.0, modulator="da", relax_tau=0.0, soft_bounds=False):
         self.pre, self.post = pre, post
         self.p, self.w, self.syn, self.delay = p, w, syn, int(delay)
         self.nmda_ratio, self.plastic, self.lr = nmda_ratio, plastic, lr
@@ -114,6 +114,9 @@ class Projection:
         # slow return of plastic weights toward their starting value (synaptic
         # homeostasis); 0 = off
         self.relax_tau = relax_tau
+        # soft bounds: potentiation shrinks near w_max, depression near 0
+        # (van Rossum et al. 2000); stops a strong synapse running away
+        self.soft_bounds = soft_bounds
         self.idx = None
 
     def sample(self, rng):
@@ -155,9 +158,13 @@ class Modulator:
     forebrain). Its phasic signal gates synaptic learning (third factor)."""
 
     def __init__(self, name, pop, tonic, deadzone=0.3, tau_tonic=10000.0, cap=5.0,
-                 dip_gain=1.0, tau_level=20.0):
+                 dip_gain=1.0, tau_level=20.0, deadzone_dip=None, tau_dip=None):
         self.name, self.pop, self.tonic = name, pop, float(tonic)
         self.deadzone, self.tau_tonic, self.cap = deadzone, tau_tonic, cap
+        # Low-affinity D1 receptors are reached only by bursts, high-affinity
+        # D2 receptors also sense small pauses (Dreyer et al. 2010): the dead
+        # zone for dips can be smaller than for bursts.
+        self.deadzone_dip = deadzone if deadzone_dip is None else deadzone_dip
         # A pause in firing can only fall to zero, so a dip is small in Hz but
         # large for high-affinity D2 receptors (Dreyer et al. 2010): dips are
         # weighted by dip_gain.
@@ -166,16 +173,22 @@ class Modulator:
         # striatum (Garris et al. 1994), so the signal read by synapses is a
         # filtered version of the firing rate
         self.tau_level = tau_level
+        # high-affinity D2 receptors unbind slowly, so a dip is read through a
+        # slower filter: the short pause after a burst (after-hyperpolarisation)
+        # does not register, a longer pause (an omitted reward) does
+        self.tau_dip = tau_level if tau_dip is None else tau_dip
         self.gain, self.offset = 1.0, 0.0
         self.reset()
 
     def reset(self):
         self.level = self.tonic
+        self.level_dip = self.tonic
         self.baseline = self.tonic
 
     def update(self, spikes, dt):
         r = spikes[self.pop.sl].mean() * 1000.0 / dt
         self.level += (r - self.level) * (dt / self.tau_level)
+        self.level_dip += (r - self.level_dip) * (dt / self.tau_dip)
         self.baseline += (r - self.baseline) * (dt / self.tau_tonic)
 
     def signal(self):
@@ -184,9 +197,13 @@ class Modulator:
         phasic release (drugs, disease); ``offset`` adds a drug's lasting
         receptor stimulation (+, agonist) or block (-, antagonist)."""
         x = (self.level - self.baseline) / self.tonic
-        x = np.sign(x) * min(max(abs(x) - self.deadzone, 0.0), self.cap)
-        if x < 0:
-            x *= self.dip_gain
+        xd = (self.level_dip - self.baseline) / self.tonic
+        if x > self.deadzone:
+            x = min(x - self.deadzone, self.cap)
+        elif xd < -self.deadzone_dip:
+            x = -min(-xd - self.deadzone_dip, self.cap) * self.dip_gain
+        else:
+            x = 0.0
         return self.gain * x + self.offset
 
 
@@ -262,6 +279,7 @@ class Network:
         wmax = np.array([pr.w_max for pr in self.projs] + [0.0])
         prerule = np.array([pr.elig_rule == "pre" for pr in self.projs] + [False])
         nodep = np.array([pr.elig_rule == "coinc" for pr in self.projs] + [False])
+        soft = np.array([bool(getattr(pr, "soft_bounds", False)) for pr in self.projs] + [False])
         tau_e = np.array([pr.tau_elig for pr in self.projs] + [1000.0])
         relax = np.array([self.consolidate_every / pr.relax_tau if pr.relax_tau else 0.0
                           for pr in self.projs] + [0.0])
@@ -275,6 +293,7 @@ class Network:
         self.pl_pre, self.pl_post = self.spre[plast], self.spost[plast]
         self.pl_prerule = prerule[self.sproj[plast]]
         self.pl_nodep = nodep[self.sproj[plast]]
+        self.pl_soft = soft[self.sproj[plast]]
         self.pl_mod = modi[self.sproj[plast]]
         self.pl_relax = relax[self.sproj[plast]]
         self.pl_w0 = self.sw[plast].copy()
@@ -433,7 +452,11 @@ class Network:
                         for n in self.mod_names])
         mod = np.where(self.pl_hebb, 1.0, sig[self.pl_mod])
         w = self.sw[self.pl]
-        w = w + self.pl_lr * mod * self.elig * every + self.pl_relax * (self.pl_w0 - w)
+        dw = self.pl_lr * mod * self.elig * every
+        if self.pl_soft.any():
+            f = np.where(dw > 0, (self.pl_wmax - w) / self.pl_wmax, w / self.pl_wmax)
+            dw = np.where(self.pl_soft, dw * f, dw)
+        w = w + dw + self.pl_relax * (self.pl_w0 - w)
         np.clip(w, 0.0, self.pl_wmax, out=w)
         self.sw[self.pl] = w
         self.elig *= self.pl_decay

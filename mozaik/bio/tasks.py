@@ -15,6 +15,7 @@ ACT_MS = 200        # motor command after the choice
 OUTCOME_MS = 100    # reward input duration
 AFTER_MS = 700      # time after the outcome (dopamine-gated learning finishes)
 ITI_MS = 400        # quiet time before the next trial
+ACT_EFF = 6.0       # efference-copy drive to the chosen channel's striatum
 
 
 @dataclass
@@ -68,6 +69,12 @@ def act(sk: Skeleton, stim: int, choice: int, strength=6.0, record_da=None):
         sk.stimulus(stim, strength)
         sk.pop(f"M1_{choice}").ext += 4.0
         sk.pop(f"TH_mot_{choice}").ext += 3.0
+        # efference copy: pyramidal-tract neurons that fire during the
+        # movement send collaterals to the striatum of the same channel
+        # (Fee 2012; Reiner 2010), so the chosen channel's MSNs are active
+        # when the outcome arrives
+        sk.pop(f"STR_D1_{choice}").ext += ACT_EFF
+        sk.pop(f"STR_D2_{choice}").ext += ACT_EFF
         sk.step()
         if record_da is not None:
             record_da.append(sk.net.spikes[sk.pop("VTA_DA").sl].mean() * 1000)
