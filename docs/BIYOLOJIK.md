@@ -29,7 +29,17 @@ Eski Mozaik (V1–V4) her bölgeyi birkaç formülle temsil ediyordu, içinde n�
 
 Ölçüm: `python -m mozaik.bio.bulgular`. Her çalışmada Actions özetine tablo yazılır. Sonuçlar iki tohumun (seed 0, 1) ortalamasıdır.
 
-<!-- TABLO -->
+**Biyolojik katman: 2/7 bulgu geçti, 2 kısmen** (425 s)
+
+| Kimlik | Bulgu | Sonuç | Ölçüt | Durum |
+|---|---|---|---|---|
+| V1-01 | Beklenmedik ödülde dopamin patlaması | ilk denemede ödülde +6.8 Hz | ödülde taban çizgisinin en az 5 Hz üstü | ✅ GEÇTİ |
+| V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | ilk 10 deneme ipucu +3.9/ödül +5.6 Hz; son 10 ipucu +2.3/ödül +6.0 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | ❌ KALDI |
+| V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | beklenen anda 4.1 Hz düşüş (eğitimsiz beyinde 0.9 Hz) | düşüş beklenen ödül anında, en az 2 Hz ve eğitimsiz beyindekinden en az 1 Hz büyük | ✅ GEÇTİ |
+| V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | son 20 denemede %55 (tohumlar: %60, %50) | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | ❌ KALDI |
+| V1-11 | Kazanınca kalma, kaybedince kalmaktan daha sık | kazan-kal %52, kaybet-kal %50 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | ❌ KALDI |
+| V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | kaybet-değiştir %50 (kazanınca da aynı oranda değiştiriyor: seçim sonuca bağlı değil, rastgele) | insanlarda yaklaşık %30-60, ve kazanınca daha az değiştirir (yoksa rastgele seçim de bu aralığa düşer) | 🟡 KISMEN |
+| V4-01a | Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır | merkezi amigdala: eşlenen ses 1.4 → 14.7 Hz, eşlenmeyen ses 15.0 Hz | eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi; sönme henüz yok) | 🟡 KISMEN |
 
 ## Çalışmayanlar ve nedenleri
 
@@ -37,7 +47,8 @@ Eski Mozaik (V1–V4) her bölgeyi birkaç formülle temsil ediyordu, içinde n�
   - Rastgele bağlantı bir kanalı baştan kazanan yapıyordu (öğrenme kapalıyken bile seçimlerin %100'ü bir makineye). Her hedef nörona eşit sayıda girdi verilerek giderildi; artık öğrenme kapalıyken seçim yaklaşık %50.
   - Klasik zamanlamaya dayalı öğrenme kuralı (STDP) rastgele ateşlemede kendini götürüyordu; bu yüzden "girdi + hedefte patlama" çakışmasına dayanan bir kural kondu (Pfister & Gerstner 2006; Yagishita 2014). Artık iyi makinenin sinapsları doğru yönde güçleniyor.
   - Ama dopamin sinyali gürültülü: 60 dopamin nöronunun kendiliğinden dalgalanması, ödülün yokluğundaki düşüş kadar büyük. Ayrıca ödül patlamasından sonra bir duraklama, düşüşten sonra bir geri sıçrama oluyor; bunlar uzun süren öğrenme iziyle birleşince kötü makine bile güçlenebiliyor. Davranış bu yüzden tohuma göre %50–85 arasında kalıyor.
-- **Ödülün yokluğundaki düşüş zayıf.** Gerçek dopamin nöronları ödül gelmeyince ateşlemeyi neredeyse tamamen keser; modelde düşüş yaklaşık 1 Hz.
+- **Ödül beklenir hâle gelince ödül tepkisi küçülmüyor (V1-02).** Ağ ödülün zamanını öğreniyor: ödül gelmeyince tam o anda 4 Hz düşüş oluyor, eğitimsiz beyinde bu düşüş 1 Hz'in altında (V1-04 geçti). Ama ödül gelince patlama aynı kalıyor: ventral striatumdan gelen yavaş baskılama, lateral hipotalamusun güçlü ödül girdisini söndüremiyor. İpucu tepkisi de büyümüyor.
+- **Korku öğreniliyor ama sese özgü değil (V4-01a).** Şokla eşlenen sese merkezi amigdala tepkisi 1,4'ten 14,7 Hz'e çıkıyor, ama hiç şok gelmeyen ikinci sese de aynı tepki veriliyor. Şok sırasındaki noradrenalin, o an aktif olmayan ses sinapslarını da güçlendiriyor; ayırt etme henüz yok.
 - **Korku sönmesi yok.** Korku öğreniliyor ama sönme (vmPFC → amigdala ara nöronları) bu iskelette henüz kurulmadı.
 - **V1–V4'teki diğer bulgular biyolojik katmanda henüz denenmedi.** Eski formül modelindeki 71/76 sonucu bu katmana taşınmadı; her bulgu bu ağda yeniden kazanılmak zorunda.
 
