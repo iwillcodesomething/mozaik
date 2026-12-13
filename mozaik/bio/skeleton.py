@@ -258,7 +258,8 @@ def _chain_masks(n_per, n_bins):
 
 
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
-                   lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None) -> Skeleton:
+                   lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
+                   evre="yetiskin", cinsiyet=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
@@ -269,7 +270,15 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
     ov = overrides or {}
 
+    from .evreler import EVRELER, uygula
+    from . import cinsiyet as CS
+    ev = CS.evre_icin(evre, cinsiyet) if cinsiyet else EVRELER[evre]
+    cs = CS.CINSIYETLER[cinsiyet] if cinsiyet else None
+
     def C(pre, post, **kw):
+        kw = uygula(ev, pre, post, kw)   # life stage (H3); adult = unchanged
+        if cs is not None:
+            kw = CS.uygula(cs, pre, post, kw)   # sex (H4); None = unchanged
         kw.update(ov.get(f"{pre}->{post}", {}))
         if kw.pop("off", False):
             return None
@@ -477,6 +486,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     gains = {name: net.stream("gain", name).uniform(1 - INPUT_SPREAD, 1 + INPUT_SPREAD, net.pops[name].n)
              for name in ["LH"] + [f"TH_sens_{k}" for k in range(N_STIM)]}
     sk = Skeleton(net, scale, chains, gains)
+    sk.evre, sk.cinsiyet = evre, cinsiyet
     for name in lesion:
         for pname, p in net.pops.items():
             if pname == name or pname.startswith(name + "_") or p.region == name:

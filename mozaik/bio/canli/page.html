@@ -32,6 +32,12 @@
 <main>
 <div id="loading">Beyin kuruluyor…</div>
 <div id="app" style="display:none">
+  <div class="card">
+    <div class="row"><b>Beyin:</b> <select id="ayar"></select>
+      <select id="boyut"><option value="tam">Tam ağ</option><option value="hafif">Hafif ağ (3.650 nöron, yavaş telefonlar için)</option></select>
+      <label id="e2box" style="display:none"><input type="checkbox" id="e2"> düşük östradiol evresi</label></div>
+    <div class="muted" id="ayarnot">Evreler gelişim çalışmalarındaki ortalama farklardan kuruldu: ergende prefrontal kontrol zayıf, uzun yollar yavaş, dopamin öğrenme sinyali güçlü; bebekte bunlar daha belirgin ve öğrenme hızlı. Kadın ve erkek ayarı yalnız tekrarlanmış ortalama farkları içeriyor (olgunlaşma zamanı, östradiolün sönmeye ve dopamine etkisi); iki cinsiyetin beyinleri büyük ölçüde örtüşür ve davranış elle yazılmadı. Beyin değişince öğrendikleri sıfırlanır.</div>
+  </div>
   <div class="tabs" id="tabs">
     <button data-m="bandit" class="on">İki makine</button>
     <button data-m="fear">Korku koşullanması</button>
@@ -138,6 +144,17 @@ function resetState() {
   for (const m of Object.values(MODS)) { m.level = m.tonic; m.level_dip = m.tonic; m.baseline = m.tonic; }
 }
 function forgetAll() { W.set(W0all); resetState(); }
+// H5: switch between stage and sex settings (per-projection changes relative
+// to the exported adult network); learning starts over
+let DEL0, PLLR0, PLWMAX0, W0adult;
+function applySetting(a) {
+  if (!DEL0) { DEL0 = new Uint8Array(DEL); PLLR0 = new Float64Array(PLLR); PLWMAX0 = new Float64Array(PLWMAX); W0adult = new Float32Array(W0all); }
+  for (let k = 0; k < S; k++) { const pj = PROJ[k]; W0all[k] = W0adult[k] * (a ? a.wf[pj] : 1); DEL[k] = a ? a.delay[pj] : DEL0[k];
+    OFF[k] = (DEL[k] * NT + STYPE[pj]) * N + POST[k]; OFFN[k] = (DEL[k] * NT + 1) * N + POST[k]; }
+  for (let j = 0; j < PL.length; j++) { const pj = PROJ[PL[j]]; const f = a ? a.wf[pj] : 1;
+    PLLR[j] = PLLR0[j] * (a ? a.lrf[pj] : 1); PLWMAX[j] = PLWMAX0[j] * f; PLW0[j] = W0all[PL[j]]; }
+  forgetAll();
+}
 const DEC = D ? D.syn_types.map(s => Math.exp(-1 / ({ ampa: 5, nmda: 100, gaba_a: 10, gaba_b: 150 })[s])) : [];
 const TRD = Math.exp(-1 / 20);
 // burst read through the fast filter past the D1 dead zone; a dip only
@@ -294,7 +311,7 @@ const COL = { "Talamus": "#8e6bd6", "korteks": "#2f6fd6", "Striatum": "#2a9d6f",
   "dopamin": "#d2462f", "VTA": "#d2462f", "Hipokampus": "#1d8fa8", "Amigdala": "#b6457f", "Beyincik": "#6d7f2a", "Hipotalamus": "#9a6b4b" };
 function colorFor(region) { for (const [k, c] of Object.entries(COL)) if (region.includes(k)) return c; return "#888"; }
 function setupRaster() {
-  rowOf = new Int32Array(N).fill(-1); rows = [];
+  rowOf = new Int32Array(N).fill(-1); rows = []; groupMarks = [];
   for (const p of D.pops) { const k = Math.min(RPP, p.n);
     if (rows.length && rows[rows.length - 1].region !== p.region || !rows.length) groupMarks.push({ row: rows.length, region: p.region });
     for (let j = 0; j < k; j++) { const i = p.offset + Math.floor(j * p.n / k); rowOf[i] = rows.length; rows.push({ i, region: p.region, col: colorFor(p.region) }); } }
@@ -341,6 +358,21 @@ async function main() {
   const regs = [...new Set(D.pops.map(p => p.region.split(" (")[0]))];
   for (const r of regs) { const o = document.createElement("option"); o.value = r; o.textContent = r; $("lesion").appendChild(o); }
   $("lesion").onchange = e => { LES.fill(0); const r = e.target.value; if (r) for (const p of D.pops) if (p.region.split(" (")[0] === r) LES.fill(1, p.offset, p.offset + p.n); };
+  const TAM = { N: D.N, S: D.S, pops: D.pops, projs: D.projs, mods: D.mods, blob: D.blob, ayarlar: D.ayarlar };
+  $("boyut").onchange = async e => { running = false; $("loading").style.display = ""; $("app").style.display = "none";
+    Object.assign(D, e.target.value === "hafif" ? D.hafif : TAM); DEL0 = null;
+    await unpack(); setup(); setupRaster(); $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR");
+    AY = D.ayarlar || []; mains = AY.filter(a => !a.ad.includes("düşük östradiol")); pick();
+    rasterPts = []; $("loading").style.display = "none"; $("app").style.display = ""; running = true; $("play").textContent = "Durdur"; };
+  let AY = D.ayarlar || [];
+  let mains = AY.filter(a => !a.ad.includes("düşük östradiol"));
+  mains.forEach((a, i) => { const o = document.createElement("option"); o.value = i; o.textContent = a.ad; $("ayar").appendChild(o); });
+  const pick = () => { const m = mains[+$("ayar").value]; if (!m) return;
+    const woman = m.cinsiyet === "kadin_yuksek_e2"; $("e2box").style.display = woman ? "" : "none";
+    const a = woman && $("e2").checked ? AY.find(x => x.ad === m.ad + " · düşük östradiol") : m;
+    applySetting(a); for (const k of Object.keys(task)) { if (task[k].hist) task[k].hist = []; if (task[k].log) task[k].log = []; } renderTask(); };
+  const adult = mains.findIndex(a => a.ad === "Yetişkin erkek"); if (adult >= 0) $("ayar").value = adult;
+  $("ayar").onchange = pick; $("e2").onchange = pick;
   $("dagain").oninput = e => { MODS.da.gain = +e.target.value; $("dagainv").textContent = "%" + Math.round(100 * e.target.value); };
   $("reset").onclick = () => { forgetAll(); for (const k of Object.keys(task)) { if (task[k].hist) task[k].hist = []; if (task[k].log) task[k].log = []; } renderTask(); };
   $("play").onclick = () => { running = !running; $("play").textContent = running ? "Durdur" : "Devam"; };

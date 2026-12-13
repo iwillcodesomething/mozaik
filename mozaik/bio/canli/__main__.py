@@ -70,8 +70,54 @@ def export(seed=0, scale=None) -> dict:
     )
 
 
+# H5: the brains the page can switch between (stage, sex); the page applies
+# each setting's per-projection changes to the exported adult network
+AYARLAR = [
+    ("bebek", None, "Bebek (1-2 yaş)"),
+    ("ergen", "kadin_yuksek_e2", "Ergen kız"),
+    ("ergen", "erkek", "Ergen erkek"),
+    ("yetiskin", "kadin_yuksek_e2", "Yetişkin kadın"),
+    ("yetiskin", "erkek", "Yetişkin erkek"),
+]
+
+
+def settings(seed=0, scale=None):
+    """Per-projection changes of every page setting relative to the exported
+    adult network: weight factor (mean input per target neuron, so a change in
+    synapse density shows as its net effect), delay and learning-rate factor.
+    Women also get the low-oestradiol phase. The page cannot add or remove
+    synapses, so the denser young prefrontal wiring appears only through its
+    mean effect (the measurements use the real wiring)."""
+    sc = OLCEK if scale is None else scale
+    base = build_skeleton(seed=seed, scale=sc).net
+    nb = {p.name: (p.w * p.n_syn, p.delay, p.lr) for p in base.projs}
+    out = []
+    conds = []
+    for evre, cins, ad in AYARLAR:
+        conds.append((evre, cins, ad))
+        if cins == "kadin_yuksek_e2":
+            conds.append((evre, "kadin_dusuk_e2", ad + " · düşük östradiol"))
+    for evre, cins, ad in conds:
+        net = build_skeleton(seed=seed, scale=sc, evre=evre, cinsiyet=cins).net
+        d = {p.name: p for p in net.projs}
+        wf, dl, lf = [], [], []
+        for p in base.projs:
+            q = d[p.name]
+            w0, d0, l0 = nb[p.name]
+            wf.append(round((q.w * q.n_syn) / w0, 4) if w0 else 1.0)
+            dl.append(int(q.delay))
+            lf.append(round(q.lr / l0, 4) if l0 else 1.0)
+        out.append(dict(evre=evre, cinsiyet=cins or "", ad=ad, wf=wf, delay=dl, lrf=lf))
+    return out
+
+
 def build(out: pathlib.Path):
     data = export(0)
+    data["ayarlar"] = settings(0)
+    # light version for slow phones: the earlier 3,650-neuron network
+    hafif = export(0, scale=1.0)
+    hafif["ayarlar"] = settings(0, scale=1.0)
+    data["hafif"] = {k: hafif[k] for k in ("N", "S", "pops", "projs", "mods", "blob", "ayarlar")}
     try:
         sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
     except Exception:  # noqa: BLE001

@@ -51,11 +51,11 @@ def _pavlov_dip(sk):
     return tr[:300].mean() - w.min()
 
 
-def pavlov_subject(seed, n_trials=100, n_ext=30):
+def pavlov_subject(seed, n_trials=100, n_ext=30, evre="yetiskin", cinsiyet=None):
     o = {}
     # control: the same probe on an untrained brain (no expectation yet)
-    o["naive"] = _pavlov_dip(_warm(_build(seed=seed)))
-    sk = _warm(_build(seed=seed))
+    o["naive"] = _pavlov_dip(_warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet)))
+    sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
     r = T.pavlov(sk, n_trials=n_trials)
     cue, rew, b = map(np.array, (r.da_cue, r.da_reward, r.da_base))
     o["first_rew"] = rew[0] - b[0]
@@ -117,10 +117,10 @@ def pavlov_rows(subs):
     return out
 
 
-def probability_subject(seed, n_per=60, ps=PROB_PS):
+def probability_subject(seed, n_per=60, ps=PROB_PS, evre="yetiskin", cinsiyet=None):
     """Fiorillo 2003: four cues predict reward with different probabilities,
     trials interleaved."""
-    sk = _warm(_build(seed=seed))
+    sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
     rng = np.random.default_rng(seed + 31)
     order = np.repeat(np.arange(len(ps)), n_per)
     rng.shuffle(order)
@@ -153,8 +153,8 @@ def probability_rows(subs, ps=PROB_PS):
                  durum=GECTI if (ok_c and ok_r) else (KISMEN if (ok_c or ok_r) else KALDI))]
 
 
-def bandit_subject(seed, n_trials=100, reversal=True, n_after=80):
-    sk = _warm(_build(seed=seed))
+def bandit_subject(seed, n_trials=100, reversal=True, n_after=80, evre="yetiskin", cinsiyet=None):
+    sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
     r = T.bandit(sk, (0.8, 0.2), n_trials=n_trials)
     c1, r1 = r.choices, r.rewards
     o = {}
@@ -208,8 +208,8 @@ def bandit_rows(subs):
     ]
 
 
-def fear_subject(seed, n_train=12, n_ext=30):
-    sk = _warm(_build(seed=seed))
+def fear_subject(seed, n_train=12, n_ext=30, evre="yetiskin", cinsiyet=None):
+    sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
     sk.net.plasticity = False
     o = {"pre_p": T.fear_trial(sk, stim=2)[0]}
     sk.net.plasticity = True
@@ -276,12 +276,12 @@ def _stop_block(sk, rng, n_go, ssds, n_per):
 STOP_SSDS = (200, 250, 300, 350, 400, 450)
 
 
-def stop_subject(seed, n_go=20, ssds=STOP_SSDS, n_per=4):
+def stop_subject(seed, n_go=20, ssds=STOP_SSDS, n_per=4, evre="yetiskin", cinsiyet=None):
     """Stop-signal task (V1-20-23). Each subject first learns, in the
     two-machine task with a sure machine, which action the go stimulus
     calls for; then plasticity is switched off and go and stop trials are
     mixed. V1-23 halves the right IFG -> STN pathway in the same brain."""
-    sk = _warm(_build(seed=seed))
+    sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
     T.bandit(sk, (1.0, 0.0), n_trials=60)
     sk.net.plasticity = False
     rng = np.random.default_rng(seed + 7)
