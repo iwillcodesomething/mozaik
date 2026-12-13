@@ -164,6 +164,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Spiking beyin iskeletinde bulguları ölç; ayar grubu ve ayarda hiç kullanılmamış ayrı grup (tablolar çalışmanın özetinde)
+        env:
+          MOZAIK_WORKERS: "2"    # two groups side by side, two subjects at a time each
         run: |
           python -m mozaik.bio.bulgular --out out/bio > ayar.log 2>&1 & p1=$!
           python -m mozaik.bio.bulgular --ayri-grup --out out/bio/ayri-grup > ayri.log 2>&1 & p2=$!
