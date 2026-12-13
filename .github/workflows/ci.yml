@@ -53,3 +53,40 @@ jobs:
           name: mozaik-rapor
           path: out/rapor
           retention-days: 14
+
+  deneme:
+    name: Deneme sayfası
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write          # only to update the page's release on main
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Deneyleri önceden çalıştır, tek dosyalık sayfayı yap
+        run: python -m mozaik.demo --out out/deneme
+      - name: Sayfayı yükle (Actions çıktısı)
+        continue-on-error: true   # storage quota; the release link does not use Actions storage
+        uses: actions/upload-artifact@v4
+        with:
+          name: mozaik-deneme-sayfasi
+          path: out/deneme/mozaik.html
+          retention-days: 14
+      - name: main'de sayfayı sabit bağlantıya koy (GitHub Release)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view deneme-sayfasi >/dev/null 2>&1; then
+            gh release create deneme-sayfasi --target "$GITHUB_SHA" --latest \
+              --title "Mozaik deneme sayfası" \
+              --notes "Telefonda açılan, internetsiz çalışan deneme sayfası. main'e her gönderimde yeniden yapılır; sayfanın altında hangi sürümden yapıldığı yazar."
+          fi
+          gh release upload deneme-sayfasi out/deneme/mozaik.html --clobber

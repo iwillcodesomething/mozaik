@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mozaik: beyni dene</title>
+<style>
+  :root { --bg:#fafaf8; --fg:#1d1d1b; --muted:#6b6b66; --line:#d9d8d2; --card:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151514; --fg:#ecebe6; --muted:#a3a29b; --line:#3a3936; --card:#1e1e1c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background:var(--bg); color:var(--fg); }
+  header { padding:18px 16px 6px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:14px; }
+  main { padding:8px 12px 40px; max-width:820px; margin:0 auto; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; padding:6px 2px 10px; scrollbar-width:none; }
+  .tabs button { flex:0 0 auto; border:1px solid var(--line); background:var(--card); color:var(--fg);
+                 border-radius:18px; padding:7px 13px; font-size:14px; }
+  .tabs button.on { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  h2 { font-size:18px; margin:0 0 6px; }
+  p.text { margin:0 0 12px; font-size:15px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px; }
+  .chip { display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:16px;
+          padding:5px 10px; font-size:14px; background:transparent; color:var(--fg); }
+  .chip .dot { width:10px; height:10px; border-radius:50%; }
+  .chip.off { opacity:.4; }
+  svg { width:100%; height:auto; display:block; }
+  .axis { stroke:var(--line); }
+  .tick { fill:var(--muted); font-size:11px; }
+  .lab { fill:var(--muted); font-size:12px; }
+  .notes { margin-top:10px; font-size:14px; color:var(--muted); }
+  .notes div { margin:2px 0; }
+  footer { color:var(--muted); font-size:12px; padding:10px 16px 30px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mozaik: beyni dene</h1>
+  <div class="sub">Bir deney seç, bir bölgeyi "hasarla" ya da bir ilaç ekle, sonucu karşılaştır.
+  Sonuçlar bu sayfa yapılırken simüle edildi; sayfa internetsiz çalışır.</div>
+</header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="card">
+    <h2 id="title"></h2>
+    <p class="text" id="text"></p>
+    <div class="chips" id="chips"></div>
+    <div id="chart"></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</main>
+<footer id="foot"></footer>
+<script>
+const DATA = /*DATA*/null;
+const META = /*META*/null;
+const COLORS = ["#2a6fdb","#d64545","#2f9e6e","#9b59b6","#e08a1e","#17a2b8","#7a6a55","#c2407f"];
+const NS = "http://www.w3.org/2000/svg";
+let cur = 0, hidden = {};
+
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+function draw() {
+  const exp = DATA[cur], ch = exp.chart;
+  const names = Object.keys(ch.variants);
+  const shown = names.filter(n => !hidden[exp.key + n]);
+  const W = 360, H = 250, L = 46, R = 10, T = 12, B = 54;
+  const box = document.getElementById("chart");
+  box.innerHTML = "";
+  const svg = el("svg", {viewBox: `0 0 ${W} ${H}`}, box);
+  let ymax = 0, ymin = 0;
+  for (const n of shown) for (const v of ch.variants[n].y) if (v !== null && isFinite(v)) {
+    ymax = Math.max(ymax, v); ymin = Math.min(ymin, v); }
+  ymax = niceMax(ymax);
+  const X = ch.x.length, pw = W - L - R, ph = H - T - B;
+  const sy = v => T + ph * (1 - (v - ymin) / (ymax - ymin || 1));
+  for (let i = 0; i <= 4; i++) {
+    const v = ymin + (ymax - ymin) * i / 4, y = sy(v);
+    el("line", {x1: L, x2: W - R, y1: y, y2: y, class: "axis", "stroke-width": i ? 0.5 : 1}, svg);
+    el("text", {x: L - 5, y: y + 4, "text-anchor": "end", class: "tick"}, svg,
+       Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2).replace(/\.?0+$/, ""));
+  }
+  const every = Math.ceil(X / 8);
+  if (ch.kind === "line") {
+    const sx = i => L + (X === 1 ? pw / 2 : pw * i / (X - 1));
+    ch.x.forEach((lab, i) => { if (i % every === 0 || i === X - 1)
+      el("text", {x: sx(i), y: H - B + 16, "text-anchor": "middle", class: "tick"}, svg, lab); });
+    names.forEach((n, k) => {
+      if (hidden[exp.key + n]) return;
+      const ys = ch.variants[n].y;
+      let d = "";
+      ys.forEach((v, i) => { if (v === null || !isFinite(v)) return;
+        d += (d ? "L" : "M") + sx(i).toFixed(1) + "," + sy(v).toFixed(1); });
+      el("path", {d, fill: "none", stroke: COLORS[k % COLORS.length], "stroke-width": 2}, svg);
+      if (X <= 24) ys.forEach((v, i) => { if (v !== null && isFinite(v))
+        el("circle", {cx: sx(i), cy: sy(v), r: 2.6, fill: COLORS[k % COLORS.length]}, svg); });
+    });
+  } else {
+    const gw = pw / X, bw = Math.min(28, gw * 0.8 / Math.max(1, shown.length));
+    ch.x.forEach((lab, i) => {
+      el("text", {x: L + gw * (i + 0.5), y: H - B + 16, "text-anchor": "middle", class: "tick"}, svg, lab);
+      let j = 0;
+      names.forEach((n, k) => {
+        if (hidden[exp.key + n]) return;
+        const v = ch.variants[n].y[i];
+        const x0 = L + gw * (i + 0.5) - bw * shown.length / 2 + bw * j++;
+        el("rect", {x: x0, y: sy(Math.max(v, 0)), width: bw - 2,
+                    height: Math.abs(sy(v) - sy(0)), fill: COLORS[k % COLORS.length], rx: 2}, svg);
+      });
+    });
+  }
+  el("text", {x: L + pw / 2, y: H - 14, "text-anchor": "middle", class: "lab"}, svg, ch.xlabel);
+  el("text", {x: 12, y: T + ph / 2, "text-anchor": "middle", class: "lab",
+              transform: `rotate(-90 12 ${T + ph / 2})`}, svg, ch.ylabel);
+  const notes = document.getElementById("notes");
+  notes.innerHTML = "";
+  names.forEach(n => { const v = ch.variants[n]; if (v.note && !hidden[exp.key + n]) {
+    const d = document.createElement("div"); d.textContent = n + ": " + v.note; notes.appendChild(d); } });
+}
+function show(i) {
+  cur = i;
+  const exp = DATA[i];
+  document.querySelectorAll(".tabs button").forEach((b, k) => b.classList.toggle("on", k === i));
+  document.getElementById("title").textContent = exp.title;
+  document.getElementById("text").textContent = exp.text;
+  const chips = document.getElementById("chips");
+  chips.innerHTML = "";
+  Object.keys(exp.chart.variants).forEach((n, k) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (hidden[exp.key + n] ? " off" : "");
+    b.innerHTML = `<span class="dot" style="background:${COLORS[k % COLORS.length]}"></span>`;
+    b.appendChild(document.createTextNode(n));
+    b.onclick = () => { hidden[exp.key + n] = !hidden[exp.key + n];
+      b.classList.toggle("off"); draw(); };
+    chips.appendChild(b);
+  });
+  draw();
+}
+const tabs = document.getElementById("tabs");
+DATA.forEach((e, i) => { const b = document.createElement("button");
+  b.textContent = e.title; b.onclick = () => show(i); tabs.appendChild(b); });
+document.getElementById("foot").textContent =
+  `Mozaik · ${META.built}` + (META.commit ? ` · ${META.commit}` : "") +
+  " · Bilinen bulgular ve doğruluk tablosu: docs/DOGRULUK.md";
+show(0);
+</script>
+</body>
+</html>
