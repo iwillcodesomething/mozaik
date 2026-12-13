@@ -36,6 +36,9 @@ N_ACT = 2         # action channels
 N_STIM = 4        # stimulus channels
 N_BINS = 24       # time-cell bins per stimulus (50 ms each)
 BIN_MS = 50
+RELAX_MS = 120_000.0  # corticostriatal weights drift back over ~2 minutes (synaptic homeostasis)
+DA_DEADZONE = 0.0   # a dead zone eats small dips but not bursts, so learning drifts upward
+NE_TONIC_HZ = 2.0   # locus coeruleus tonic firing (Aston-Jones & Bloom 1981)
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
 import json
@@ -123,7 +126,7 @@ class Skeleton:
         first = self.time_chains[k][0]
         self.pop(f"HPC_time_{k}").ext[first] += strength
 
-    def reward(self, amount=1.0, strength=14.0):
+    def reward(self, amount=1.0, strength=5.0):
         self.pop("LH").ext += strength * amount
 
     def shock(self, strength=10.0):
@@ -140,6 +143,10 @@ class Skeleton:
     def dopamine_rate(self):
         return float(self.net.da_level)
 
+    def freezing(self):
+        """Fear readout: central amygdala output (drives PAG freezing)."""
+        return float(self.pop("CeA").rate.mean())
+
     def step(self, ms=1):
         for _ in range(ms):
             self.net.step()
@@ -149,8 +156,8 @@ def _chain_masks(n_per, n_bins):
     return [np.arange(b * n_per, (b + 1) * n_per) for b in range(n_bins)]
 
 
-def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
-                   lr_value=4e-4, overrides=None) -> Skeleton:
+def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=4e-5,
+                   lr_value=3e-5, lr_fear=4e-6, overrides=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     net = Network(seed=seed)
@@ -178,18 +185,21 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
           reference="katman 6 kortikotalamik geri bildirim")
         C(f"CTX_sens_{k}", "PFC", p=0.06, w=0.05, delay=5,
           reference="duyu -> asosiyasyon -> prefrontal (Felleman & Van Essen 1991)")
-        C(f"CTX_sens_{k}", "BLA", p=0.05, w=0.04, delay=8,
-          reference="duyu korteksi -> lateral amigdala (LeDoux 2000)")
-        C(f"TH_sens_{k}", "BLA", p=0.05, w=0.03, delay=4,
-          reference="talamus -> lateral amigdala, kısa yol (LeDoux 2000)")
+        C(f"CTX_sens_{k}", "BLA", p=0.1, w=0.01, delay=8, plastic="d1", modulator="ne",
+          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0,
+          reference="duyu korteksi -> lateral amigdala; şokla gelen noradrenalin öğrenmeyi açar "
+                    "(LeDoux 2000; Johansen 2014)")
+        C(f"TH_sens_{k}", "BLA", p=0.1, w=0.01, delay=4, plastic="d1", modulator="ne",
+          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0,
+          reference="talamus -> lateral amigdala, kısa yol (LeDoux 2000; Johansen 2014)")
         C(f"CTX_sens_{k}", "CB_GrC", p=0.03, w=0.04, delay=6,
           reference="korteks -> pons -> yosunsu lif -> granül (Schmahmann 1997)")
         for a in range(N_ACT):
             C(f"CTX_sens_{k}", f"STR_D1_{a}", p=0.25, w=0.035, delay=4, nmda_ratio=0.3,
-              plastic="d1", lr=lr_dorsal,
+              plastic="d1", lr=lr_dorsal, relax_tau=RELAX_MS,
               reference="kortikostriatal, D1 MSN; dopaminle STDP (Shen 2008; Reynolds 2001)")
             C(f"CTX_sens_{k}", f"STR_D2_{a}", p=0.25, w=0.035, delay=4, nmda_ratio=0.3,
-              plastic="d2", lr=lr_dorsal,
+              plastic="d2", lr=lr_dorsal, relax_tau=RELAX_MS,
               reference="kortikostriatal, D2 MSN; dopamin LTD/LTP tersi (Shen 2008)")
         C(f"CTX_sens_{k}", "STR_FSI", p=0.1, w=0.03, delay=4,
           reference="korteks -> striatal FSI (Mallet 2005)")
@@ -199,7 +209,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
       reference="yinelemeli katman 2/3 bağlantıları")
     C("PFC", "PFC_FS", p=0.1, w=0.03, delay=1, reference="yerel")
     C("PFC_FS", "PFC", p=0.3, w=0.06, syn="gaba_a", delay=1, reference="yerel PV")
-    C("PFC", "VS", p=0.05, w=0.03, delay=4, reference="mPFC/OFC -> akumbens (Haber 2003)")
+    C("PFC", "VS", p=0.05, w=0.01, delay=4, reference="mPFC/OFC -> akumbens (Haber 2003)")
     C("PFC", "rIFG", p=0.05, w=0.02, delay=3, reference="prefrontal içi")
     C("PFC", "BLA", p=0.03, w=0.02, delay=6, reference="mPFC -> BLA")
     C("PFC", "LC", p=0.02, w=0.02, delay=8, reference="mPFC/ACC -> LC (Aston-Jones & Cohen 2005)")
@@ -233,7 +243,9 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
         C(f"M1_{a}", f"M1_{a}", p=0.1, w=0.012, delay=2, reference="yerel yineleme")
         C(f"M1_{a}", "M1_FS", p=0.2, w=0.04, delay=1, reference="yerel")
         C("M1_FS", f"M1_{a}", p=0.4, w=0.08, syn="gaba_a", delay=1, reference="yerel PV, kanallar arası rekabet")
-        C(f"M1_{a}", f"STR_D1_{a}", p=0.05, w=0.005, delay=4, reference="M1 -> putamen")
+        C(f"M1_{a}", f"STR_D1_{a}", p=0.2, w=0.03, delay=4,
+          reference="M1 -> putamen, somatotopik; hareket kopyası (Alexander 1986; Kincaid 1998)")
+        C(f"M1_{a}", f"STR_D2_{a}", p=0.2, w=0.03, delay=4, reference="M1 -> putamen (D2 MSN'lere de)")
         C(f"TH_mot_{a}", "M1_FS", p=0.2, w=0.03, delay=3, reference="talamus -> korteks ileri besleme inhibisyonu")
         C(f"TH_mot_{a}", f"STR_D1_{a}", p=0.2, w=0.02, delay=3,
           reference="talamostriatal (CM/Pf -> striatum; Smith 2004)")
@@ -263,11 +275,13 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
         C(f"HPC_time_{k}", f"HPC_time_{k}", p=1.0, w=0.09, delay=BIN_MS, topographic=topo,
           reference="hipokampal zaman hücreleri dizisi (MacDonald ve ark. 2011)")
         C(f"CTX_sens_{k}", "HPC_CA3", p=0.03, w=0.03, delay=8, reference="korteks -> entorinal -> CA3")
-        C(f"HPC_time_{k}", "VS", p=0.15, w=0.008, delay=4, nmda_ratio=0.3, plastic="d1", lr=lr_value, w_max=0.08,
-          reference="ventral hipokampus -> akumbens; dopaminle öğrenme (Britt 2012)")
+        C(f"HPC_time_{k}", "VS", p=0.15, w=0.008, delay=4, nmda_ratio=0.3, plastic="d1", lr=lr_value, w_max=0.025,
+          elig_rule="pre", tau_elig=300.0,
+          reference="ventral hipokampus -> akumbens; dopaminle öğrenme (Britt 2012); "
+                    "basitleştirme: uygunluk izi yalnız presinaptik etkinlikten (Frémaux 2013 TD kuralı)")
         C(f"HPC_time_{k}", "BLA", p=0.02, w=0.02, delay=6, reference="ventral CA1 -> BLA")
     C("HPC_CA3", "HPC_CA3", p=0.05, w=0.02, delay=3, reference="CA3 yinelemeli")
-    C("HPC_CA3", "VS", p=0.03, w=0.02, delay=5, reference="hipokampus -> akumbens")
+    C("HPC_CA3", "VS", p=0.03, w=0.008, delay=5, reference="hipokampus -> akumbens")
     C("HPC_CA3", "PFC", p=0.02, w=0.02, delay=6, reference="hipokampus -> mPFC")
     C("BF", "HPC_CA3", p=0.05, w=0.01, delay=5, reference="medial septum -> hipokampus")
 
@@ -276,8 +290,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
       reference="akumbens -> ventral pallidum (Zahm 1989)")
     C("VP", "VTA_DA", p=0.3, w=0.035, syn="gaba_a", delay=2,
       reference="ventral pallidum -> VTA, tonik inhibisyon (Floresco 2003)")
-    C("VS", "VTA_DA", p=0.3, w=0.012, syn="gaba_b", delay=5,
-      reference="striozomal MSN -> dopamin nöronu, yavaş GABA-B (Fujiyama 2011; Joel, Niv & Ruppin 2002)")
+    C("VS", "VTA_DA", p=0.3, w=0.0045, syn="gaba_b", delay=60,
+      reference="striozomal MSN -> dopamin nöronu, yavaş GABA-B; 60 ms gecikme GABA-B yanıtının yavaş yükselişini temsil eder (Fujiyama 2011; Joel, Niv & Ruppin 2002)")
     C("LH", "VTA_DA", p=0.3, w=0.08, delay=3,
       reference="lateral hipotalamus -> VTA, ödül (Nieh 2016)")
     C("PPN", "VTA_DA", p=0.1, w=0.02, delay=3, reference="PPN -> VTA (Okada 2009)")
@@ -289,7 +303,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
 
     # --- amygdala, hypothalamus, brainstem ---
     C("BLA", "CeA", p=0.2, w=0.05, delay=3, reference="BLA -> CeA (Pare 2004)")
-    C("BLA", "VS", p=0.05, w=0.02, delay=4, reference="BLA -> akumbens (Ambroggi 2008)")
+    C("BLA", "VS", p=0.05, w=0.01, delay=4, reference="BLA -> akumbens (Ambroggi 2008)")
     C("BLA", "PFC", p=0.02, w=0.02, delay=6, reference="BLA -> mPFC")
     C("CeA", "LC", p=0.2, w=0.04, syn="ampa", delay=5, reference="CeA -> LC, CRF (Valentino 2008)")
     C("CeA", "PVN", p=0.2, w=0.04, delay=5, reference="CeA -> BNST -> PVN (Herman 2005)")
@@ -306,9 +320,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
     C("CB_DCN", "IO", p=0.2, w=0.03, syn="gaba_a", delay=4, reference="DCN -> alt zeytin (nükleoolivar)")
 
     net.finalize()
-    net.da_pop = net.pops["VTA_DA"]
+    net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE)
+    # only strong locus coeruleus bursts (as after a shock, not the brief
+    # orienting response to any new tone) open amygdala plasticity
+    net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=11.0)
     net.da_gain = da_gain
-    net.da_tonic = DA_TONIC_HZ
     net.reset()
     sk = Skeleton(net, scale, chains)
     for name in lesion:

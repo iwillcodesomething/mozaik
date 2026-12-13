@@ -100,12 +100,20 @@ class Projection:
     global synapse arrays; ``idx`` gives this projection's synapses there."""
 
     def __init__(self, pre, post, p=0.1, w=0.05, syn="ampa", delay=2, nmda_ratio=0.0,
-                 plastic=None, lr=0.0, w_max=0.0, topographic=None, reference="", name=""):
+                 plastic=None, lr=0.0, w_max=0.0, topographic=None, reference="", name="",
+                 elig_rule="stdp", tau_elig=1000.0, modulator="da", relax_tau=0.0):
         self.pre, self.post = pre, post
         self.p, self.w, self.syn, self.delay = p, w, syn, int(delay)
         self.nmda_ratio, self.plastic, self.lr = nmda_ratio, plastic, lr
         self.w_max = w_max or 3.0 * w
         self.topographic, self.reference, self.name = topographic, reference, name
+        # "stdp": eligibility from spike timing (pre before post +, post before pre -)
+        # "pre": eligibility from presynaptic activity alone (simplified three-factor rule)
+        self.elig_rule, self.tau_elig = elig_rule, tau_elig
+        self.modulator = modulator
+        # slow return of plastic weights toward their starting value (synaptic
+        # homeostasis); 0 = off
+        self.relax_tau = relax_tau
         self.idx = None
 
     def sample(self, rng):
@@ -114,10 +122,18 @@ class Projection:
             mask = (rng.random((npost, npre)) < self.p) & np.asarray(self.topographic, bool)
             rows, cols = np.nonzero(mask)
         else:
-            nnz = rng.binomial(npost * npre, min(self.p, 1.0))
-            flat = rng.choice(npost * npre, nnz, replace=False) if nnz else np.zeros(0, int)
-            rows, cols = np.divmod(flat, npre)
-        vals = self.w * rng.uniform(0.5, 1.5, len(rows))
+            # fixed in-degree: every target neuron gets the same number of
+            # inputs from this source, so that channels built alike are alike
+            # (random in-degree made one action channel win almost always)
+            k = int(round(min(self.p, 1.0) * npre))
+            if k == 0:
+                k = 1 if rng.random() < self.p * npre else 0
+            if k:
+                cols = np.argsort(rng.random((npost, npre)), axis=1)[:, :k].ravel()
+                rows = np.repeat(np.arange(npost), k)
+            else:
+                rows = cols = np.zeros(0, int)
+        vals = self.w * rng.uniform(0.75, 1.25, len(rows))
         return rows, cols, vals
 
     @property
@@ -133,6 +149,36 @@ class Projection:
         return 0 if self.idx is None else len(self.idx)
 
 
+class Modulator:
+    """A neuromodulator read from its source nucleus: dopamine (VTA/SNc),
+    noradrenaline (locus coeruleus), serotonin (raphe), acetylcholine (basal
+    forebrain). Its phasic signal gates synaptic learning (third factor)."""
+
+    def __init__(self, name, pop, tonic, deadzone=0.3, tau_tonic=10000.0, cap=5.0):
+        self.name, self.pop, self.tonic = name, pop, float(tonic)
+        self.deadzone, self.tau_tonic, self.cap = deadzone, tau_tonic, cap
+        self.gain, self.offset = 1.0, 0.0
+        self.reset()
+
+    def reset(self):
+        self.level = self.tonic
+        self.baseline = self.tonic
+
+    def update(self, spikes, dt):
+        r = spikes[self.pop.sl].mean() * 1000.0 / dt
+        self.level += (r - self.level) * (dt / 20.0)
+        self.baseline += (r - self.baseline) * (dt / self.tau_tonic)
+
+    def signal(self):
+        """Phasic deviation from the slowly adapting tonic level, in units of
+        that level, with a dead zone for chance fluctuations. ``gain`` scales
+        phasic release (drugs, disease); ``offset`` adds a drug's lasting
+        receptor stimulation (+, agonist) or block (-, antagonist)."""
+        x = (self.level - self.baseline) / self.tonic
+        x = np.sign(x) * min(max(abs(x) - self.deadzone, 0.0), self.cap)
+        return self.gain * x + self.offset
+
+
 class Network:
     def __init__(self, seed=0, dt=1.0):
         self.rng = np.random.default_rng(seed)
@@ -142,20 +188,14 @@ class Network:
         self._pending = []
         self.N = 0
         self.t = 0
-        self.da_pop: Optional[Population] = None
-        self.da_tonic = 1.0
-        self.da_level = 0.0
-        self.da_gain = 1.0        # drug/disease scaling of released dopamine
-        self.da_offset = 0.0      # lasting receptor stimulation (+) or block (-) by a drug
-        self.da_deadzone = 0.3
-        self.tau_tonic = 10000.0  # ms; tonic level adapts slowly (Grace 1991)
-        self.da_baseline = 1.0
+        self.modulators: Dict[str, Modulator] = {}
         self.consolidate_every = 10
         self.tau_elig = 1000.0
         self.a_plus, self.a_minus = 1.0, 1.05
         self.recorders: Dict[str, list] = {}
         self.finalized = False
         self.refractory = 2.0      # ms
+        self.pre_lag = 100         # ms, see _pre_rule_due
         self.plasticity = True     # switch learning off (e.g. while setting baseline rates)
 
     # ------------------------------------------------------------------ build
@@ -209,12 +249,23 @@ class Network:
         sign = np.array([{"d1": 1.0, "d2": -1.0, "hebb": 1.0}.get(pr.plastic, 0.0) for pr in self.projs] + [0.0])
         hebb = np.array([pr.plastic == "hebb" for pr in self.projs] + [False])
         wmax = np.array([pr.w_max for pr in self.projs] + [0.0])
+        prerule = np.array([pr.elig_rule == "pre" for pr in self.projs] + [False])
+        tau_e = np.array([pr.tau_elig for pr in self.projs] + [1000.0])
+        relax = np.array([self.consolidate_every / pr.relax_tau if pr.relax_tau else 0.0
+                          for pr in self.projs] + [0.0])
+        self.mod_names = sorted({pr.modulator for pr in self.projs if pr.plastic})
+        modi = np.array([self.mod_names.index(pr.modulator) if pr.plastic else 0 for pr in self.projs] + [0])
         plast = np.flatnonzero(sign[self.sproj] != 0.0)
         self.pl = plast                                   # indices into synapse arrays
         self.pl_lr = lr[self.sproj[plast]] * sign[self.sproj[plast]]
         self.pl_hebb = hebb[self.sproj[plast]]
         self.pl_wmax = wmax[self.sproj[plast]]
         self.pl_pre, self.pl_post = self.spre[plast], self.spost[plast]
+        self.pl_prerule = prerule[self.sproj[plast]]
+        self.pl_mod = modi[self.sproj[plast]]
+        self.pl_relax = relax[self.sproj[plast]]
+        self.pl_w0 = self.sw[plast].copy()
+        self.pl_decay = np.exp(-self.consolidate_every / tau_e[self.sproj[plast]])
         self.elig = np.zeros(len(plast))
         o = np.argsort(self.pl_post, kind="stable")
         self.pl_by_post, self.pl_post_ptr = o, np.searchsorted(self.pl_post[o], np.arange(N + 1))
@@ -233,9 +284,10 @@ class Network:
         self.trace = np.zeros(N)
         self.rate = np.zeros(N)
         self.refr = np.zeros(N)
+        self._pre_hist = [None] * self.pre_lag
         self.elig[:] = 0.0
-        self.da_level = self.da_tonic
-        self.da_baseline = self.da_tonic
+        for m in self.modulators.values():
+            m.reset()
 
     # ---------------------------------------------------------------- dynamics
     def step(self):
@@ -276,14 +328,14 @@ class Network:
         self.rate += (s * (1000.0 / dt) - self.rate) * (dt / 50.0)
         self.ext[:] = 0.0
         fired = np.flatnonzero(s)
+        if len(self.pl) and self.plasticity:
+            self._pre_rule_due()
         if len(fired):
             self._deliver(fired)
             if len(self.pl) and self.plasticity:
                 self._stdp(fired)
-        if self.da_pop is not None:
-            r = s[self.da_pop.sl].mean() * 1000.0 / dt
-            self.da_level += (r - self.da_level) * (dt / 20.0)
-            self.da_baseline += (r - self.da_baseline) * (dt / self.tau_tonic)
+        for m in self.modulators.values():
+            m.update(s, dt)
         if len(self.pl) and self.plasticity and self.t % self.consolidate_every == 0:
             self._consolidate()
         for name, rec in self.recorders.items():
@@ -323,37 +375,58 @@ class Network:
             flat = (slot * len(SYN_TYPES) + SYN_ID["nmda"]) * self.N + self.spost[nk]
             np.add.at(self.buf.reshape(-1), flat, self.sw[nk] * self.snmda[nk])
 
+    def _pre_rule_due(self):
+        """Presynaptic-rule eligibility arrives ``pre_lag`` ms after the
+        spike, so a synapse is credited for dopamine that follows its
+        activity, not for the dopamine change its own activity causes
+        (a temporal-difference ordering; Frémaux & Gerstner 2016)."""
+        slot = self.t % self.pre_lag
+        kk = self._pre_hist[slot]
+        if kk is not None:
+            self.elig[kk] += 1.0
+            self._pre_hist[slot] = None
+
     def _stdp(self, fired):
         # post spike: potentiation from presynaptic traces
         kk = self.pl_by_post[self._syn_of(self.pl_post_ptr, fired)]
         if len(kk):
+            kk = kk[~self.pl_prerule[kk]]
             self.elig[kk] += self.a_plus * self.trace[self.pl_pre[kk]]
-        # pre spike: depression from postsynaptic traces
+        # pre spike: depression from postsynaptic traces ("pre" rule: +1)
         kk = self._syn_of(self.pl_pre_ptr, fired)
         if len(kk):
-            self.elig[kk] -= self.a_minus * self.trace[self.pl_post[kk]]
+            pr = self.pl_prerule[kk]
+            if pr.any():
+                self._pre_hist[self.t % self.pre_lag] = kk[pr]
+            k2 = kk[~pr]
+            self.elig[k2] -= self.a_minus * self.trace[self.pl_post[k2]]
 
     def _consolidate(self):
         every = self.consolidate_every
-        da = self.dopamine()
-        mod = np.where(self.pl_hebb, 1.0, da)
-        w = self.sw[self.pl] + self.pl_lr * mod * self.elig * every
+        sig = np.array([self.modulators[n].signal() if n in self.modulators else 0.0
+                        for n in self.mod_names])
+        mod = np.where(self.pl_hebb, 1.0, sig[self.pl_mod])
+        w = self.sw[self.pl]
+        w = w + self.pl_lr * mod * self.elig * every + self.pl_relax * (self.pl_w0 - w)
         np.clip(w, 0.0, self.pl_wmax, out=w)
         self.sw[self.pl] = w
-        self.elig *= np.exp(-every / self.tau_elig)
+        self.elig *= self.pl_decay
 
     def dopamine(self):
-        """Phasic dopamine signal seen by striatal receptors: deviation of
-        the dopamine population rate from its slowly adapting tonic level,
-        in units of that level, with a small dead zone for chance
-        fluctuations. ``da_gain`` scales phasic release (drugs, disease) and
-        ``da_offset`` adds a drug's lasting receptor stimulation (positive,
-        e.g. L-DOPA or an agonist) or block (negative, an antagonist)."""
-        if self.da_pop is None:
-            return 0.0
-        x = (self.da_level - self.da_baseline) / max(self.da_baseline, 0.5)
-        x = np.sign(x) * max(abs(x) - self.da_deadzone, 0.0)
-        return self.da_gain * x + self.da_offset
+        """Phasic dopamine signal (see Modulator.signal)."""
+        m = self.modulators.get("da")
+        return 0.0 if m is None else m.signal()
+
+    def add_modulator(self, name, pop, tonic, **kw):
+        self.modulators[name] = Modulator(name, self.pops[pop], tonic, **kw)
+        return self.modulators[name]
+
+    # dopamine shortcuts used by tasks, drugs and the page
+    da_gain = property(lambda self: self.modulators["da"].gain,
+                       lambda self, v: setattr(self.modulators["da"], "gain", v))
+    da_offset = property(lambda self: self.modulators["da"].offset,
+                         lambda self, v: setattr(self.modulators["da"], "offset", v))
+    da_level = property(lambda self: self.modulators["da"].level if "da" in self.modulators else 0.0)
 
     def run(self, ms, inputs=None):
         """inputs: dict pop -> current (scalar or array) applied every step."""

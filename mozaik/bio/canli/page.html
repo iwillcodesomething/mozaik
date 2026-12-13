@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mozaik: canlı beyin</title>
+<style>
+  :root { --bg:#fafaf8; --fg:#1d1d1b; --muted:#6b6b66; --line:#d9d8d2; --card:#fff; --acc:#2f6fd6; --hot:#d2462f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --fg:#ecebe6; --muted:#a3a29b; --line:#3a3936; --card:#1e1e1c; --acc:#7aa7f0; --hot:#f08a6c; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:14px 14px 4px; } h1 { font-size:21px; margin:0 0 2px; } .sub { color:var(--muted); font-size:13px; }
+  main { padding:6px 10px 40px; max-width:900px; margin:0 auto; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; padding:6px 0 8px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:16px; padding:6px 12px; font-size:14px; }
+  button.on { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+  button.act { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; margin:8px 0; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .muted { color:var(--muted); font-size:13px; } .big { font-size:20px; font-weight:600; }
+  canvas { width:100%; display:block; }
+  select, input[type=range] { font:inherit; }
+  .stat { display:inline-block; min-width:44%; margin:2px 0; }
+  #loading { padding:30px; text-align:center; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mozaik: canlı beyin</h1>
+  <div class="sub">Bu sayfadaki beyin şu an telefonunda çalışıyor: <span id="nN"></span> ateşleyen nöron, <span id="nS"></span> sinaps, 11 ana bölge. Her nokta bir nöronun ateşlemesi.</div>
+</header>
+<main>
+<div id="loading">Beyin kuruluyor…</div>
+<div id="app" style="display:none">
+  <div class="tabs" id="tabs">
+    <button data-m="bandit" class="on">İki makine</button>
+    <button data-m="fear">Korku koşullanması</button>
+    <button data-m="free">Serbest</button>
+  </div>
+  <div class="card" id="taskcard"></div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="row"><button id="play" class="act">Durdur</button>
+        <select id="speed"><option value="0.25">0,25×</option><option value="1" selected>gerçek zaman</option><option value="4">4×</option><option value="16">16×</option></select></div>
+      <div class="muted">beyin saati: <span id="clock">0</span> sn</div>
+    </div>
+    <canvas id="raster" height="560"></canvas>
+    <div class="muted">Son 2 saniye. Satırlar bölgeler; her bölgeden birkaç nöron gösteriliyor.</div>
+  </div>
+  <div class="card">
+    <div class="muted">Dopamin (VTA nöronlarının ortalama ateşleme hızı, Hz)</div>
+    <canvas id="da" height="90"></canvas>
+  </div>
+  <div class="card">
+    <div class="row"><span class="muted">Hasar ver:</span><select id="lesion"><option value="">yok</option></select></div>
+    <div class="row" style="margin-top:6px"><span class="muted">Dopamin salınımı:</span><input type="range" id="dagain" min="0" max="2" step="0.1" value="1"><span id="dagainv">%100</span></div>
+    <div class="row" style="margin-top:6px"><button id="reset">Beyni sıfırla (öğrendiklerini unutur)</button></div>
+  </div>
+  <div class="card muted">Dürüst not: bu, beynin en temel iskeleti. Her model nöron gerçekte milyonlarca nöronu temsil ediyor; bölgeler arası bağlantılar bilinen yollara göre elle kuruldu. Ne öğrendiği, ne öğrenemediği docs/BIYOLOJIK.md'de yazılı. Sürüm: <span id="built"></span></div>
+</div>
+</main>
+<script>
+const D = /*__DATA__*/null;
+// ---------------------------------------------------------------- engine
+let N, S, POST, W, DEL, PROJ, PREPTR, STYPE, SNMDA, NT = 4, DMAX;
+let V, U, A, B, C, Dd, BIAS, NOISE, G, BUF, REFR, TRACE, RATE, EXT, LES, SPK;
+let PL, PLLR, PLHEBB, PLWMAX, PLPRE, PLDEC, PLMOD, PLRELAX, PLW0, ELIG, PLPOST, PLBYPOST, PLPOSTPTR, PLPREPTR, PLPREIDX;
+let preHist, MODS, modNames, t = 0, W0all;
+const pop = {};
+// fast noise: a table of standard normal values read with an integer generator
+let seed = 12345 | 0;
+const GT = new Float32Array(1 << 16);
+for (let i = 0; i < GT.length; i += 2) { const u = (i + 1) / (GT.length + 2), v = ((i * 7919) % GT.length + 0.5) / GT.length;
+  const r = Math.sqrt(-2 * Math.log(u)); GT[i] = r * Math.cos(2 * Math.PI * v); GT[i + 1] = r * Math.sin(2 * Math.PI * v); }
+function randn() { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return GT[seed >>> 16]; }
+function rnd() { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; }
+// magnesium block of NMDA receptors, tabulated over -120..40 mV (0.1 mV steps)
+const MG = new Float64Array(1601); for (let k = 0; k < 1601; k++) { const v = -120 + k * 0.1; MG[k] = 1 / (1 + Math.exp(-0.062 * v) / 3.57); }
+async function unpack() {
+  const bin = Uint8Array.from(atob(D.blob), c => c.charCodeAt(0));
+  const ds = new DecompressionStream("gzip");
+  const buf = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
+  N = D.N; S = D.S; let o = 0;
+  const take = (T, n, bytes) => { const a = new T(buf.slice(o, o + n * bytes)); o += n * bytes; return a; };
+  POST = take(Uint16Array, S, 2); W = take(Float32Array, S, 4); DEL = take(Uint8Array, S, 1);
+  PROJ = take(Uint16Array, S, 2); PREPTR = take(Uint32Array, N + 1, 4);
+  W0all = new Float32Array(W);
+}
+function setup() {
+  V = new Float64Array(N); U = new Float64Array(N); A = new Float64Array(N); B = new Float64Array(N);
+  C = new Float64Array(N); Dd = new Float64Array(N); BIAS = new Float64Array(N); NOISE = new Float64Array(N);
+  for (const p of D.pops) { pop[p.name] = p; for (let i = p.offset; i < p.offset + p.n; i++) {
+    A[i] = p.abcd[0]; B[i] = p.abcd[1]; C[i] = p.abcd[2]; Dd[i] = p.abcd[3]; BIAS[i] = p.bias; NOISE[i] = p.noise; } }
+  const synId = {}; D.syn_types.forEach((s, i) => synId[s] = i);
+  STYPE = new Uint8Array(D.projs.length); SNMDA = new Float32Array(D.projs.length);
+  D.projs.forEach((p, k) => { STYPE[k] = synId[p.syn]; SNMDA[k] = p.nmda; });
+  DMAX = 0; for (let k = 0; k < S; k++) if (DEL[k] > DMAX) DMAX = DEL[k]; DMAX += 1;
+  G = new Float64Array(NT * N); BUF = new Float32Array(DMAX * NT * N);
+  REFR = new Float32Array(N); TRACE = new Float64Array(N); RATE = new Float64Array(N); EXT = new Float64Array(N);
+  LES = new Uint8Array(N); SPK = new Uint8Array(N);
+  // plasticity
+  modNames = [...new Set(D.projs.filter(p => p.plastic).map(p => p.mod))].sort();
+  const pl = []; for (let k = 0; k < S; k++) if (D.projs[PROJ[k]].plastic) pl.push(k);
+  const L = pl.length; PL = Int32Array.from(pl);
+  PLLR = new Float64Array(L); PLHEBB = new Uint8Array(L); PLWMAX = new Float64Array(L); PLPRE = new Uint8Array(L);
+  PLDEC = new Float64Array(L); PLMOD = new Uint8Array(L); PLRELAX = new Float64Array(L); PLW0 = new Float64Array(L);
+  ELIG = new Float64Array(L); PLPOST = new Int32Array(L); PLPREIDX = new Int32Array(L);
+  const preOf = new Int32Array(S); for (let i = 0; i < N; i++) for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) preOf[k] = i;
+  for (let j = 0; j < L; j++) { const k = PL[j], p = D.projs[PROJ[k]];
+    const sign = p.plastic === "d2" ? -1 : 1; PLLR[j] = p.lr * sign; PLHEBB[j] = p.plastic === "hebb" ? 1 : 0;
+    PLWMAX[j] = p.wmax; PLPRE[j] = p.rule === "pre" ? 1 : 0; PLDEC[j] = Math.exp(-D.every / p.tau_e);
+    PLMOD[j] = Math.max(0, modNames.indexOf(p.mod)); PLRELAX[j] = p.relax ? D.every / p.relax : 0; PLW0[j] = W[k];
+    PLPOST[j] = POST[k]; PLPREIDX[j] = preOf[k]; }
+  PLPREPTR = new Int32Array(N + 1); for (let j = 0; j < L; j++) PLPREPTR[PLPREIDX[j] + 1]++;
+  for (let i = 0; i < N; i++) PLPREPTR[i + 1] += PLPREPTR[i];
+  PLBYPOST = Int32Array.from([...Array(L).keys()].sort((x, y) => PLPOST[x] - PLPOST[y] || x - y));
+  PLPOSTPTR = new Int32Array(N + 1); for (let j = 0; j < L; j++) PLPOSTPTR[PLPOST[j] + 1]++;
+  for (let i = 0; i < N; i++) PLPOSTPTR[i + 1] += PLPOSTPTR[i];
+  MODS = {}; for (const [k, m] of Object.entries(D.mods)) MODS[k] = { ...m, p: pop[m.pop], level: m.tonic, baseline: m.tonic, gain: 1, offset: 0 };
+  resetState();
+}
+function resetState() {
+  for (let i = 0; i < N; i++) { V[i] = C[i] + 10 * rnd(); U[i] = B[i] * V[i]; }
+  G.fill(0); BUF.fill(0); REFR.fill(0); TRACE.fill(0); RATE.fill(0); EXT.fill(0); ELIG.fill(0);
+  preHist = new Array(D.pre_lag).fill(null);
+  for (const m of Object.values(MODS)) { m.level = m.tonic; m.baseline = m.tonic; }
+}
+function forgetAll() { W.set(W0all); resetState(); }
+const DEC = D ? D.syn_types.map(s => Math.exp(-1 / ({ ampa: 5, nmda: 100, gaba_a: 10, gaba_b: 150 })[s])) : [];
+const TRD = Math.exp(-1 / 20);
+function signal(m) { let x = (m.level - m.baseline) / m.tonic; const s = Math.sign(x);
+  x = Math.min(Math.max(Math.abs(x) - m.deadzone, 0), m.cap); return m.gain * s * x + m.offset; }
+const fired = new Int32Array(100000);
+function step() {
+  const slot = t % DMAX, base = slot * NT * N;
+  for (let q = 0; q < NT * N; q++) { G[q] += BUF[base + q]; BUF[base + q] = 0; }
+  let nf = 0;
+  for (let i = 0; i < N; i++) {
+    let v = V[i];
+    let I = BIAS[i] + EXT[i] + NOISE[i] * randn();
+    let mk = ((v + 120) * 10) | 0; if (mk < 0) mk = 0; else if (mk > 1600) mk = 1600;
+    const mg = MG[mk];
+    let gE = G[i] + G[N + i] * mg, gI = G[2 * N + i] + G[3 * N + i];
+    let Isyn = gI * -80, Gt = gE + gI;
+    if (LES[i] || REFR[i] > 0) { I = -50; Isyn = 0; Gt = 0; }
+    const u = U[i];
+    for (let h = 0; h < 2; h++) { v = (v + 0.5 * (0.04 * v * v + 5 * v + 140 - u + I + Isyn)) / (1 + 0.5 * Gt); if (v > 35) v = 35; }
+    let un = u + A[i] * (B[i] * v - u);
+    REFR[i] -= 1;
+    if (v >= 30) { v = C[i]; un += Dd[i]; SPK[i] = 1; fired[nf++] = i; REFR[i] = D.refractory; TRACE[i] = TRACE[i] * TRD + 1; }
+    else { SPK[i] = 0; TRACE[i] *= TRD; }
+    V[i] = v; U[i] = un;
+    RATE[i] += (SPK[i] * 1000 - RATE[i]) / 50; EXT[i] = 0;
+    for (let k = 0; k < NT; k++) G[k * N + i] *= DEC[k];
+  }
+  const plOn = PL.length > 0;
+  if (plOn) { const ls = t % D.pre_lag, kk = preHist[ls]; if (kk) { for (const j of kk) ELIG[j] += 1; preHist[ls] = null; } }
+  let newPre = null;
+  for (let f = 0; f < nf; f++) {
+    const i = fired[f];
+    for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) {
+      const pj = PROJ[k], sl = (t + DEL[k]) % DMAX, post = POST[k];
+      BUF[(sl * NT + STYPE[pj]) * N + post] += W[k];
+      if (SNMDA[pj] > 0) BUF[(sl * NT + 1) * N + post] += W[k] * SNMDA[pj];
+    }
+    if (plOn) {
+      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (!PLPRE[j]) ELIG[j] += D.a_plus * TRACE[PLPREIDX[j]]; }
+      for (let j = PLPREPTR[i]; j < PLPREPTR[i + 1]; j++) {
+        if (PLPRE[j]) { (newPre || (newPre = [])).push(j); } else ELIG[j] -= D.a_minus * TRACE[PLPOST[j]]; }
+    }
+  }
+  if (newPre) preHist[t % D.pre_lag] = newPre;
+  for (const m of Object.values(MODS)) { let c = 0; for (let i = m.p.offset; i < m.p.offset + m.p.n; i++) c += SPK[i];
+    const r = c / m.p.n * 1000; m.level += (r - m.level) / 20; m.baseline += (r - m.baseline) / m.tau_tonic; }
+  if (plOn && t % D.every === 0) {
+    const sig = modNames.map(n => MODS[n] ? signal(MODS[n]) : 0);
+    for (let j = 0; j < PL.length; j++) { const k = PL[j]; const mod = PLHEBB[j] ? 1 : sig[PLMOD[j]];
+      let w = W[k] + PLLR[j] * mod * ELIG[j] * D.every + PLRELAX[j] * (PLW0[j] - W[k]);
+      W[k] = w < 0 ? 0 : (w > PLWMAX[j] ? PLWMAX[j] : w); ELIG[j] *= PLDEC[j]; }
+  }
+  t++;
+  return nf;
+}
+// ---------------------------------------------------------------- body helpers
+function drive(name, x, from = 0, n = null) { const p = pop[name]; const e = p.offset + (n === null ? p.n : from + n);
+  for (let i = p.offset + from; i < e; i++) EXT[i] += x; }
+const stimulus = (k, s = 6) => drive("TH_sens_" + k, s);
+function startCue(k) { const p = pop["HPC_time_" + k]; drive(p.name, 25, 0, Math.floor(p.n / D.n_bins)); }
+const reward = (a = 1) => drive("LH", 5 * a);
+function shock(s = 10) { drive("BLA", s); drive("PVN", s / 2); drive("LC", s / 2); }
+function count(name) { const p = pop[name]; let c = 0; for (let i = p.offset; i < p.offset + p.n; i++) c += SPK[i]; return c; }
+function meanRate(name) { const p = pop[name]; let c = 0; for (let i = p.offset; i < p.offset + p.n; i++) c += RATE[i]; return c / p.n; }
+// ---------------------------------------------------------------- tasks
+let mode = "bandit";
+const task = {
+  bandit: { phase: "iti", left: 400, probs: [0.8, 0.2], counts: [0, 0], choice: -1, win: false, hist: [], swapEvery: 0 },
+  fear: { phase: "iti", left: 1500, pair: true, cea: 0, n: 0, log: [] },
+  free: { stim: -1, left: 0, rew: 0, shk: 0, stop: 0 },
+};
+function taskStep() {
+  if (mode === "bandit") {
+    const s = task.bandit;
+    if (s.phase === "iti") { if (--s.left <= 0) { s.phase = "decide"; s.left = 300; s.counts = [0, 0]; startCue(0); } }
+    else if (s.phase === "decide") { stimulus(0); }
+    else if (s.phase === "act") { stimulus(0); drive("M1_" + s.choice, 4); drive("TH_mot_" + s.choice, 3); }
+    else if (s.phase === "outcome") { if (s.win) reward(1); }
+  } else if (mode === "fear") {
+    const s = task.fear;
+    if (s.phase === "tone") { stimulus(2); if (s.pair && s.left <= 100) shock(10); }
+  } else {
+    const s = task.free;
+    if (s.left > 0) { s.left--; if (s.stim >= 0) stimulus(s.stim); }
+    if (s.rew > 0) { s.rew--; reward(1); } if (s.shk > 0) { s.shk--; shock(10); } if (s.stop > 0) { s.stop--; drive("rIFG", 12); }
+  }
+}
+function taskAfter() {
+  if (mode === "bandit") {
+    const s = task.bandit;
+    if (s.phase === "decide") { s.counts[0] += count("M1_0"); s.counts[1] += count("M1_1");
+      if (--s.left <= 0) { s.choice = s.counts[0] === s.counts[1] ? (rnd() < 0.5 ? 0 : 1) : (s.counts[0] > s.counts[1] ? 0 : 1);
+        s.phase = "act"; s.left = 200; } }
+    else if (s.phase === "act") { if (--s.left <= 0) { s.win = rnd() < s.probs[s.choice]; s.phase = "outcome"; s.left = 800;
+        s.hist.push({ c: s.choice, r: s.win, best: s.probs[s.choice] >= Math.max(...s.probs) });
+        if (s.swapEvery && s.hist.length % s.swapEvery === 0) s.probs.reverse(); renderTask(); } }
+    else if (s.phase === "outcome") { if (--s.left <= 0) { s.phase = "iti"; s.left = 400; } }
+  } else if (mode === "fear") {
+    const s = task.fear;
+    if (s.phase === "iti") { if (--s.left <= 0) { s.phase = "tone"; s.left = 1000; s.cea = 0; s.n = 0; } }
+    else if (s.phase === "tone") { if (s.left > 100) { s.cea += count("CeA") / pop.CeA.n * 1000; s.n++; }
+      if (--s.left <= 0) { s.log.push({ pair: s.pair, cea: s.cea / Math.max(s.n, 1) }); s.phase = "iti"; s.left = 1500; renderTask(); } }
+  }
+}
+// ---------------------------------------------------------------- ui
+const $ = id => document.getElementById(id);
+function renderTask() {
+  const el = $("taskcard");
+  if (mode === "bandit") {
+    const s = task.bandit, h = s.hist, last = h.slice(-20);
+    const pb = last.length ? Math.round(100 * last.filter(x => x.best).length / last.length) : 0;
+    const rw = h.length ? Math.round(100 * h.filter(x => x.r).length / h.length) : 0;
+    el.innerHTML = `<div class="big">İki slot makinesi</div>
+      <div class="muted">Beyne hep aynı ışık gösteriliyor. Motor korteksteki iki nöron grubundan hangisi daha çok ateşlerse o makine seçilir. A makinesi %${Math.round(s.probs[0]*100)}, B makinesi %${Math.round(s.probs[1]*100)} ödül veriyor; beyin bunu bilmiyor, ödüllerden öğrenmesi gerekiyor.</div>
+      <div style="margin-top:6px"><span class="stat">Deneme: <b>${h.length}</b></span><span class="stat">Son seçim: <b>${h.length ? (h[h.length-1].c ? "B" : "A") + (h[h.length-1].r ? " (ödül)" : " (boş)") : "-"}</b></span>
+      <span class="stat">Son 20'de iyi makine: <b>%${pb}</b></span><span class="stat">Toplam ödül: <b>%${rw}</b></span></div>
+      <div style="font-family:monospace;letter-spacing:1px;margin:4px 0">${h.slice(-40).map(x => `<span style="color:${x.r ? "var(--acc)" : "var(--muted)"}">${x.c ? "B" : "A"}</span>`).join("")}</div>
+      <div class="row"><button id="swap">Makineleri değiştir</button><button id="auto">${s.swapEvery ? "Otomatik değişim: açık" : "Her 40 denemede değiştir"}</button></div>`;
+    $("swap").onclick = () => { s.probs.reverse(); renderTask(); };
+    $("auto").onclick = () => { s.swapEvery = s.swapEvery ? 0 : 40; renderTask(); };
+  } else if (mode === "fear") {
+    const s = task.fear;
+    el.innerHTML = `<div class="big">Korku koşullanması</div>
+      <div class="muted">Bir ses çalınıyor; "ses + şok" seçiliyse sesin sonunda ayağa hafif şok geliyor. Merkezi amigdalanın ses sırasındaki ateşlemesi donma tepkisini gösterir. Şok, locus coeruleus'tan noradrenalin patlaması yaratır ve amigdaladaki ses sinapslarının güçlenmesine izin verir.</div>
+      <div class="row" style="margin:6px 0"><button id="fp" class="${s.pair ? "on" : ""}">Ses + şok</button><button id="fa" class="${s.pair ? "" : "on"}">Yalnız ses</button></div>
+      <div>Son sesler (amigdala Hz): ${s.log.slice(-12).map(x => `<b style="color:${x.pair ? "var(--hot)" : "var(--fg)"}">${x.cea.toFixed(1)}</b>`).join(" · ") || "-"}</div>
+      <div class="muted">Kırmızı: şoklu deneme. Söndürme (sesin zamanla korkutmaması) henüz bu iskelette yok.</div>`;
+    $("fp").onclick = () => { s.pair = true; renderTask(); }; $("fa").onclick = () => { s.pair = false; renderTask(); };
+  } else {
+    const s = task.free;
+    el.innerHTML = `<div class="big">Serbest</div><div class="muted">Beyne kendin bir şey ver ve ağın nasıl yanıt verdiğini izle.</div>
+      <div class="row" style="margin-top:6px">${[0,1,2,3].map(k => `<button data-s="${k}">Uyaran ${k+1}</button>`).join("")}
+      <button id="frew">Ödül</button><button id="fshk">Şok</button><button id="fstop">Dur sinyali</button></div>`;
+    el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { s.stim = +b.dataset.s; s.left = 500; });
+    $("frew").onclick = () => s.rew = 100; $("fshk").onclick = () => s.shk = 100; $("fstop").onclick = () => s.stop = 200;
+  }
+}
+// raster
+const RPP = 6, WIN = 2000;
+let rows = [], rowOf, groupMarks = [], rasterPts = [], daHist = new Float32Array(WIN), daPos = 0;
+const COL = { "Talamus": "#8e6bd6", "korteks": "#2f6fd6", "Striatum": "#2a9d6f", "pallidus": "#c9922e", "Subtalamik": "#c9922e",
+  "dopamin": "#d2462f", "VTA": "#d2462f", "Hipokampus": "#1d8fa8", "Amigdala": "#b6457f", "Beyincik": "#6d7f2a", "Hipotalamus": "#9a6b4b" };
+function colorFor(region) { for (const [k, c] of Object.entries(COL)) if (region.includes(k)) return c; return "#888"; }
+function setupRaster() {
+  rowOf = new Int32Array(N).fill(-1); rows = [];
+  for (const p of D.pops) { const k = Math.min(RPP, p.n);
+    if (rows.length && rows[rows.length - 1].region !== p.region || !rows.length) groupMarks.push({ row: rows.length, region: p.region });
+    for (let j = 0; j < k; j++) { const i = p.offset + Math.floor(j * p.n / k); rowOf[i] = rows.length; rows.push({ i, region: p.region, col: colorFor(p.region) }); } }
+}
+function drawRaster() {
+  const cv = $("raster"), ctx = cv.getContext("2d"); const w = cv.width = cv.clientWidth * devicePixelRatio, h = cv.height;
+  const lab = 120 * devicePixelRatio, rh = h / rows.length; ctx.clearRect(0, 0, w, h);
+  const fg = getComputedStyle(document.body).color; ctx.font = `${10 * devicePixelRatio}px system-ui`; ctx.fillStyle = fg;
+  for (const g of groupMarks) { ctx.globalAlpha = 0.65; ctx.fillText(g.region.slice(0, 22), 2, g.row * rh + 9 * devicePixelRatio); ctx.globalAlpha = 0.15; ctx.fillRect(lab, g.row * rh, w - lab, 0.6); }
+  ctx.globalAlpha = 1; const now = t;
+  rasterPts = rasterPts.filter(p => now - p[0] < WIN);
+  for (const [tt, r] of rasterPts) { ctx.fillStyle = rows[r].col; ctx.fillRect(lab + (w - lab) * (1 - (now - tt) / WIN), r * rh, Math.max(1.5, devicePixelRatio), Math.max(1, rh)); }
+}
+function drawDA() {
+  const cv = $("da"), ctx = cv.getContext("2d"); const w = cv.width = cv.clientWidth * devicePixelRatio, h = cv.height; ctx.clearRect(0, 0, w, h);
+  const fg = getComputedStyle(document.body).color; ctx.strokeStyle = "#d2462f"; ctx.lineWidth = 1.5 * devicePixelRatio; ctx.beginPath();
+  const mx = 40; for (let x = 0; x < WIN; x += 4) { const v = daHist[(daPos + x) % WIN]; const px = x / WIN * w, py = h - 4 - Math.min(v, mx) / mx * (h - 8); x ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.stroke(); ctx.fillStyle = fg; ctx.globalAlpha = .6; ctx.font = `${10 * devicePixelRatio}px system-ui`; ctx.fillText("40 Hz", 2, 12 * devicePixelRatio); ctx.globalAlpha = 1;
+}
+let running = true, speed = 1, last = performance.now(), acc = 0, daSmooth = 4;
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (running) { acc += dt * speed; let n = 0; const t0 = performance.now();
+    while (acc >= 1 && performance.now() - t0 < 40) { taskStep(); step(); taskAfter(); acc -= 1; n++;
+      for (let f = 0; f < N; f++) {} // keep simple
+      const dp = pop.VTA_DA; let c = 0; for (let i = dp.offset; i < dp.offset + dp.n; i++) c += SPK[i];
+      daSmooth += (c / dp.n * 1000 - daSmooth) / 20; daHist[daPos] = daSmooth; daPos = (daPos + 1) % WIN;
+      for (let i = 0; i < N; i++) if (SPK[i] && rowOf[i] >= 0) rasterPts.push([t, rowOf[i]]); }
+    if (acc > 200) acc = 0; }
+  drawRaster(); drawDA(); $("clock").textContent = (t / 1000).toFixed(1);
+  requestAnimationFrame(frame);
+}
+async function main() {
+  await unpack(); setup(); setupRaster();
+  $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR"); $("built").textContent = D.built || "";
+  const regs = [...new Set(D.pops.map(p => p.region.split(" (")[0]))];
+  for (const r of regs) { const o = document.createElement("option"); o.value = r; o.textContent = r; $("lesion").appendChild(o); }
+  $("lesion").onchange = e => { LES.fill(0); const r = e.target.value; if (r) for (const p of D.pops) if (p.region.split(" (")[0] === r) LES.fill(1, p.offset, p.offset + p.n); };
+  $("dagain").oninput = e => { MODS.da.gain = +e.target.value; $("dagainv").textContent = "%" + Math.round(100 * e.target.value); };
+  $("reset").onclick = () => { forgetAll(); for (const k of Object.keys(task)) { if (task[k].hist) task[k].hist = []; if (task[k].log) task[k].log = []; } renderTask(); };
+  $("play").onclick = () => { running = !running; $("play").textContent = running ? "Durdur" : "Devam"; };
+  $("speed").onchange = e => speed = +e.target.value;
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on")); b.classList.add("on"); mode = b.dataset.m; renderTask(); });
+  renderTask(); $("loading").style.display = "none"; $("app").style.display = "";
+  for (let i = 0; i < 300; i++) step();
+  requestAnimationFrame(frame);
+}
+main().catch(e => { $("loading").textContent = "Sayfa açılamadı: " + e.message + " (tarayıcı çok eskiyse güncellemek gerekebilir)"; });
+</script>
+</body>
+</html>

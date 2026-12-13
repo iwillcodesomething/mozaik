@@ -103,3 +103,66 @@ def bandit(sk: Skeleton, probs=(0.8, 0.2), n_trials=100, stim=0, rng=None,
         outcome(sk, 1.0 if r else 0.0, record_da=da)
         res.trials.append(TrialLog(c, r, counts, np.array(da)))
     return res
+
+
+@dataclass
+class PavlovResult:
+    da_cue: List[float] = field(default_factory=list)      # DA rate in 0-200 ms after cue, Hz
+    da_reward: List[float] = field(default_factory=list)   # DA rate in 0-200 ms after reward time, Hz
+    da_base: List[float] = field(default_factory=list)     # DA rate in 300 ms before cue, Hz
+    traces: List[np.ndarray] = field(default_factory=list)
+
+
+def pavlov_trial(sk: Skeleton, stim=1, delay_ms=600, reward=1.0, cue_ms=200,
+                 strength=6.0, after_ms=800, iti_ms=600, shock=0.0):
+    """One classical conditioning trial: a cue (sensory stimulus plus the
+    hippocampal time-cell sequence it starts), then reward (or a shock) at a
+    fixed delay. Returns the dopamine population rate per ms from 300 ms
+    before the cue to ``after_ms`` after the outcome time."""
+    da = []
+    dsl = sk.pop("VTA_DA").sl
+    for t in range(iti_ms):
+        sk.step()
+        if t >= iti_ms - 300:
+            da.append(sk.net.spikes[dsl].mean() * 1000)
+    sk.start_cue(stim)
+    for t in range(delay_ms + after_ms):
+        if t < cue_ms:
+            sk.stimulus(stim, strength)
+        if delay_ms <= t < delay_ms + OUTCOME_MS:
+            if reward:
+                sk.reward(reward)
+            if shock:
+                sk.shock(shock)
+        sk.step()
+        da.append(sk.net.spikes[dsl].mean() * 1000)
+    return np.array(da)
+
+
+def pavlov(sk: Skeleton, n_trials=60, stim=1, delay_ms=600, reward=1.0, **kw) -> PavlovResult:
+    res = PavlovResult()
+    for _ in range(n_trials):
+        tr = pavlov_trial(sk, stim, delay_ms, reward, **kw)
+        res.traces.append(tr)
+        res.da_base.append(tr[:300].mean())
+        res.da_cue.append(tr[300 + 30:300 + 230].mean())
+        res.da_reward.append(tr[300 + delay_ms + 30:300 + delay_ms + 230].mean())
+    return res
+
+
+def fear_trial(sk: Skeleton, stim=2, cs_ms=1000, shock=0.0, shock_ms=100, iti_ms=1500,
+               strength=6.0):
+    """Tone (stimulus) for ``cs_ms``; if ``shock``, a foot shock in its last
+    ``shock_ms``. Returns mean central amygdala rate (freezing readout) during
+    the tone before any shock, and the full CeA trace."""
+    for _ in range(iti_ms):
+        sk.step()
+    cea = []
+    for t in range(cs_ms):
+        sk.stimulus(stim, strength)
+        if shock and t >= cs_ms - shock_ms:
+            sk.shock(shock)
+        sk.step()
+        cea.append(sk.pop("CeA").spikes.mean() * 1000)
+    cea = np.array(cea)
+    return float(cea[: cs_ms - shock_ms].mean()), cea
