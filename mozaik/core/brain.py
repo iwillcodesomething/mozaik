@@ -57,20 +57,23 @@ class Brain:
     # ------------------------------------------------------------------
     def _gather(self, name: str, world: Mapping[str, Any]) -> Dict[str, Any]:
         gathered: Dict[str, Any] = {}
-        for p in self.connectome.into(name):
-            if p.src_region == EXTERNAL:
-                if p.src_port not in world:
+        outputs = self.outputs
+        for src, sport, dport, w in self.connectome.plan(name):
+            if src == EXTERNAL:
+                if sport not in world:
                     continue
-                val = world[p.src_port]
+                val = world[sport]
             else:
-                if p.src_port not in self.outputs[p.src_region]:
+                out = outputs[src]
+                if sport not in out:
                     continue
-                val = self.outputs[p.src_region][p.src_port]
-            val = val * p.weight if p.weight != 1.0 else val
-            if p.dst_port in gathered:
-                gathered[p.dst_port] = gathered[p.dst_port] + val
+                val = out[sport]
+            if w != 1.0:
+                val = val * w
+            if dport in gathered:
+                gathered[dport] = gathered[dport] + val
             else:
-                gathered[p.dst_port] = val
+                gathered[dport] = val
         return gathered
 
     def step(self, world: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
