@@ -44,10 +44,10 @@ def holds(rule, lo, hi):
     if lo != lo or hi != hi:
         return False
     if rule[0] == ">":
-        return lo > rule[1]
+        return bool(lo > rule[1])
     if rule[0] == "<":
-        return hi < rule[1]
-    return lo >= rule[1] and hi <= rule[2]
+        return bool(hi < rule[1])
+    return bool(lo >= rule[1] and hi <= rule[2])
 
 
 def describe(rule):

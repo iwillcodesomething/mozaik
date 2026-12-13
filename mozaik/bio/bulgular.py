@@ -446,7 +446,7 @@ def aggregate(groups, results, quick=False):
             rule = KURALLAR.get(r["id"])
             # The interval rule needs enough subjects to mean anything (T1).
             if rule and len(xs) >= MIN_DENEK_KURAL:
-                ok = holds(rule, lo, hi)
+                ok = bool(holds(rule, lo, hi))
                 r["olcum"]["kural"] = describe(rule)
                 r["olcum"]["kural_tutuyor"] = ok
                 if r["durum"] == GECTI and not ok:
@@ -486,7 +486,8 @@ def write(rows, out, separate, secs):
     grp = "ayrı grup (ayarda kullanılmamış tohumlar)" if separate else "ayar grubu"
     head = f"Biyolojik katman, {grp}: {n}/{len(rows)} bulgu geçti ({secs:.0f} s)\n\n"
     open(os.path.join(out, "biyolojik.md"), "w").write(head + md + "\n")
-    json.dump(rows, open(os.path.join(out, "biyolojik.json"), "w"), ensure_ascii=False, indent=1)
+    json.dump(rows, open(os.path.join(out, "biyolojik.json"), "w"), ensure_ascii=False, indent=1,
+              default=lambda o: o.item() if hasattr(o, "item") else str(o))
     print(head + md)
     summ = os.environ.get("GITHUB_STEP_SUMMARY")
     if summ:
