@@ -46,6 +46,14 @@ TUNED = (
     Tuned("alpha_nav", "5", "striatum", ("V3-07",), "V3"),
     Tuned("eps_h, cascade, replay_salience, n_replay, bg_sd", "0,015; 1/10/100 sa; 1; 340; 0,5",
           "hippocampus, tasks/memory", ("V3-04",), "V3"),
+    Tuned("alpha_fear, alpha_short, context_gain; alpha_ext", "0,2; 0,15; 0,2; 0,05",
+          "amygdala; vmpfc", ("V4-01",), "V4"),
+    Tuned("mod_gain, capture_late", "6; 0", "hippocampus", ("V4-13",), "V4"),
+    Tuned("att_bias, att_gain; control_gain, control_memory; fl_drive, fl_noise, fl_focus_tau",
+          "0,5; 2; 30; 0; 6; 1,0; 0,15 s", "pfc; acc; striatum",
+          ("V4-17", "V4-18", "V4-19"), "V4"),
+    Tuned("fb_pvn, fb_pit", "0,85; 0,5", "hypothalamus", ("V4-22",), "V4"),
+    Tuned("hpa_gain", "0,6", "hippocampus", ("V4-23",), "V4"),
 )
 
 
@@ -54,8 +62,8 @@ def tuned_ids() -> set:
 
 
 def _clear_caches():
-    from . import findings_v1, findings_v2, findings_v3
-    for mod in (findings_v1, findings_v2, findings_v3):
+    from . import findings_v1, findings_v2, findings_v3, findings_v4
+    for mod in (findings_v1, findings_v2, findings_v3, findings_v4):
         for obj in vars(mod).values():
             if callable(getattr(obj, "cache_clear", None)):
                 obj.cache_clear()

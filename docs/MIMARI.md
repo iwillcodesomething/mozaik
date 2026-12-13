@@ -16,10 +16,16 @@ mozaik/
     entorhinal/  entorinal korteks (grid hücreleri; nesne/bağlam girdisi)
     hippocampus/ hipokampus (yer hücreleri, hızlı olay belleği, uykuda yeniden oynatma, gizli durumlar)
     neocortex/   neokorteks (yavaş öğrenen uzun süreli depo)
-  circuits/    bölgeleri ve yolları birleştiren devreler (v1.py, v2.py, v3.py; build_latest en yenisi)
+    insula/      insula (acı ve beklenen kayıp)
+    amygdala/    amigdala (BLA: korku öğrenmesi, duygusal bellek; CeA: korku çıktısı)
+    vmpfc/       ventromedial PFC / infralimbik korteks (kalıcı sönme izi)
+    acc/         anterior singulat korteks (çatışma, kontrol, bilgi primi)
+    hypothalamus/ hipotalamus PVN ve stres ekseni (CRH → ACTH → kortizol)
+  circuits/    bölgeleri ve yolları birleştiren devreler (v1.py … v4.py; build_latest en yenisi)
   tasks/       deney düzenekleri: Pavlov koşullanması, seçim görevleri, gecikmeli seçim, dur sinyali,
                sürekli dikkat, gecikmeli ödülü bekleme, sönme ve geri dönüş, kelime çifti
-               belleği (günlerce süren sanal yaşam), su labirenti
+               belleği (günlerce süren sanal yaşam), su labirenti, korku koşullanması,
+               karışık kumar, flanker, ufuk görevi
   validation/  bilinen bulgular kaydı ve doğruluk raporu
 tests/         sistem düzeyi testler
 docs/          belgeler, doğruluk tablosu ve grafikler (docs/rapor/)
@@ -114,3 +120,34 @@ Yeni mekanizmalar:
 - **Su labirentinde yön seçimi:** yer hücreleri striatumdaki eleştirmene ve yön seçen aktöre girdi verir; dopamin hatası ikisini de eğitir (Foster, Morris & Dayan 2000).
 
 Tam liste koddadır: `mozaik/circuits/v3.py`.
+
+## V4 eklemeleri: duygu
+
+| Kaynak | Hedef | İleti | Anatomik dayanak |
+|---|---|---|---|
+| şok (görev) | insula → amigdala | acı | spinotalamik yol → posterior insula → BLA (Shi & Davis 1999) |
+| kumar (görev) | insula, PFC | beklenen kazanç/kayıp | anterior insula ve vmPFC/OFC (Tom ve ark. 2007) |
+| insula.kayıp | amigdala | glutamat | insula → amigdala |
+| hipokampus.özellikler, bağlam × durum | amigdala, vmPFC | glutamat | ventral hipokampus → BLA ve IL (Maren & Fanselow 1995) |
+| vmPFC.sönme | amigdala | glutamat → ITC (GABA) | IL → interkalat hücreler → CeA baskısı (Quirk & Mueller 2008) |
+| amigdala.hata | vmPFC, hipokampus | glutamat | BLA → IL; BLA → ventral hipokampus |
+| amigdala.CeA | locus coeruleus, hipotalamus | CRF/glutamat | CeA → LC (Van Bockstaele 1998); CeA → BNST → PVN |
+| amigdala.bellek etkisi | hipokampus | glutamat (β-adrenerjik) | BLA → hipokampus (McGaugh 2004) |
+| amigdala.kayıp değeri, PFC.seçenek değeri, ACC.bilgi primi | striatum | glutamat | BLA, OFC ve ACC → ventral striatum |
+| hipotalamus.kortizol | hipokampus | kortizol (kan) | hipokampal glukokortikoid reseptörleri |
+| hipokampus.fren | hipotalamus | glutamat → GABA | ventral subikulum → BNST → PVN (Herman ve ark. 2005) |
+| striatum.tepkiler | ACC | durum | iki tepkinin aynı anda etkinliği (çatışma; Botvinick ve ark. 2001) |
+| ACC.kontrol | PFC | glutamat | ACC → lateral PFC |
+| ACC.temkin | striatum | glutamat | ACC/pre-SMA → STN eşiği |
+| VTA.hata | ACC → LC | dopamin | V2'de doğrudan VTA → LC idi; V4'te ACC üzerinden (Aston-Jones & Cohen 2005) |
+
+Yeni mekanizmalar:
+
+- **Korku öğrenmesi (BLA):** ses, bağlam ve hipokampusun bağlam × durum kodu şokla zamansal fark (TD) öğrenmesiyle eşleşir. Şok gelmeyince oluşan negatif hata iki şey öğretir: amigdalada saatler içinde silinen kısa süreli bir baskı ve IL'de (vmPFC) bağlama bağlı kalıcı bir sönme izi. CeA çıktısı = anlık tehdit + koşullanmış korku.
+- **Duygusal bellek:** duygusal bir olay BLA'yı etkinleştirir; BLA'nın etkisi noradrenalinle ölçeklenir (β-adrenerjik; propranolol keser). Olaydan hemen sonra hipokampustaki izleri uykuda yeniden oynatılmak için öne alır (sinaptik etiketleme ve yakalama).
+- **Kayıptan kaçınma:** insula beklenen kaybı amigdalaya taşır; amigdala bunu noradrenalin düzeyiyle ölçekleyip seçime ek ceza olarak verir. PFC beklenen değeri verir. İkisi striatumda toplanır.
+- **ACC:** (1) iki tepki biriktiricisinin çarpımını çatışma olarak ölçer; denemedeki çatışma sonraki denemede PFC'nin hedefe dikkatini artırır (Gratton). (2) Tepkiden sonraki çatışma (hatanın işareti) sonraki denemede tepki eşiğini yükseltir. (3) Belirsizlik ve kalan seçim sayısıyla büyüyen bir bilgi primi verir (yönlü keşif). (4) Dopamin hatasının büyüklüğünü LC'ye "şaşırma" olarak iletir.
+- **Flanker:** iki tepki birbirini baskılayan sızıntılı biriktiricilerle yarışır (Usher & McClelland 2001); dikkat başta geniş, birkaç yüz ms içinde hedefe daralır (White ve ark. 2011). Beyin bu görevde 10 ms adımla çalışır.
+- **Stres ekseni:** CRH → ACTH → kortizol, zaman sabitleri 5/10/95 dakika; günlük sürüş sabah 7 civarı tepe yapar; kortizol ve deksametazon glukokortikoid reseptörü üzerinden PVN ve hipofizi baskılar; hipokampus stres sürüşünü frenler.
+
+Tam liste koddadır: `mozaik/circuits/v4.py`.

@@ -556,10 +556,6 @@ def f_rifg():
 # ----------------------------------------------------------------------
 # Targets for later versions (listed so the table shows what is missing)
 # ----------------------------------------------------------------------
-future("V4-03", "V4", "Uzun ufukta daha çok yönlü keşif (önce V2-02 olarak "
-       "planlandı; frontal kutup/ACC ile V4'e ertelendi)", "Wilson ve ark. 2014")
-future("V4-01", "V4", "Korku koşullanması ve sönmesi", "LeDoux 2000; Milad & Quirk 2002")
-future("V4-02", "V4", "Kayıptan kaçınma (kayıp ~2 kat ağır)", "Kahneman & Tversky 1979")
 future("V6-01", "V6", "Uzaktaki ödüle yaklaşırken dopamin rampası", "Howe ve ark. 2013")
 future("V11-01", "V11", "Büyüklük etkisi: büyük ödüller daha az indirgenir",
        "Green, Myerson & McFadden 1997")

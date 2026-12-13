@@ -94,6 +94,17 @@ class Striatum(Region):
     go_noise: float = 0.25
     go_threshold: float = 1.0
     stop_inhibition: float = 40.0
+    # --- V4: choice between valued options (gambles, horizon task) ---
+    option_beta: float = 0.2       # choice gain per unit of value
+    # --- V4: two-choice response competition (flanker task) ---
+    fl_drive: float = 6.0
+    fl_leak: float = 1.0
+    fl_inhibition: float = 2.0
+    fl_noise: float = 1.0
+    fl_threshold: float = 1.0
+    fl_ndt: float = 0.25           # encoding + motor time (s)
+    fl_post: float = 0.15          # evidence keeps arriving after the response (s)
+    fl_focus_tau: float = 0.15     # spotlight narrowing time constant (s)
 
     name: str = "striatum"
     full_name: str = "Striatum (ventral, dorsomedial, dorsolateral)"
@@ -105,10 +116,16 @@ class Striatum(Region):
                      Port("goal_values"), Port("patient_values"),
                      Port("offers"), Port("go_cue"), Port("stop"),
                      Port("wait_values", description="[wait, quit] from PFC"),
-                     Port("nav_options", description="number of headings (V3)"))
+                     Port("nav_options", description="number of headings (V3)"),
+                     Port("option_values", description="value of each option (V4)"),
+                     Port("flanker", description="(target, flanker) direction 0/1 (V4)"),
+                     Port("attention", description="weight on the target (PFC, V4)"),
+                     Port("caution", description="threshold raise (ACC via STN, V4)"))
     outputs: tuple = (Port("value"), Port("choice"), Port("choice_probs"),
                       Port("limbic_values"), Port("response"),
-                      Port("go_activation"), Port("rt"))
+                      Port("go_activation"), Port("rt"),
+                      Port("responses", description="two response channels (V4)"),
+                      Port("responded"), Port("flanker_choice"))
 
     def __post_init__(self):
         self.reset_learning()
@@ -140,6 +157,11 @@ class Striatum(Region):
         self._go_drift = None
         self._responded = False
         self._rt = None
+        # two-choice competition
+        self._u = np.zeros(2)
+        self._fl_t = 0.0
+        self._fl_choice = None
+        self._fl_rt = None
 
     # ------------------------------------------------------------------
     def _rho(self, field) -> float:
@@ -240,6 +262,43 @@ class Striatum(Region):
             self._nav_pending = (a, p, x.copy())
             out["choice_probs"] = p
             out["choice"] = a
+
+        # choice between options whose values are given (V4)
+        if inputs.get("option_values") is not None:
+            v = np.asarray(inputs["option_values"], dtype=float)
+            g = self.option_beta * self.choice_gain(field) / self.beta
+            p = softmax(v, g)
+            out["choice_probs"] = p
+            out["choice"] = int(self.rng.choice(len(p), p=p))
+
+        # two-choice response competition (flanker task, V4): leaky,
+        # mutually inhibiting accumulators (Usher & McClelland 2001)
+        if inputs.get("flanker") is not None:
+            tgt, flk = (int(v) for v in inputs["flanker"])
+            # the attentional spotlight starts wide and narrows onto the
+            # target over the first few hundred ms (White, Ratcliff & Starns
+            # 2011): early evidence is driven by the flankers too
+            a_end = float(inputs.get("attention", 0.5))
+            a = 0.5 + (a_end - 0.5) * (1.0 - np.exp(-self._fl_t / self.fl_focus_tau))
+            I = np.zeros(2)
+            I[tgt] += a
+            I[flk] += 1.0 - a
+            u = self._u
+            if self._fl_choice is None or self._fl_t < self._fl_rt + self.fl_post:
+                du = (self.fl_drive * I - self.fl_leak * u
+                      - self.fl_inhibition * u[::-1]) * dt
+                du += self.fl_noise * np.sqrt(dt) * self.rng.normal(size=2)
+                self._u = u = np.maximum(0.0, u + du)
+            self._fl_t += dt
+            theta = self.fl_threshold * (1.0 + max(0.0, float(inputs.get("caution", 0.0))))
+            if self._fl_choice is None and u.max() >= theta:
+                self._fl_choice = int(np.argmax(u))
+                self._fl_rt = self._fl_t
+            out["responses"] = u.copy()
+            out["responded"] = self._fl_choice is not None
+            out["flanker_choice"] = self._fl_choice
+            out["rt"] = None if self._fl_rt is None else self._fl_rt + self.fl_ndt
+            return out
 
         # go accumulator (response inhibition tasks)
         if inputs.get("go_cue") is not None and inputs["go_cue"] > 0:
