@@ -189,6 +189,8 @@ jobs:
     needs: [kapsam, biyolojik]
     if: needs.kapsam.outputs.bio == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write          # only to attach the tables to the branch's preview release
     env:
       DENEK: "12"
     steps:
@@ -213,3 +215,16 @@ jobs:
           name: mozaik-biyolojik
           path: out/bio
           retention-days: 14
+      - name: Tabloları önizleme sürümüne ekle (dosya olarak okunabilsin)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          tag="onizleme-${BRANCH//[^a-zA-Z0-9-]/-}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_HEAD_REF" --prerelease \
+            --title "Önizleme: $BRANCH" --notes "Bu daldaki taslak PR'ın sayfaları. Birleştirilmedi; her gönderimde yenilenir."
+          cp out/bio/biyolojik.md biyolojik-ayar.md; cp out/bio/biyolojik.json biyolojik-ayar.json
+          cp out/bio/ayri-grup/biyolojik.md biyolojik-ayri.md; cp out/bio/ayri-grup/biyolojik.json biyolojik-ayri.json
+          gh release upload "$tag" biyolojik-ayar.md biyolojik-ayar.json biyolojik-ayri.md biyolojik-ayri.json --clobber
