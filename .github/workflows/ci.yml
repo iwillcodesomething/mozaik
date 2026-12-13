@@ -148,14 +148,20 @@ jobs:
           gh release upload "$tag" out/deneme/mozaik.html out/deneme/mozaik-canli.html --clobber
 
   biyolojik:
-    name: Biyolojik katman bulguları
+    name: Biyolojik bulgular (parça ${{ matrix.parca }}, ${{ matrix.grup }})
     needs: kapsam
     if: needs.kapsam.outputs.bio == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        grup: [ayar, ayri]
+        parca: [0, 1, 2, 3, 4, 5]
     env:
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
+      DENEK: "12"            # subjects per task (T1); every finding gets a confidence interval
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -163,15 +169,43 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Spiking beyin iskeletinde bulguları ölç; ayar grubu ve ayarda hiç kullanılmamış ayrı grup (tablolar çalışmanın özetinde)
+      # The (task, subject) jobs are spread over 12 runners (6 per seed group)
+      # so twelve subjects per task finish in about the time two used to.
+      - name: İşlerin bu parçasını çalıştır
         env:
-          MOZAIK_WORKERS: "2"    # two groups side by side, two subjects at a time each
+          GRUP: ${{ matrix.grup }}
+          PARCA: ${{ matrix.parca }}
         run: |
-          python -m mozaik.bio.bulgular --out out/bio > ayar.log 2>&1 & p1=$!
-          python -m mozaik.bio.bulgular --ayri-grup --out out/bio/ayri-grup > ayri.log 2>&1 & p2=$!
-          s=0; wait $p1 || s=1; wait $p2 || s=1
-          cat ayar.log ayri.log
-          exit $s
+          extra=""; [ "$GRUP" = "ayri" ] && extra="--ayri-grup"
+          python -m mozaik.bio.bulgular $extra --denek "$DENEK" --parca "$PARCA/6" --out "out/parca-$GRUP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bio-parca-${{ matrix.grup }}-${{ matrix.parca }}
+          path: out/parca-${{ matrix.grup }}
+          retention-days: 1
+
+  biyolojik-tablo:
+    name: Biyolojik katman bulguları (tablolar)
+    needs: [kapsam, biyolojik]
+    if: needs.kapsam.outputs.bio == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DENEK: "12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bio-parca-*
+          path: parcalar
+      - name: Parçaları birleştir; ayar grubu ve ayarda hiç kullanılmamış ayrı grup (tablolar çalışmanın özetinde)
+        run: |
+          python -m mozaik.bio.bulgular --denek "$DENEK" --out out/bio --birlestir parcalar/bio-parca-ayar-*/*.pkl
+          python -m mozaik.bio.bulgular --ayri-grup --denek "$DENEK" --out out/bio/ayri-grup --birlestir parcalar/bio-parca-ayri-*/*.pkl
       - name: Sonuçları yükle
         continue-on-error: true
         uses: actions/upload-artifact@v4

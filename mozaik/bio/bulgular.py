@@ -375,22 +375,26 @@ def _job(args):
     return out
 
 
-def run_all(quick=False, separate=False, workers=None):
-    """Every (task, subject) pair is an independent job, so subjects run in
-    parallel processes; the per-part random streams make each subject's
-    result the same whether it runs alone or beside others."""
-    seeds = (0,) if quick else (0, 1)
-    # Choice behaviour varies a lot between simulated subjects (one subject can
-    # drift to the poor machine for a block), so the two-machine task uses six
-    # subjects; two gave too noisy an estimate (KARARLAR #74).
-    bseeds = (0,) if quick else tuple(range(6))
-    sseeds = (0,) if quick else (0, 1, 2)
+def plan(quick=False, separate=False, n_subj=None):
+    """The (task, subject) jobs of one seed group. n_subj sets the number of
+    subjects for every task (T1: 12-20); without it the older, smaller counts
+    are used."""
+    if n_subj:
+        seeds = bseeds = sseeds = tuple(range(n_subj))
+        n_rev = n_subj
+    else:
+        seeds = (0,) if quick else (0, 1)
+        # Choice behaviour varies a lot between simulated subjects (one subject
+        # can drift to the poor machine for a block), so the two-machine task
+        # uses six subjects; two gave too noisy an estimate (KARARLAR #74).
+        bseeds = (0,) if quick else tuple(range(6))
+        sseeds = (0,) if quick else (0, 1, 2)
+        n_rev = 1 if quick else 3
     off = 0
     if separate:
         from ..validation.holdout import TEST_OFFSET
         off = TEST_OFFSET
-    n_rev = 1 if quick else 3
-    groups = [
+    return [
         ("bandit", bandit_subject, [(s + off, dict(n_trials=40 if quick else 100, reversal=i < n_rev,
                                                    n_after=30 if quick else 80)) for i, s in enumerate(bseeds)]),
         ("stop", stop_subject, [(s + off, dict(n_go=10 if quick else 20, n_per=2 if quick else 4)) for s in sseeds]),
@@ -398,15 +402,29 @@ def run_all(quick=False, separate=False, workers=None):
         ("fear", fear_subject, [(s + off, dict(n_train=4 if quick else 12, n_ext=10 if quick else 30)) for s in seeds]),
         ("prob", probability_subject, [(s + off, dict(n_per=20 if quick else 60)) for s in seeds]),
     ]
+
+
+def execute(groups, workers=None, shard=None):
+    """Run the jobs (all, or every n-th starting at i for shard=(i, n)).
+    Returns {job index: result}."""
     jobs = [(fn, s, kw) for _, fn, lst in groups for s, kw in lst]
-    t0 = time.time()
+    idx = list(range(len(jobs)))
+    if shard:
+        i, n = shard
+        idx = idx[i::n]
     workers = workers or int(os.environ.get("MOZAIK_WORKERS", "0")) or os.cpu_count() or 1
-    if workers > 1:
+    todo = [jobs[k] for k in idx]
+    if workers > 1 and len(todo) > 1:
         import multiprocessing as mp
-        with mp.get_context("fork").Pool(min(workers, len(jobs))) as pool:
-            res = pool.map(_job, jobs, chunksize=1)
+        with mp.get_context("fork").Pool(min(workers, len(todo))) as pool:
+            res = pool.map(_job, todo, chunksize=1)
     else:
-        res = [_job(j) for j in jobs]
+        res = [_job(j) for j in todo]
+    return dict(zip(idx, res))
+
+
+def aggregate(groups, results, quick=False):
+    res = [results[k] for k in range(sum(len(lst) for _, _, lst in groups))]
     by, i = {}, 0
     for name, _, lst in groups:
         by[name] = res[i:i + len(lst)]
@@ -423,7 +441,16 @@ def run_all(quick=False, separate=False, workers=None):
             name, xs = meas[r["id"]]
             m, lo, hi = ci95(xs)
             r["olcum"] = dict(ad=name, denekler=[float(x) for x in xs], ort=m, alt=lo, ust=hi)
-    return rows, time.time() - t0
+    return rows
+
+
+def run_all(quick=False, separate=False, workers=None, n_subj=None):
+    """Every (task, subject) pair is an independent job, so subjects run in
+    parallel processes; the per-part random streams make each subject's
+    result the same whether it runs alone or beside others."""
+    t0 = time.time()
+    groups = plan(quick, separate, n_subj)
+    return aggregate(groups, execute(groups, workers), quick), time.time() - t0
 
 
 def table(rows):
@@ -440,25 +467,54 @@ def table(rows):
     return "\n".join(lines)
 
 
+def write(rows, out, separate, secs):
+    os.makedirs(out, exist_ok=True)
+    md = table(rows)
+    n = sum(r["durum"] == GECTI for r in rows)
+    grp = "ayrı grup (ayarda kullanılmamış tohumlar)" if separate else "ayar grubu"
+    head = f"Biyolojik katman, {grp}: {n}/{len(rows)} bulgu geçti ({secs:.0f} s)\n\n"
+    open(os.path.join(out, "biyolojik.md"), "w").write(head + md + "\n")
+    json.dump(rows, open(os.path.join(out, "biyolojik.json"), "w"), ensure_ascii=False, indent=1)
+    print(head + md)
+    summ = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summ:
+        open(summ, "a").write("## " + head + md + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="out/bio")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--ayri-grup", action="store_true",
                     help="ayarda hiç kullanılmamış ayrı tohum grubu (holdout.TEST_OFFSET)")
+    ap.add_argument("--denek", type=int, default=0, help="her görevde denek sayısı (ör. 12)")
+    ap.add_argument("--parca", default="", help="i/n: işlerin yalnız bu parçasını çalıştır, sonucu kaydet")
+    ap.add_argument("--birlestir", nargs="*", default=None,
+                    help="--parca ile kaydedilmiş sonuç dosyalarını birleştirip tabloyu yap")
     a = ap.parse_args()
-    rows, secs = run_all(a.quick, a.ayri_grup)
-    os.makedirs(a.out, exist_ok=True)
-    md = table(rows)
-    n = sum(r["durum"] == GECTI for r in rows)
-    grp = "ayrı grup (ayarda kullanılmamış tohumlar)" if a.ayri_grup else "ayar grubu"
-    head = f"Biyolojik katman, {grp}: {n}/{len(rows)} bulgu geçti ({secs:.0f} s)\n\n"
-    open(os.path.join(a.out, "biyolojik.md"), "w").write(head + md + "\n")
-    json.dump(rows, open(os.path.join(a.out, "biyolojik.json"), "w"), ensure_ascii=False, indent=1)
-    print(head + md)
-    summ = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summ:
-        open(summ, "a").write("## " + head + md + "\n")
+    groups = plan(a.quick, a.ayri_grup, a.denek or None)
+    if a.parca:
+        import pickle
+        i, n = map(int, a.parca.split("/"))
+        t0 = time.time()
+        res = execute(groups, shard=(i, n))
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, f"parca-{i}-{n}.pkl"), "wb") as fh:
+            pickle.dump(dict(res=res, secs=time.time() - t0), fh)
+        return
+    if a.birlestir is not None:
+        import pickle
+        res, secs = {}, 0.0
+        for f in a.birlestir:
+            with open(f, "rb") as fh:
+                d = pickle.load(fh)
+            res.update(d["res"])
+            secs = max(secs, d["secs"])
+        write(aggregate(groups, res, a.quick), a.out, a.ayri_grup, secs)
+        return
+    t0 = time.time()
+    rows = aggregate(groups, execute(groups), a.quick)
+    write(rows, a.out, a.ayri_grup, time.time() - t0)
 
 
 if __name__ == "__main__":
