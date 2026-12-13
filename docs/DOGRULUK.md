@@ -186,26 +186,36 @@ Bulgu adına dokununca grafiği açılır.
 
 Yukarıdaki tablo eski formül modelinindir. Biyolojik katman aynı ölçütleri ateşleyen nöronlardan oluşan ağda yeniden kazanmak zorunda; ayrıntı [BIYOLOJIK.md](BIYOLOJIK.md). Bu bölüm elle güncellenir (`python -m mozaik.bio.bulgular`, `--ayri-grup`).
 
-**Biyolojik katman, ayar grubu: 7/7 bulgu geçti**
+**Biyolojik katman, ayar grubu: 8/12 bulgu geçti**
 
 | Kimlik | Bulgu | Sonuç | Ölçüt | Ayarlı değer | Durum |
 |---|---|---|---|---|---|
 | V1-01 | Beklenmedik ödülde dopamin patlaması | ilk denemede ödülde +8.8 Hz | ödülde taban çizgisinin en az 5 Hz üstü | evet | ✅ GEÇTİ |
 | V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | ilk 10 deneme ipucu +2.4/ödül +4.5 Hz; son 10 ipucu +2.0/ödül -1.5 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | evet | ✅ GEÇTİ |
+| V1-03 | Tamamen beklenen ödüle tepki yok | son 10 denemede ödülde -1.5 Hz | eğitimden sonra ödüldeki tepkinin büyüklüğü 1 Hz altında (eski modelle aynı ölçüt) | hayır | 🟡 KISMEN |
 | V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | beklenen anda 4.4 Hz düşüş (eğitimsiz beyinde 3.3 Hz) | düşüş beklenen ödül anında, en az 2 Hz ve eğitimsiz beyindekinden en az 1 Hz büyük | evet | ✅ GEÇTİ |
+| V1-07 | Sönme: ödül kesilince ipucu tepkisi ve değer söner | ipucu tepkisi +1.6 → +3.1 Hz (ilk/son 5 sönme denemesi); ilk sönme denemelerinde ödül anında -4.4 Hz | ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında en az 2 Hz düşüş | hayır | 🟡 KISMEN |
+| V1-05 | Ödül olasılığına göre ölçeklenme | olasılık 0, 0.25, 0.5, 1; ipucu: +1.2, +1.7, +2.9, +2.0; ödül (geldiyse): +4.1, +1.8, +1.7 Hz | ipucu tepkisi olasılıkla artar, ödül tepkisi azalır (Fiorillo 2003) | hayır | 🟡 KISMEN |
 | V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | son 20 denemede %86 (tohumlar: %55, %85, %90, %95, %95, %95) | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | evet | ✅ GEÇTİ |
 | V1-11 | Kazanınca kalma, kaybedince kalmaktan daha sık | kazan-kal %93, kaybet-kal %62 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | evet | ✅ GEÇTİ |
 | V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | kaybet-değiştir %38 | insanlarda yaklaşık %30-60, ve kazanınca daha az değiştirir (yoksa rastgele seçim de bu aralığa düşer) | evet | ✅ GEÇTİ |
+| V1-10 | Tersine çevirmede önce ısrar, sonra uyum | değişimden sonraki ilk 5 denemede yeni iyi makine %27, son 20 denemede %72 (tohumlar: %90, %75, %50) | ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65 (ilk üç denekte) | hayır | ✅ GEÇTİ |
+| V1-13 | Deneyim arttıkça keşif azalır | ilk 20 denemede değiştirme %22, 80-100 arası %13 | baştaki değiştirme oranı en az 10 puan yüksek | hayır | 🟡 KISMEN |
 | V4-01a | Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır | merkezi amigdala: eşlenen ses 10.2 → 35.4 Hz, eşlenmeyen ses 17.1 Hz | eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi; sönme henüz yok) | evet | ✅ GEÇTİ |
 
-**Biyolojik katman, ayrı grup (ayarda kullanılmamış tohumlar): 7/7 bulgu geçti**
+**Biyolojik katman, ayrı grup (ayarda kullanılmamış tohumlar): 8/12 bulgu geçti**
 
 | Kimlik | Bulgu | Sonuç | Ölçüt | Ayarlı değer | Durum |
 |---|---|---|---|---|---|
 | V1-01 | Beklenmedik ödülde dopamin patlaması | ilk denemede ödülde +6.9 Hz | ödülde taban çizgisinin en az 5 Hz üstü | evet | ✅ GEÇTİ |
 | V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | ilk 10 deneme ipucu +2.5/ödül +6.0 Hz; son 10 ipucu +2.1/ödül -1.1 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | evet | ✅ GEÇTİ |
+| V1-03 | Tamamen beklenen ödüle tepki yok | son 10 denemede ödülde -1.1 Hz | eğitimden sonra ödüldeki tepkinin büyüklüğü 1 Hz altında (eski modelle aynı ölçüt) | hayır | 🟡 KISMEN |
 | V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | beklenen anda 4.2 Hz düşüş (eğitimsiz beyinde 3.1 Hz) | düşüş beklenen ödül anında, en az 2 Hz ve eğitimsiz beyindekinden en az 1 Hz büyük | evet | ✅ GEÇTİ |
+| V1-07 | Sönme: ödül kesilince ipucu tepkisi ve değer söner | ipucu tepkisi +3.1 → +2.2 Hz (ilk/son 5 sönme denemesi); ilk sönme denemelerinde ödül anında -4.2 Hz | ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında en az 2 Hz düşüş | hayır | 🟡 KISMEN |
+| V1-05 | Ödül olasılığına göre ölçeklenme | olasılık 0, 0.25, 0.5, 1; ipucu: +1.0, +2.1, +2.4, +2.1; ödül (geldiyse): +3.6, +2.7, +1.7 Hz | ipucu tepkisi olasılıkla artar, ödül tepkisi azalır (Fiorillo 2003) | hayır | 🟡 KISMEN |
 | V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | son 20 denemede %94 (tohumlar: %90, %90, %100, %100, %95, %90) | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | evet | ✅ GEÇTİ |
 | V1-11 | Kazanınca kalma, kaybedince kalmaktan daha sık | kazan-kal %96, kaybet-kal %63 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | evet | ✅ GEÇTİ |
 | V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | kaybet-değiştir %37 | insanlarda yaklaşık %30-60, ve kazanınca daha az değiştirir (yoksa rastgele seçim de bu aralığa düşer) | evet | ✅ GEÇTİ |
+| V1-10 | Tersine çevirmede önce ısrar, sonra uyum | değişimden sonraki ilk 5 denemede yeni iyi makine %40, son 20 denemede %85 (tohumlar: %100, %75, %80) | ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65 (ilk üç denekte) | hayır | ✅ GEÇTİ |
+| V1-13 | Deneyim arttıkça keşif azalır | ilk 20 denemede değiştirme %17, 80-100 arası %10 | baştaki değiştirme oranı en az 10 puan yüksek | hayır | 🟡 KISMEN |
 | V4-01a | Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır | merkezi amigdala: eşlenen ses 10.7 → 34.7 Hz, eşlenmeyen ses 16.6 Hz | eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi; sönme henüz yok) | evet | ✅ GEÇTİ |

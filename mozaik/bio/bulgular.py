@@ -26,9 +26,10 @@ def _warm(sk, ms=500):
     return sk
 
 
-def pavlov_findings(seeds=(0, 1), n_trials=100):
+def pavlov_findings(seeds=(0, 1), n_trials=100, n_ext=30):
     early_cue, late_cue, early_rew, late_rew, first_rew, base, dips = [], [], [], [], [], [], []
     naive = []
+    ext_cue_first, ext_cue_last, ext_dip_first = [], [], []
 
     def dip(sk):
         sk.net.plasticity = False
@@ -52,6 +53,14 @@ def pavlov_findings(seeds=(0, 1), n_trials=100):
         base.append(b[-10:].mean())
         # omission probes after training (no learning, so probes don't teach)
         dips.append(dip(sk))
+        # extinction: reward withheld, learning on (V1-07)
+        ext = T.pavlov(sk, n_trials=n_ext, reward=0.0)
+        ec_, eb_ = np.array(ext.da_cue), np.array(ext.da_base)
+        ext_cue_first.append(ec_[:5].mean() - eb_[:5].mean())
+        ext_cue_last.append(ec_[-5:].mean() - eb_[-5:].mean())
+        tr0 = np.mean(ext.traces[:3], axis=0)
+        w0 = np.convolve(tr0[300 + 600: 300 + 900], np.ones(50) / 50, mode="valid")
+        ext_dip_first.append(w0.min() - tr0[:300].mean())
     m = lambda x: float(np.mean(x))
     out = []
     v = m(first_rew)
@@ -66,24 +75,85 @@ def pavlov_findings(seeds=(0, 1), n_trials=100):
                     sonuc=f"ilk 10 deneme ipucu {ec:+.1f}/ödül {er:+.1f} Hz; son 10 ipucu {lc:+.1f}/ödül {lr_:+.1f} Hz",
                     olcut="başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az",
                     durum=GECTI if ok_full else (KISMEN if (ok_shift or lr_ < er) else KALDI)))
+    out.append(dict(id="V1-03", ad="Tamamen beklenen ödüle tepki yok",
+                    sonuc=f"son 10 denemede ödülde {lr_:+.1f} Hz",
+                    olcut="eğitimden sonra ödüldeki tepkinin büyüklüğü 1 Hz altında (eski modelle aynı ölçüt)",
+                    durum=GECTI if abs(lr_) < 1 else (KISMEN if abs(lr_) < 2 else KALDI)))
     d, d0 = m(dips), m(naive)
     out.append(dict(id="V1-04", ad="Beklenen ödül gelmezse tam beklenen anda düşüş",
                     sonuc=f"beklenen anda {d:.1f} Hz düşüş (eğitimsiz beyinde {d0:.1f} Hz)",
                     olcut="düşüş beklenen ödül anında, en az 2 Hz ve eğitimsiz beyindekinden en az 1 Hz büyük",
                     durum=GECTI if (d >= 2 and d - d0 >= 1) else (KISMEN if d - d0 >= 0.5 else KALDI)))
+    c0, c1, fd = m(ext_cue_first), m(ext_cue_last), m(ext_dip_first)
+    ok_dip = fd < -2.0
+    ok_cue = c0 > 1.0 and c1 < 0.3 * c0
+    out.append(dict(id="V1-07", ad="Sönme: ödül kesilince ipucu tepkisi ve değer söner",
+                    sonuc=f"ipucu tepkisi {c0:+.1f} → {c1:+.1f} Hz (ilk/son 5 sönme denemesi); "
+                          f"ilk sönme denemelerinde ödül anında {fd:+.1f} Hz",
+                    olcut="ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında en az 2 Hz düşüş",
+                    durum=GECTI if (ok_dip and ok_cue) else (KISMEN if (ok_dip or ok_cue) else KALDI)))
     return out
 
 
-def bandit_findings(seeds=(0, 1), n_trials=100):
-    last, ws, ls = [], [], []
+def probability_findings(seeds=(0, 1), n_per=60, ps=(0.0, 0.25, 0.5, 1.0)):
+    """Fiorillo 2003: four cues predict reward with different probabilities,
+    trials interleaved."""
+    cue = {p: [] for p in ps}
+    rew = {p: [] for p in ps}
     for seed in seeds:
         sk = _warm(build_skeleton(seed=seed))
+        rng = np.random.default_rng(seed + 31)
+        order = np.repeat(np.arange(len(ps)), n_per)
+        rng.shuffle(order)
+        c_s = {p: [] for p in ps}
+        r_s = {p: [] for p in ps}
+        for i, k in enumerate(order):
+            p = ps[k]
+            r = 1.0 if rng.random() < p else 0.0
+            tr = T.pavlov_trial(sk, stim=int(k), reward=r)
+            b = tr[:300].mean()
+            if i >= len(order) // 2:            # second half: after learning
+                c_s[p].append(tr[330:430].mean() - b)
+                if r:
+                    r_s[p].append(tr[930:1030].mean() - b)
+        for p in ps:
+            cue[p].append(np.mean(c_s[p]))
+            if r_s[p]:
+                rew[p].append(np.mean(r_s[p]))
+    c = np.array([np.mean(cue[p]) for p in ps])
+    r = np.array([np.mean(rew[p]) for p in ps[1:]])
+    ok_c, ok_r = bool(np.all(np.diff(c) > 0)), bool(np.all(np.diff(r) < 0))
+    return [dict(id="V1-05", ad="Ödül olasılığına göre ölçeklenme",
+                 sonuc="olasılık " + ", ".join(f"{p:g}" for p in ps) + "; ipucu: " +
+                       ", ".join(f"{x:+.1f}" for x in c) + "; ödül (geldiyse): " +
+                       ", ".join(f"{x:+.1f}" for x in r) + " Hz",
+                 olcut="ipucu tepkisi olasılıkla artar, ödül tepkisi azalır (Fiorillo 2003)",
+                 durum=GECTI if (ok_c and ok_r) else (KISMEN if (ok_c or ok_r) else KALDI))]
+
+
+def bandit_findings(seeds=(0, 1), n_trials=100, n_rev=3, n_after=80):
+    last, ws, ls, post_early, post_late, sw_early, sw_late = [], [], [], [], [], [], []
+    for i, seed in enumerate(seeds):
+        sk = _warm(build_skeleton(seed=seed))
         r = T.bandit(sk, (0.8, 0.2), n_trials=n_trials)
-        last.append(float((r.choices[-20:] == 0).mean()))
-        a, b = r.win_stay_lose_shift()
-        ws.append(a)
-        ls.append(b)
+        c1, r1 = r.choices, r.rewards
+        if i < n_rev:
+            # reversal (V1-10): the same brain goes on with the machines swapped;
+            # only some subjects, to keep the CI run short
+            c2 = T.bandit(sk, (0.2, 0.8), n_trials=n_after).choices
+            post_early.append(float((c2[:5] == 1).mean()))
+            post_late.append(float((c2[-20:] == 1).mean()))
+        last.append(float((c1[-20:] == 0).mean()))
+        stay = c1[1:] == c1[:-1]
+        win = r1[:-1]
+        ws.append(stay[win].mean())
+        ls.append((~stay[~win]).mean())
+        sw = c1[1:] != c1[:-1]
+        sw_early.append(sw[:20].mean())
+        sw_late.append(sw[-20:].mean())
     p, w, l = float(np.mean(last)), float(np.mean(ws)), float(np.mean(ls))
+    pe, pl = float(np.mean(post_early)), float(np.mean(post_late))
+    se, sl = float(np.mean(sw_early)), float(np.mean(sw_late))
     return [
         dict(id="V1-09", ad="İki seçenekli görevde iyi seçeneği öğrenme",
              sonuc=f"son 20 denemede %{100 * p:.0f} (tohumlar: {', '.join(f'%{100 * x:.0f}' for x in last)})",
@@ -98,6 +168,15 @@ def bandit_findings(seeds=(0, 1), n_trials=100):
                    " (kazanınca da aynı oranda değiştiriyor: seçim sonuca bağlı değil, rastgele)"),
              olcut="insanlarda yaklaşık %30-60, ve kazanınca daha az değiştirir (yoksa rastgele seçim de bu aralığa düşer)",
              durum=(GECTI if w - (1 - l) >= 0.05 else KISMEN) if 0.3 <= l <= 0.6 else KALDI),
+        dict(id="V1-10", ad="Tersine çevirmede önce ısrar, sonra uyum",
+             sonuc=f"değişimden sonraki ilk 5 denemede yeni iyi makine %{100 * pe:.0f}, "
+                   f"son 20 denemede %{100 * pl:.0f} (tohumlar: {', '.join(f'%{100 * x:.0f}' for x in post_late)})",
+             olcut="ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65 (ilk üç denekte)",
+             durum=GECTI if (pe < 0.5 and pl > 0.65) else (KISMEN if (pe < 0.5 or pl > 0.65) else KALDI)),
+        dict(id="V1-13", ad="Deneyim arttıkça keşif azalır",
+             sonuc=f"ilk 20 denemede değiştirme %{100 * se:.0f}, 80-100 arası %{100 * sl:.0f}",
+             olcut="baştaki değiştirme oranı en az 10 puan yüksek",
+             durum=GECTI if se > sl + 0.1 else (KISMEN if se > sl else KALDI)),
     ]
 
 
@@ -134,8 +213,10 @@ def run_all(quick=False, separate=False):
         bseeds = tuple(s + TEST_OFFSET for s in bseeds)
     rows = []
     t0 = time.time()
-    rows += pavlov_findings(seeds, n_trials=40 if quick else 100)
-    rows += bandit_findings(bseeds, n_trials=40 if quick else 100)
+    rows += pavlov_findings(seeds, n_trials=40 if quick else 100, n_ext=10 if quick else 30)
+    rows += probability_findings(seeds, n_per=20 if quick else 60)
+    rows += bandit_findings(bseeds, n_trials=40 if quick else 100, n_rev=1 if quick else 3,
+                            n_after=30 if quick else 80)
     rows += fear_findings(seeds, n_train=4 if quick else 12)
     return rows, time.time() - t0
 
