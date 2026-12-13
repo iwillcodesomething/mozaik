@@ -2,7 +2,7 @@ name: mozaik
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]   # version branches run through their pull request (once, not twice)
   pull_request:
   workflow_dispatch:
 
@@ -38,9 +38,18 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Bütün sistemi bilinen bulgulara karşı çalıştır
         run: python -m mozaik.validation --out out/rapor
+      - name: Sonuç tablosunu çalıştırma özetine yaz
+        if: always()
+        run: |
+          if [ -f out/rapor/RAPOR.md ]; then cat out/rapor/RAPOR.md >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Raporu yükle (grafikler + rapor.html)
         if: always()
+        # The account's Actions storage quota can fill up; the results are
+        # already in the run summary and in docs/, so a failed upload must
+        # not mark the run red.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: mozaik-rapor
           path: out/rapor
+          retention-days: 14
