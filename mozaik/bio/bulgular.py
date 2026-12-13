@@ -217,6 +217,79 @@ def fear_findings(seeds=(0, 1), n_train=12, n_ext=30):
     return rows
 
 
+def _ssrt(go_rts, stop_by_ssd):
+    """Integration method (Verbruggen et al. 2019): for each SSD with
+    0 < p(respond) < 1, SSRT = the go RT at the p-th quantile minus the SSD;
+    averaged over SSDs. Go omissions count as the longest RT."""
+    go = np.sort(np.array([r if r is not None else T.GO_MAX_MS + T.MOTOR_DELAY_MS for r in go_rts], float))
+    est = []
+    for ssd, rts in stop_by_ssd.items():
+        p = np.mean([r is not None for r in rts])
+        if 0 < p < 1:
+            n = min(max(int(np.ceil(p * len(go))) - 1, 0), len(go) - 1)
+            est.append(go[n] - ssd)
+    return float(np.mean(est)) if est else float("nan")
+
+
+def _stop_block(sk, rng, n_go, ssds, n_per):
+    kinds = [None] * n_go + [s for s in ssds for _ in range(n_per)]
+    rng.shuffle(kinds)
+    go, stop = [], {s: [] for s in ssds}
+    for k in kinds:
+        rt = T.stop_trial(sk, ssd=k)
+        (go.append(rt) if k is None else stop[k].append(rt))
+    return go, stop
+
+
+def stop_findings(seeds=(0, 1, 2), n_go=20, ssds=(200, 250, 300, 350, 400, 450), n_per=4):
+    """Stop-signal task (V1-20-23). Each subject first learns, in the
+    two-machine task with a sure machine, which action the go stimulus
+    calls for; then plasticity is switched off and go and stop trials are
+    mixed. V1-23 halves the right IFG -> STN pathway in the same brain."""
+    p_short, p_long, go_m, fail_m, ss, ss_half, prow = [], [], [], [], [], [], []
+    for seed in seeds:
+        sk = _warm(build_skeleton(seed=seed))
+        T.bandit(sk, (1.0, 0.0), n_trials=60)
+        sk.net.plasticity = False
+        rng = np.random.default_rng(seed + 7)
+        go, stop = _stop_block(sk, rng, n_go, ssds, n_per)
+        ps = [float(np.mean([r is not None for r in stop[s]])) for s in ssds]
+        prow.append(ps)
+        p_short.append(ps[0]); p_long.append(ps[-1])
+        g = [r for r in go if r is not None]
+        f = [r for s in ssds for r in stop[s] if r is not None]
+        go_m.append(np.mean(g) if g else np.nan)
+        fail_m.append(np.mean(f) if f else np.nan)
+        ss.append(_ssrt(go, stop))
+        for pr in sk.net.projs:
+            if pr.pre.name == "rIFG" and pr.post.name.startswith("STN_"):
+                pr.scale(0.5)
+        go2, stop2 = _stop_block(sk, rng, n_go, ssds, n_per)
+        ss_half.append(_ssrt(go2, stop2))
+    pmean = np.mean(prow, 0)
+    dp = float(pmean[-1] - pmean[0])
+    gm, fm = float(np.nanmean(go_m)), float(np.nanmean(fail_m))
+    s1, s2 = float(np.nanmean(ss)), float(np.nanmean(ss_half))
+    return [
+        dict(id="V1-20", ad="Dur sinyali geciktikçe durabilme azalır",
+             sonuc="p(tepki): " + ", ".join(f"{x:.2f}" for x in pmean) + f" (dur gecikmesi {ssds[0]}-{ssds[-1]} ms)",
+             olcut="gecikmeyle artar (en az 0.5 puan)",
+             durum=GECTI if dp >= 0.5 else (KISMEN if dp > 0.2 else KALDI)),
+        dict(id="V1-21", ad="Durdurulamayan tepkiler normal tepkilerden hızlı",
+             sonuc=f"durdurulamayan {fm:.0f} ms, normal {gm:.0f} ms",
+             olcut="durdurulamayan tepki süresi < normal tepki süresi",
+             durum=GECTI if fm < gm else KALDI),
+        dict(id="V1-22", ad="Durdurma süresi (SSRT) yaklaşık 200 ms",
+             sonuc=f"SSRT = {s1:.0f} ms (denekler: {', '.join(f'{x:.0f}' for x in ss)})",
+             olcut="sağlıklı yetişkinlerde ~150-300 ms",
+             durum=GECTI if 150 <= s1 <= 300 else (KISMEN if 100 <= s1 <= 350 else KALDI)),
+        dict(id="V1-23", ad="Sağ alt frontal korteks zayıflayınca durdurma yavaşlar",
+             sonuc=f"SSRT {s1:.0f} → {s2:.0f} ms (sağ IFG → STN yolu yarıya indirilince, aynı beyinde)",
+             olcut="rIFG gücü azalınca SSRT en az 20 ms uzar",
+             durum=GECTI if s2 - s1 >= 20 else (KISMEN if s2 > s1 else KALDI)),
+    ]
+
+
 def run_all(quick=False, separate=False):
     seeds = (0,) if quick else (0, 1)
     # Choice behaviour varies a lot between simulated subjects (one subject can
@@ -234,6 +307,10 @@ def run_all(quick=False, separate=False):
     rows += bandit_findings(bseeds, n_trials=40 if quick else 100, n_rev=1 if quick else 3,
                             n_after=30 if quick else 80)
     rows += fear_findings(seeds, n_train=4 if quick else 12, n_ext=10 if quick else 30)
+    sseeds = (0,) if quick else (0, 1, 2)
+    if separate:
+        sseeds = tuple(s + TEST_OFFSET for s in sseeds)
+    rows += stop_findings(sseeds, n_go=10 if quick else 20, n_per=2 if quick else 4)
     return rows, time.time() - t0
 
 

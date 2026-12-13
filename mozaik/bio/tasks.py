@@ -175,3 +175,33 @@ def fear_trial(sk: Skeleton, stim=2, cs_ms=1000, shock=0.0, shock_ms=100, iti_ms
         cea.append(sk.pop("CeA").spikes.mean() * 1000)
     cea = np.array(cea)
     return float(cea[: cs_ms - shock_ms].mean()), cea
+
+
+GO_MAX_MS = 1000     # response window of a stop-task trial
+RESP_THETA = 10.0    # response = this many spikes per M1 neuron accumulated in one channel (tuned)
+MOTOR_DELAY_MS = 100  # motor cortex commitment -> button press: corticospinal conduction (~20 ms)
+                      # plus EMG-to-keypress delay (~80 ms); fixed from physiology, not tuned
+                      # (Raud & Huster 2017; Coxon 2006). It cannot be stopped.
+
+
+def stop_trial(sk: Skeleton, ssd=None, stim=0, strength=6.0, theta=None, iti_ms=700):
+    """One trial of the stop-signal task (Logan & Cowan 1984). A go stimulus
+    starts the trial; on stop trials the stop signal (right IFG) comes on
+    ``ssd`` ms later and stays on until the end of the window. The response
+    is the first time the accumulated spikes per neuron of one motor channel
+    reach ``theta``, plus the fixed motor delay to the button press. Returns the response time in ms, or None (stopped)."""
+    theta = RESP_THETA if theta is None else theta
+    for _ in range(iti_ms):
+        sk.step()
+    sk.start_cue(stim)
+    acc = np.zeros(N_ACT)
+    sizes = np.array([sk.pop(f"M1_{a}").n for a in range(N_ACT)], float)
+    for t in range(GO_MAX_MS):
+        sk.stimulus(stim, strength)
+        if ssd is not None and t >= ssd:
+            sk.stop_signal()
+        sk.step()
+        acc += np.array([sk.pop(f"M1_{a}").spikes.sum() for a in range(N_ACT)]) / sizes
+        if acc.max() >= theta:
+            return t + 1 + MOTOR_DELAY_MS
+    return None

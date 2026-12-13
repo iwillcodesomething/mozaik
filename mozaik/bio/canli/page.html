@@ -219,7 +219,7 @@ function taskStep() {
   } else {
     const s = task.free;
     if (s.left > 0) { s.left--; if (s.stim >= 0) stimulus(s.stim); }
-    if (s.rew > 0) { s.rew--; reward(1); } if (s.shk > 0) { s.shk--; shock(10); } if (s.stop > 0) { s.stop--; drive("rIFG", 12); }
+    if (s.rew > 0) { s.rew--; reward(1); } if (s.shk > 0) { s.shk--; shock(10); } if (s.stop > 0) { s.stop--; drive("MGN", 6); }
   }
 }
 function taskAfter() {

@@ -73,6 +73,10 @@ BIO_TUNED = (
           ("V4-01a",), "bio"),
     Tuned("EXT_CA_THRESH, EXT_LR, EXT_WMAX, EXT_RELAX", "2; 3e-5; 0,15; 60 s",
           "bio/skeleton (ses -> IL -> ITC -| CeA)", ("V4-01b",), "bio"),
+    Tuned("ARKY_BIAS, ARKY_IN_W, ARKY_OUT_W", "-4; 0,03; 0,1", "bio/skeleton (STN -> GPe arkipallidal -| striatum)",
+          ("V1-20", "V1-22"), "bio"),
+    Tuned("STOP_W, AUD_IFG_W", "0,2; 0,1", "bio/skeleton (işitsel korteks -> sağ IFG -> STN)", ("V1-22",), "bio"),
+    Tuned("RESP_THETA", "10 sivri/nöron", "bio/tasks (tepki eşiği)", ("V1-21", "V1-22"), "bio"),
 )
 
 

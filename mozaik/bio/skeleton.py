@@ -85,6 +85,16 @@ SHOCK_LC = 1.5
 # strengthen Hebbian-style when the tone drives IL hard, which happens when the
 # tone drives the basolateral amygdala (a feared tone). IL -> ITC -| CeA.
 EXT_ON = True
+# Stopping (KARARLAR #79): STN pauses all actions; arkypallidal GPe cells then
+# cancel the started go process in striatum (pause-then-cancel, Schmidt 2013).
+ARKY_ON = True
+STOP_W = 0.2           # rIFG -> STN weight (tuned for the stop task)
+STOP_STRENGTH = 6.0    # drive to the auditory thalamus while the stop tone is on
+AUD_STOP_ON = True     # stop signal is a tone: MGN -> A1 -> right IFG
+AUD_IFG_W = 0.1        # A1 -> rIFG weight (tuned for the stop task)
+ARKY_IN_W = 0.03
+ARKY_OUT_W = 0.1
+ARKY_BIAS = -4.0   # quiet at rest (Mallet 2016: few Hz), recruited by the STN stop burst
 EXT_W0 = 0.003
 EXT_WMAX = 0.15
 EXT_LR = 3e-5
@@ -153,6 +163,11 @@ def _default_table(s=1.0):
     t["DRN"] = ("Dorsal raphe (serotonin)", n(30), "RS", 1.0, 2.0)
     t["PPN"] = ("Pedunkulopontin çekirdek", n(30), "RS", 1.0, 2.0)
     t["BF"] = ("Bazal önbeyin (asetilkolin)", n(30), "RS", 1.0, 2.0)
+    if ARKY_ON:
+        t["GPe_A"] = ("Globus pallidus dış (arkipallidal hücreler)", n(30), "FS", ARKY_BIAS, 2.0)
+    if AUD_STOP_ON:
+        t["MGN"] = ("Talamus (işitsel, medial genikulat)", n(30), "TC", -2.0, 2.0)
+        t["A1"] = ("İşitsel korteks", n(60), "RS", 1.2, 3.0)
     if EXT_ON:
         t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
         t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
@@ -201,8 +216,13 @@ class Skeleton:
         self.pop("LC").ext += strength * SHOCK_LC
         self.pop("LHb").ext += strength * 0.5
 
-    def stop_signal(self, strength=12.0):
-        self.pop("rIFG").ext += strength
+    def stop_signal(self, strength=None):
+        strength = STOP_STRENGTH if strength is None else strength
+        if AUD_STOP_ON:
+            # the stop signal is a tone: it has to be heard first
+            self.pop("MGN").ext += strength * self._g("MGN")
+        else:
+            self.pop("rIFG").ext += strength
 
     def motor_rates(self):
         return np.array([self.pop(f"M1_{a}").rate.mean() for a in range(N_ACT)])
@@ -290,7 +310,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
 
     # --- right inferior frontal -> STN (hyperdirect stop pathway) ---
     for a in range(N_ACT):
-        C("rIFG", f"STN_{a}", p=0.3, w=0.08, delay=4,
+        C("rIFG", f"STN_{a}", p=0.3, w=STOP_W, delay=4,
           reference="sağ IFG -> STN, hiperdirekt yol (Aron & Poldrack 2006)")
 
     # --- basal ganglia, one channel per action ---
@@ -404,6 +424,20 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     C("IO", "CB_PC", p=0.3, w=0.3, delay=2, reference="tırmanıcı lif -> Purkinje (Ito 2001)")
     C("CB_PC", "CB_DCN", p=0.4, w=0.06, syn="gaba_a", delay=2, reference="Purkinje -> derin çekirdekler")
     C("CB_DCN", "IO", p=0.2, w=0.03, syn="gaba_a", delay=4, reference="DCN -> alt zeytin (nükleoolivar)")
+
+    # --- stopping: pause (STN) then cancel (arkypallidal GPe -> striatum) ---
+    if AUD_STOP_ON:
+        C("MGN", "A1", p=0.3, w=0.25, delay=3, reference="MGN -> A1 (işitsel röle)")
+        C("A1", "rIFG", p=0.2, w=AUD_IFG_W, delay=5,
+          reference="işitsel korteks -> ventral dikkat ağı / sağ IFG (Aron 2014; Corbetta 2008)")
+    if ARKY_ON:
+        for a in range(N_ACT):
+            C(f"STN_{a}", "GPe_A", p=0.3, w=ARKY_IN_W, delay=2,
+              reference="STN -> GPe; arkipallidal hücreler dur sinyaline yanıt verir (Mallet 2016)")
+            C("GPe_A", f"STR_D1_{a}", p=0.3, w=ARKY_OUT_W, syn="gaba_a", delay=3,
+              reference="arkipallidal GPe -> striatum: başlamış 'git' sürecini iptal eder (Mallet 2016; Schmidt 2013)")
+            C("GPe_A", f"STR_D2_{a}", p=0.3, w=ARKY_OUT_W, syn="gaba_a", delay=3,
+              reference="arkipallidal GPe -> striatum (Mallet 2016)")
 
     # --- fear extinction: tone -> infralimbic -> intercalated cells -| CeA ---
     if EXT_ON:
