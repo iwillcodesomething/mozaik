@@ -180,8 +180,8 @@ def bandit_findings(seeds=(0, 1), n_trials=100, n_rev=3, n_after=80):
     ]
 
 
-def fear_findings(seeds=(0, 1), n_train=12):
-    pre_p, post_p, post_u = [], [], []
+def fear_findings(seeds=(0, 1), n_train=12, n_ext=30):
+    pre_p, post_p, post_u, ext_p, ext_u = [], [], [], [], []
     for seed in seeds:
         sk = _warm(build_skeleton(seed=seed))
         sk.net.plasticity = False
@@ -193,12 +193,28 @@ def fear_findings(seeds=(0, 1), n_train=12):
         sk.net.plasticity = False
         post_p.append(np.mean([T.fear_trial(sk, stim=2)[0] for _ in range(3)]))
         post_u.append(np.mean([T.fear_trial(sk, stim=3)[0] for _ in range(3)]))
-    a, b, c = map(lambda x: float(np.mean(x)), (pre_p, post_p, post_u))
+        # extinction: the conditioned tone alone, no shock (standard protocol)
+        sk.net.plasticity = True
+        for _ in range(n_ext):
+            T.fear_trial(sk, stim=2)
+        sk.net.plasticity = False
+        ext_p.append(np.mean([T.fear_trial(sk, stim=2)[0] for _ in range(3)]))
+        ext_u.append(np.mean([T.fear_trial(sk, stim=3)[0] for _ in range(3)]))
+    a, b, c, d, e = map(lambda x: float(np.mean(x)), (pre_p, post_p, post_u, ext_p, ext_u))
     ok = b > 2 * max(a, 0.5) and b > 1.5 * c
-    return [dict(id="V4-01a", ad="Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır",
+    rows = [dict(id="V4-01a", ad="Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır",
                  sonuc=f"merkezi amigdala: eşlenen ses {a:.1f} → {b:.1f} Hz, eşlenmeyen ses {c:.1f} Hz",
-                 olcut="eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi; sönme henüz yok)",
+                 olcut="eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi)",
                  durum=GECTI if ok else (KISMEN if b > 2 * max(a, 0.5) else KALDI))]
+    gain, left = b - a, d - a
+    frac = left / gain if gain > 0 else float("nan")
+    ok2 = gain > 0 and frac < 0.2
+    rows.append(dict(id="V4-01b", ad="Korku sönmesi: şoksuz seslerle korku tepkisi azalır",
+                     sonuc=f"eşlenen ses: öğrenme sonu {b:.1f} Hz, {n_ext} şoksuz sesten sonra {d:.1f} Hz "
+                           f"(öğrenmeyle gelen artışın %{100 * frac:.0f}'i kaldı); eşlenmeyen ses {c:.1f} → {e:.1f} Hz",
+                     olcut="öğrenmeyle gelen artış beşte birin altına iner (eski modeldeki ölçütün karşılığı)",
+                     durum=GECTI if ok2 else (KISMEN if gain > 0 and frac < 0.6 else KALDI)))
+    return rows
 
 
 def run_all(quick=False, separate=False):
@@ -217,7 +233,7 @@ def run_all(quick=False, separate=False):
     rows += probability_findings(seeds, n_per=20 if quick else 60)
     rows += bandit_findings(bseeds, n_trials=40 if quick else 100, n_rev=1 if quick else 3,
                             n_after=30 if quick else 80)
-    rows += fear_findings(seeds, n_train=4 if quick else 12)
+    rows += fear_findings(seeds, n_train=4 if quick else 12, n_ext=10 if quick else 30)
     return rows, time.time() - t0
 
 

@@ -71,6 +71,8 @@ BIO_TUNED = (
           "bio/skeleton, bio/tasks (striatum)", ("V1-09", "V1-11", "V1-12"), "bio"),
     Tuned("NE_TAU_LEVEL, NE_DEADZONE, SHOCK_LC", "200 ms; 6; 1,5", "bio/skeleton (LC -> amigdala)",
           ("V4-01a",), "bio"),
+    Tuned("EXT_CA_THRESH, EXT_LR, EXT_WMAX, EXT_RELAX", "2; 3e-5; 0,15; 60 s",
+          "bio/skeleton (ses -> IL -> ITC -| CeA)", ("V4-01b",), "bio"),
 )
 
 

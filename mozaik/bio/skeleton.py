@@ -80,6 +80,19 @@ NE_TAU_LEVEL = 200.0
 NE_DEADZONE = 6.0
 # a foot shock drives the locus coeruleus strongly (Aston-Jones & Cohen 2005)
 SHOCK_LC = 1.5
+# Fear extinction (KARARLAR #78). Extinction is new learning that inhibits fear
+# rather than erasing it (Bouton 2004; Milad & Quirk 2002): tone -> IL synapses
+# strengthen Hebbian-style when the tone drives IL hard, which happens when the
+# tone drives the basolateral amygdala (a feared tone). IL -> ITC -| CeA.
+EXT_ON = True
+EXT_W0 = 0.003
+EXT_WMAX = 0.15
+EXT_LR = 3e-5
+EXT_CA_THRESH = 2.0
+EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (heterosynaptic balance)
+BLA_IL_W = 0.02
+IL_ITC_W = 0.05
+ITC_CEA_W = 0.06
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
 import json
@@ -140,6 +153,9 @@ def _default_table(s=1.0):
     t["DRN"] = ("Dorsal raphe (serotonin)", n(30), "RS", 1.0, 2.0)
     t["PPN"] = ("Pedunkulopontin çekirdek", n(30), "RS", 1.0, 2.0)
     t["BF"] = ("Bazal önbeyin (asetilkolin)", n(30), "RS", 1.0, 2.0)
+    if EXT_ON:
+        t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
+        t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
     return t
 
 
@@ -388,6 +404,19 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     C("IO", "CB_PC", p=0.3, w=0.3, delay=2, reference="tırmanıcı lif -> Purkinje (Ito 2001)")
     C("CB_PC", "CB_DCN", p=0.4, w=0.06, syn="gaba_a", delay=2, reference="Purkinje -> derin çekirdekler")
     C("CB_DCN", "IO", p=0.2, w=0.03, syn="gaba_a", delay=4, reference="DCN -> alt zeytin (nükleoolivar)")
+
+    # --- fear extinction: tone -> infralimbic -> intercalated cells -| CeA ---
+    if EXT_ON:
+        C("BLA", "IL", p=0.2, w=BLA_IL_W, delay=6,
+          reference="BLA -> infralimbik korteks (Senn 2014; Likhtik 2005)")
+        for k in range(N_STIM):
+            C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="hebb", elig_rule="coinc",
+              lr=EXT_LR, w_max=EXT_WMAX, soft_bounds=True, ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
+              reference="ses -> IL; sönme sırasında IL'de ateşlemeyle birlikte güçlenir "
+                        "(Milad & Quirk 2002; Burgos-Robles 2007)")
+        C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
+        C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
+          reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
 
     net.finalize()
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,

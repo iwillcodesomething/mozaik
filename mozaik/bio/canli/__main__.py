@@ -35,7 +35,7 @@ def export(seed=0) -> dict:
     for pr in net.projs:
         projs.append(dict(name=pr.name, syn=pr.syn, nmda=pr.nmda_ratio,
                           plastic=pr.plastic or "", lr=pr.lr, wmax=pr.w_max,
-                          rule=pr.elig_rule, tau_e=pr.tau_elig, relax=pr.relax_tau,
+                          rule=pr.elig_rule, tau_e=pr.tau_elig, relax=pr.relax_tau, cath=getattr(pr, "ca_thresh", 0.0),
                           mod=pr.modulator, soft=bool(pr.soft_bounds), ref=pr.reference))
     assert net.N < 65536 and len(net.projs) < 65536
     blobs = [net.spost.astype("<u2"), net.sw.astype("<f4"), net.sdel.astype("<u1"),

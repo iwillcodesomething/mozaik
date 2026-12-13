@@ -65,7 +65,7 @@ const D = /*__DATA__*/null;
 let N, S, POST, W, DEL, PROJ, PREPTR, STYPE, SNMDA, NT = 4, DMAX;
 let V, U, A, B, C, Dd, BIAS, NOISE, G, BUF, REFR, TRACE, RATE, EXT, LES, SPK;
 let CA, CAD = Math.exp(-1 / 100), PLSOFT;
-let PL, PLLR, PLHEBB, PLWMAX, PLPRE, PLDEC, PLMOD, PLRELAX, PLW0, ELIG, PLPOST, PLBYPOST, PLPOSTPTR, PLPREPTR, PLPREIDX;
+let PL, PLLR, PLHEBB, PLWMAX, PLPRE, PLDEC, PLMOD, PLRELAX, PLCATH, PLW0, ELIG, PLPOST, PLBYPOST, PLPOSTPTR, PLPREPTR, PLPREIDX;
 let preHist, MODS, modNames, t = 0, W0all;
 const pop = {};
 // fast noise: a table of standard normal values read with an integer generator
@@ -104,13 +104,13 @@ function setup() {
   const pl = []; for (let k = 0; k < S; k++) if (D.projs[PROJ[k]].plastic) pl.push(k);
   const L = pl.length; PL = Int32Array.from(pl);
   PLLR = new Float64Array(L); PLHEBB = new Uint8Array(L); PLWMAX = new Float64Array(L); PLPRE = new Uint8Array(L); PLSOFT = new Uint8Array(L);
-  PLDEC = new Float64Array(L); PLMOD = new Uint8Array(L); PLRELAX = new Float64Array(L); PLW0 = new Float64Array(L);
+  PLDEC = new Float64Array(L); PLMOD = new Uint8Array(L); PLRELAX = new Float64Array(L); PLCATH = new Float64Array(L); PLW0 = new Float64Array(L);
   ELIG = new Float64Array(L); PLPOST = new Int32Array(L); PLPREIDX = new Int32Array(L);
   const preOf = new Int32Array(S); for (let i = 0; i < N; i++) for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) preOf[k] = i;
   for (let j = 0; j < L; j++) { const k = PL[j], p = D.projs[PROJ[k]];
     const sign = p.plastic === "d2" ? -1 : 1; PLLR[j] = p.lr * sign; PLHEBB[j] = p.plastic === "hebb" ? 1 : 0;
     PLWMAX[j] = p.wmax; PLSOFT[j] = p.soft ? 1 : 0; PLPRE[j] = p.rule === "pre" ? 1 : (p.rule === "coinc" ? 2 : 0); PLDEC[j] = Math.exp(-D.every / p.tau_e);
-    PLMOD[j] = Math.max(0, modNames.indexOf(p.mod)); PLRELAX[j] = p.relax ? D.every / p.relax : 0; PLW0[j] = W[k];
+    PLMOD[j] = Math.max(0, modNames.indexOf(p.mod)); PLCATH[j] = p.cath || 0; PLRELAX[j] = p.relax ? D.every / p.relax : 0; PLW0[j] = W[k];
     PLPOST[j] = POST[k]; PLPREIDX[j] = preOf[k]; }
   PLPREPTR = new Int32Array(N + 1); for (let j = 0; j < L; j++) PLPREPTR[PLPREIDX[j] + 1]++;
   for (let i = 0; i < N; i++) PLPREPTR[i + 1] += PLPREPTR[i];
@@ -169,7 +169,7 @@ function step() {
       if (SNMDA[pj] > 0) BUF[(sl * NT + 1) * N + post] += W[k] * SNMDA[pj];
     }
     if (plOn) {
-      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (PLPRE[j] !== 1) ELIG[j] += D.a_plus * TRACE[PLPREIDX[j]] * (PLPRE[j] === 2 ? CA[i] : 1); }
+      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (PLPRE[j] !== 1) ELIG[j] += D.a_plus * TRACE[PLPREIDX[j]] * (PLPRE[j] === 2 ? Math.max(CA[i] - PLCATH[j], 0) : 1); }
       for (let j = PLPREPTR[i]; j < PLPREPTR[i + 1]; j++) {
         if (PLPRE[j] === 1) { (newPre || (newPre = [])).push(j); } else if (PLPRE[j] === 0) ELIG[j] -= D.a_minus * TRACE[PLPOST[j]]; }
     }

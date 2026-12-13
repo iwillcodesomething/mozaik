@@ -100,11 +100,12 @@ class Projection:
     global synapse arrays; ``idx`` gives this projection's synapses there."""
 
     def __init__(self, pre, post, p=0.1, w=0.05, syn="ampa", delay=2, nmda_ratio=0.0,
-                 plastic=None, lr=0.0, w_max=0.0, topographic=None, reference="", name="",
+                 plastic=None, lr=0.0, w_max=0.0, ca_thresh=0.0, topographic=None, reference="", name="",
                  elig_rule="stdp", tau_elig=1000.0, modulator="da", relax_tau=0.0, soft_bounds=False):
         self.pre, self.post = pre, post
         self.p, self.w, self.syn, self.delay = p, w, syn, int(delay)
         self.nmda_ratio, self.plastic, self.lr = nmda_ratio, plastic, lr
+        self.ca_thresh = ca_thresh   # "coinc": postsynaptic activity needed before LTP (BCM-like)
         self.w_max = w_max or 3.0 * w
         self.topographic, self.reference, self.name = topographic, reference, name
         # "stdp": eligibility from spike timing (pre before post +, post before pre -)
@@ -280,6 +281,7 @@ class Network:
         prerule = np.array([pr.elig_rule == "pre" for pr in self.projs] + [False])
         nodep = np.array([pr.elig_rule == "coinc" for pr in self.projs] + [False])
         soft = np.array([bool(getattr(pr, "soft_bounds", False)) for pr in self.projs] + [False])
+        cath = np.array([getattr(pr, "ca_thresh", 0.0) for pr in self.projs] + [0.0])
         tau_e = np.array([pr.tau_elig for pr in self.projs] + [1000.0])
         relax = np.array([self.consolidate_every / pr.relax_tau if pr.relax_tau else 0.0
                           for pr in self.projs] + [0.0])
@@ -294,6 +296,7 @@ class Network:
         self.pl_prerule = prerule[self.sproj[plast]]
         self.pl_nodep = nodep[self.sproj[plast]]
         self.pl_soft = soft[self.sproj[plast]]
+        self.pl_cath = cath[self.sproj[plast]]
         self.pl_mod = modi[self.sproj[plast]]
         self.pl_relax = relax[self.sproj[plast]]
         self.pl_w0 = self.sw[plast].copy()
@@ -435,7 +438,8 @@ class Network:
                 # "coinc": LTP needs input AND recent postsynaptic firing
                 # (an up-state / burst, as in the triplet rule of Pfister &
                 # Gerstner 2006); single background spikes count little
-                inc[nd] *= self.ca[self.pl_post[kk[nd]]]
+                k3 = kk[nd]
+                inc[nd] *= np.maximum(self.ca[self.pl_post[k3]] - self.pl_cath[k3], 0.0)
             self.elig[kk] += inc
         # pre spike: depression from postsynaptic traces ("pre" rule: +1)
         kk = self._syn_of(self.pl_pre_ptr, fired)
