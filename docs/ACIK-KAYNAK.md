@@ -28,6 +28,10 @@ Bütün dallardaki 29 commit'in tamamı (`git log --all -p`), 178 dosya yolu, PR
 
 [AGPL-3.0](../LICENSE). Bağımlılıklar (NumPy, SciPy, Matplotlib: BSD türü; pytest: MIT) AGPL ile uyumlu. Canlı sayfanın JavaScript motoru projenin kendi kodu. Makalelere yapılan atıflar (bulgu ölçütleri, bölge bağlantıları) telif sorunu yaratmaz; makalelerden metin ya da şekil kopyalanmadı.
 
+## Açılış
+
+Ekrem repoyu 13 Aralık 2026'da herkese açtı. Canlı sayfa ve sürüm dosyaları artık giriş yapmadan iniyor.
+
 ## Açılınca kazanılanlar
 
 - Actions dakikası sınırı kalkar (açık depolarda standart makineler ücretsizdir).

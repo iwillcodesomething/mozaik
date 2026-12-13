@@ -90,7 +90,7 @@ Ekrem'e soru sormadan verilen kararlar ve gerekçeleri. Yeni kararlar en alta ek
 ## 2026-12-13 · Deneme sayfası
 
 54. **Telefonda denenebilen tek dosya.** Beyni denemek için sunucu ya da kurulum gerektirmeyen, önceden hesaplanmış tek bir HTML sayfası yapıldı (`python -m mozaik.demo`). Sekiz deney var (korku, yenilenme, kumar, seçim, bellek, kortizol, flanker, ufuk); her birinde hasar ve ilaç seçenekleri açılıp kapanıyor. Deneyler Actions'ta bir kez çalıştırılıp sonuçları sayfanın içine gömülüyor; sayfa internetsiz açılır.
-55. **Yayın yeri.** Sayfa main'e her gönderimde `deneme-sayfasi` adlı GitHub Release'e yükleniyor; bağlantı sabit: `releases/latest/download/mozaik.html`. Repo özel olduğu için açmak GitHub girişi ister. GitHub Pages açılmadı: özel repoda ücretli plan gerekebilir ve siteyi herkese açık yapabilir; bu Ekrem'in kararı.
+55. **Yayın yeri.** Sayfa main'e her gönderimde `deneme-sayfasi` adlı GitHub Release'e yükleniyor; bağlantı sabit: `releases/latest/download/mozaik.html`. Repo özel olduğu için açmak GitHub girişi istiyordu; 13 Aralık'ta repo herkese açıldı, artık giriş gerekmez. GitHub Pages açılmadı: özel repoda ücretli plan gerekebilir ve siteyi herkese açık yapabilir; bu Ekrem'in kararı.
 56. **Sınır.** Sayfa modelin canlı çalışması değil; seçenekler önceden hesaplanmış sonuçlar arasında geçiş yapıyor. Parametreyi elle değiştirip yeniden çalıştırmak yok.
 
 ## 2026-12-13 · Biyolojik katman (V7 öne alındı)

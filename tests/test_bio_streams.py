@@ -31,3 +31,13 @@ def test_extra_population_changes_nothing_else():
     b, nb = _counts(True)
     assert nb.N == na.N + 20
     assert a == b
+
+
+def test_ci95_matches_t_interval():
+    from mozaik.bio.bulgular import ci95
+    m, lo, hi = ci95([1.0, 2.0, 3.0, 4.0])
+    assert m == 2.5
+    # sd = 1.291, t(3) = 3.18 -> half width 2.05
+    assert abs((hi - lo) / 2 - 3.18 * 1.2910 / 2) < 1e-3
+    m1, lo1, hi1 = ci95([5.0])
+    assert m1 == 5.0 and lo1 != lo1    # one subject: no interval (nan)
