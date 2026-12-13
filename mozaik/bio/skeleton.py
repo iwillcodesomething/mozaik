@@ -1,0 +1,318 @@
+"""Whole-brain skeleton: every major region as a small population of
+spiking neurons, wired along known anatomical pathways.
+
+Breadth before depth (docs/GERCEKCILIK.md section 5). Each model neuron
+stands for millions of real ones; population sizes keep rough proportions
+only where that matters for the circuit. Every projection carries the
+anatomical source it is based on; strengths are hand-set in this first
+version and will be replaced by atlas-derived values (docs/VERI.md).
+
+Loops that work end to end in this version
+  * sensory thalamus -> sensory cortex -> PFC / striatum
+  * cortico-basal ganglia-thalamo-cortical action selection with direct,
+    indirect and hyperdirect pathways, one channel per action
+  * reward -> lateral hypothalamus -> VTA dopamine; ventral striatum value
+    -> dopamine through a fast disinhibitory route (ventral pallidum) and
+    a slow inhibitory route (striosomal GABA-B), so dopamine follows the
+    temporal difference of value plus reward
+  * hippocampal time cells after each cue (cue-specific sequences)
+  * dopamine-modulated STDP at corticostriatal and hippocampo-striatal
+    synapses (D1 with dopamine, D2 against it)
+
+Wired and active but not yet learning: amygdala, cerebellum, hypothalamic
+stress output, locus coeruleus, raphe, pedunculopontine nucleus, basal
+forebrain.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Dict, List
+
+import numpy as np
+
+from .engine import Network, Population
+
+N_ACT = 2         # action channels
+N_STIM = 4        # stimulus channels
+N_BINS = 24       # time-cell bins per stimulus (50 ms each)
+BIN_MS = 50
+DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
+
+import json
+import os
+
+_RATES_FILE = os.path.join(os.path.dirname(__file__), "rates.json")
+RATE_BIAS: Dict[str, float] = {}
+if os.path.exists(_RATES_FILE):
+    RATE_BIAS.update(json.load(open(_RATES_FILE)))
+
+
+def _pop_table(s=1.0):
+    """Population table with tonic inputs set by tools/tune_bio_rates.py."""
+    t = _default_table(s)
+    return {k: (r, n, c, RATE_BIAS.get(k, b), no) for k, (r, n, c, b, no) in t.items()}
+
+
+# population name -> (region, n, cell, bias, noise)
+def _default_table(s=1.0):
+    def n(x):
+        return max(4, int(round(x * s)))
+    t = {}
+    for k in range(N_STIM):
+        t[f"TH_sens_{k}"] = ("Talamus (duyusal röle)", n(30), "TC", -2.0, 2.0)
+        t[f"CTX_sens_{k}"] = ("Duyu korteksi", n(60), "RS", 1.2, 3.0)
+    t["CTX_sens_FS"] = ("Duyu korteksi", n(60), "FS", 2.0, 2.0)
+    t["PFC"] = ("Prefrontal korteks", n(240), "RS", 1.2, 3.0)
+    t["PFC_FS"] = ("Prefrontal korteks", n(60), "FS", 2.0, 2.0)
+    t["rIFG"] = ("Sağ alt frontal korteks", n(40), "RS", 0.8, 3.0)
+    for a in range(N_ACT):
+        t[f"M1_{a}"] = ("Motor korteks", n(60), "RS", 1.0, 3.0)
+        t[f"STR_D1_{a}"] = ("Striatum (D1, doğrudan yol)", n(80), "MSN", -1.0, 3.0)
+        t[f"STR_D2_{a}"] = ("Striatum (D2, dolaylı yol)", n(80), "MSN", -1.0, 3.0)
+        t[f"GPe_{a}"] = ("Globus pallidus dış", n(30), "PACE", 6.5, 2.0)
+        t[f"STN_{a}"] = ("Subtalamik çekirdek", n(20), "RS", 6.0, 2.0)
+        t[f"GPi_{a}"] = ("Globus pallidus iç / SNr", n(30), "PACE", 7.0, 2.0)
+        t[f"TH_mot_{a}"] = ("Talamus (motor, VA/VL)", n(30), "TC", -1.0, 2.0)
+    t["M1_FS"] = ("Motor korteks", n(40), "FS", 2.0, 2.0)
+    t["STR_FSI"] = ("Striatum (hızlı ateşleyen ara nöron)", n(30), "FS", 1.0, 2.0)
+    t["VS"] = ("Ventral striatum (akumbens)", n(120), "MSN", -0.5, 3.0)
+    t["VP"] = ("Ventral pallidum", n(40), "PACE", 6.0, 2.0)
+    t["VTA_DA"] = ("VTA / SNc dopamin", n(60), "DA", 1.6, 2.0)
+    t["VTA_GABA"] = ("VTA GABA", n(30), "FS", 1.5, 2.0)
+    t["LH"] = ("Lateral hipotalamus", n(40), "RS", 0.5, 2.0)
+    t["PVN"] = ("Hipotalamus (PVN, stres)", n(30), "RS", 0.5, 2.0)
+    for k in range(N_STIM):
+        t[f"HPC_time_{k}"] = ("Hipokampus (zaman hücreleri, CA1)", n(10) * N_BINS, "RS", 0.0, 1.0)
+    t["HPC_CA3"] = ("Hipokampus (CA3)", n(100), "RS", 0.8, 3.0)
+    t["BLA"] = ("Amigdala (bazolateral)", n(80), "RS", 0.8, 3.0)
+    t["CeA"] = ("Amigdala (merkezi, GABA)", n(40), "MSN", 0.0, 3.0)
+    t["CB_GrC"] = ("Beyincik (granül hücreleri)", n(200), "RS", 0.5, 3.0)
+    t["CB_PC"] = ("Beyincik (Purkinje)", n(30), "PC", 1.5, 2.0)
+    t["CB_DCN"] = ("Beyincik (derin çekirdekler)", n(30), "RS", 5.0, 2.0)
+    t["IO"] = ("Alt zeytin çekirdeği", n(20), "RS", 0.0, 2.0)
+    t["LC"] = ("Locus coeruleus (noradrenalin)", n(30), "RS", 1.0, 2.0)
+    t["DRN"] = ("Dorsal raphe (serotonin)", n(30), "RS", 1.0, 2.0)
+    t["PPN"] = ("Pedunkulopontin çekirdek", n(30), "RS", 1.0, 2.0)
+    t["BF"] = ("Bazal önbeyin (asetilkolin)", n(30), "RS", 1.0, 2.0)
+    return t
+
+
+@dataclass
+class Skeleton:
+    net: Network
+    scale: float
+    time_chains: Dict[int, List[np.ndarray]] = field(default_factory=dict)
+
+    # ------------------------------------------------------------------
+    def pop(self, name) -> Population:
+        return self.net.pops[name]
+
+    def regions(self):
+        out = {}
+        for p in self.net.pops.values():
+            out.setdefault(p.region, []).append(p.name)
+        return out
+
+    # --- task interface -------------------------------------------------
+    def stimulus(self, k, strength=6.0):
+        """Drive the sensory thalamus channel of stimulus k for this step."""
+        self.pop(f"TH_sens_{k}").ext += strength
+
+    def start_cue(self, k, strength=25.0):
+        """Kick the first bin of the cue's hippocampal time-cell chain."""
+        first = self.time_chains[k][0]
+        self.pop(f"HPC_time_{k}").ext[first] += strength
+
+    def reward(self, amount=1.0, strength=14.0):
+        self.pop("LH").ext += strength * amount
+
+    def shock(self, strength=10.0):
+        self.pop("BLA").ext += strength
+        self.pop("PVN").ext += strength * 0.5
+        self.pop("LC").ext += strength * 0.5
+
+    def stop_signal(self, strength=12.0):
+        self.pop("rIFG").ext += strength
+
+    def motor_rates(self):
+        return np.array([self.pop(f"M1_{a}").rate.mean() for a in range(N_ACT)])
+
+    def dopamine_rate(self):
+        return float(self.net.da_level)
+
+    def step(self, ms=1):
+        for _ in range(ms):
+            self.net.step()
+
+
+def _chain_masks(n_per, n_bins):
+    return [np.arange(b * n_per, (b + 1) * n_per) for b in range(n_bins)]
+
+
+def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=2e-4,
+                   lr_value=4e-4, overrides=None) -> Skeleton:
+    """Build the whole-brain skeleton. ``overrides`` maps a projection name
+    ("pre->post") to keyword changes, for drugs, lesions and tuning."""
+    net = Network(seed=seed)
+    table = _pop_table(scale)
+    for name, (region, n, cell, bias, noise) in table.items():
+        net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
+    ov = overrides or {}
+
+    def C(pre, post, **kw):
+        kw.update(ov.get(f"{pre}->{post}", {}))
+        if kw.pop("off", False):
+            return None
+        return net.connect(pre, post, **kw)
+
+    # --- sensory thalamus -> sensory cortex (topographic per stimulus) ---
+    for k in range(N_STIM):
+        C(f"TH_sens_{k}", f"CTX_sens_{k}", p=0.3, w=0.10, delay=3,
+          reference="LGN/MGN -> katman 4 (Sherman & Guillery 2006)")
+        C(f"TH_sens_{k}", "CTX_sens_FS", p=0.2, w=0.06, delay=3,
+          reference="talamokortikal ileri besleme inhibisyonu (Gabernet 2005)")
+        C("CTX_sens_FS", f"CTX_sens_{k}", p=0.3, w=0.06, syn="gaba_a", delay=1,
+          reference="yerel PV inhibisyonu")
+        C(f"CTX_sens_{k}", "CTX_sens_FS", p=0.2, w=0.03, delay=1, reference="yerel")
+        C(f"CTX_sens_{k}", f"TH_sens_{k}", p=0.1, w=0.02, delay=6,
+          reference="katman 6 kortikotalamik geri bildirim")
+        C(f"CTX_sens_{k}", "PFC", p=0.06, w=0.05, delay=5,
+          reference="duyu -> asosiyasyon -> prefrontal (Felleman & Van Essen 1991)")
+        C(f"CTX_sens_{k}", "BLA", p=0.05, w=0.04, delay=8,
+          reference="duyu korteksi -> lateral amigdala (LeDoux 2000)")
+        C(f"TH_sens_{k}", "BLA", p=0.05, w=0.03, delay=4,
+          reference="talamus -> lateral amigdala, kısa yol (LeDoux 2000)")
+        C(f"CTX_sens_{k}", "CB_GrC", p=0.03, w=0.04, delay=6,
+          reference="korteks -> pons -> yosunsu lif -> granül (Schmahmann 1997)")
+        for a in range(N_ACT):
+            C(f"CTX_sens_{k}", f"STR_D1_{a}", p=0.25, w=0.035, delay=4, nmda_ratio=0.3,
+              plastic="d1", lr=lr_dorsal,
+              reference="kortikostriatal, D1 MSN; dopaminle STDP (Shen 2008; Reynolds 2001)")
+            C(f"CTX_sens_{k}", f"STR_D2_{a}", p=0.25, w=0.035, delay=4, nmda_ratio=0.3,
+              plastic="d2", lr=lr_dorsal,
+              reference="kortikostriatal, D2 MSN; dopamin LTD/LTP tersi (Shen 2008)")
+        C(f"CTX_sens_{k}", "STR_FSI", p=0.1, w=0.03, delay=4,
+          reference="korteks -> striatal FSI (Mallet 2005)")
+
+    # --- prefrontal ---
+    C("PFC", "PFC", p=0.03, w=0.02, delay=2, nmda_ratio=0.5,
+      reference="yinelemeli katman 2/3 bağlantıları")
+    C("PFC", "PFC_FS", p=0.1, w=0.03, delay=1, reference="yerel")
+    C("PFC_FS", "PFC", p=0.3, w=0.06, syn="gaba_a", delay=1, reference="yerel PV")
+    C("PFC", "VS", p=0.05, w=0.03, delay=4, reference="mPFC/OFC -> akumbens (Haber 2003)")
+    C("PFC", "rIFG", p=0.05, w=0.02, delay=3, reference="prefrontal içi")
+    C("PFC", "BLA", p=0.03, w=0.02, delay=6, reference="mPFC -> BLA")
+    C("PFC", "LC", p=0.02, w=0.02, delay=8, reference="mPFC/ACC -> LC (Aston-Jones & Cohen 2005)")
+    C("PFC", "DRN", p=0.02, w=0.02, delay=8, reference="mPFC -> DRN (Warden 2012)")
+    for a in range(N_ACT):
+        C("PFC", f"STR_D1_{a}", p=0.05, w=0.02, delay=4, reference="PFC -> kaudat")
+        C("PFC", f"STR_D2_{a}", p=0.05, w=0.02, delay=4, reference="PFC -> kaudat")
+        C("PFC", f"M1_{a}", p=0.03, w=0.02, delay=4, reference="premotor -> M1")
+
+    # --- right inferior frontal -> STN (hyperdirect stop pathway) ---
+    for a in range(N_ACT):
+        C("rIFG", f"STN_{a}", p=0.3, w=0.08, delay=4,
+          reference="sağ IFG -> STN, hiperdirekt yol (Aron & Poldrack 2006)")
+
+    # --- basal ganglia, one channel per action ---
+    for a in range(N_ACT):
+        C(f"STR_D1_{a}", f"GPi_{a}", p=0.3, w=0.12, syn="gaba_a", delay=4,
+          reference="doğrudan yol D1 -> GPi/SNr (Albin 1989; Gerfen 1990)")
+        C(f"STR_D2_{a}", f"GPe_{a}", p=0.3, w=0.12, syn="gaba_a", delay=4,
+          reference="dolaylı yol D2 -> GPe")
+        C(f"GPe_{a}", f"STN_{a}", p=0.3, w=0.05, syn="gaba_a", delay=3, reference="GPe -> STN")
+        C(f"GPe_{a}", f"GPi_{a}", p=0.2, w=0.03, syn="gaba_a", delay=3, reference="GPe -> GPi")
+        C(f"STN_{a}", f"GPe_{a}", p=0.2, w=0.02, delay=2, reference="STN -> GPe")
+        for b in range(N_ACT):
+            C(f"STN_{a}", f"GPi_{b}", p=0.3, w=0.035, delay=2,
+              reference="STN -> GPi, yaygın (Parent & Hazrati 1995; Mink 1996)")
+        C(f"GPi_{a}", f"TH_mot_{a}", p=0.4, w=0.10, syn="gaba_a", delay=3,
+          reference="GPi -> VA/VL talamus (Alexander, DeLong & Strick 1986)")
+        C(f"TH_mot_{a}", f"M1_{a}", p=0.3, w=0.05, delay=3, reference="VA/VL -> motor korteks")
+        C(f"M1_{a}", f"TH_mot_{a}", p=0.2, w=0.012, delay=4, reference="M1 -> talamus geri bildirim")
+        C(f"M1_{a}", f"M1_{a}", p=0.1, w=0.012, delay=2, reference="yerel yineleme")
+        C(f"M1_{a}", "M1_FS", p=0.2, w=0.04, delay=1, reference="yerel")
+        C("M1_FS", f"M1_{a}", p=0.4, w=0.08, syn="gaba_a", delay=1, reference="yerel PV, kanallar arası rekabet")
+        C(f"M1_{a}", f"STR_D1_{a}", p=0.05, w=0.005, delay=4, reference="M1 -> putamen")
+        C(f"TH_mot_{a}", "M1_FS", p=0.2, w=0.03, delay=3, reference="talamus -> korteks ileri besleme inhibisyonu")
+        C(f"TH_mot_{a}", f"STR_D1_{a}", p=0.2, w=0.02, delay=3,
+          reference="talamostriatal (CM/Pf -> striatum; Smith 2004)")
+        C(f"TH_mot_{a}", f"STR_D2_{a}", p=0.2, w=0.02, delay=3, reference="talamostriatal")
+        C(f"M1_{a}", f"STN_{a}", p=0.1, w=0.02, delay=3, reference="M1 -> STN")
+        C(f"M1_{a}", "CB_GrC", p=0.03, w=0.03, delay=6, reference="korteks -> pons -> beyincik")
+        C("STR_FSI", f"STR_D1_{a}", p=0.3, w=0.05, syn="gaba_a", delay=1, reference="FSI -> MSN (Koós & Tepper 1999)")
+        C("STR_FSI", f"STR_D2_{a}", p=0.3, w=0.05, syn="gaba_a", delay=1, reference="FSI -> MSN")
+        for b in range(N_ACT):
+            if a != b:
+                C(f"STR_D1_{a}", f"STR_D1_{b}", p=0.1, w=0.02, syn="gaba_a", delay=1,
+                  reference="MSN yan inhibisyonu (Tunstall 2002)")
+        C(f"CB_DCN", f"TH_mot_{a}", p=0.1, w=0.02, delay=4, reference="derin çekirdekler -> VL talamus")
+        C(f"PPN", f"TH_mot_{a}", p=0.05, w=0.01, delay=4, reference="PPN -> talamus")
+        C(f"GPi_{a}", "PPN", p=0.05, w=0.02, syn="gaba_a", delay=4, reference="GPi -> PPN")
+
+    # --- hippocampal time cells (cue-specific sequences) ---
+    chains = {}
+    for k in range(N_STIM):
+        pk = net.pops[f"HPC_time_{k}"]
+        n_per = pk.n // N_BINS
+        masks = _chain_masks(n_per, N_BINS)
+        chains[k] = masks
+        topo = np.zeros((pk.n, pk.n), dtype=bool)
+        for b in range(N_BINS - 1):
+            topo[np.ix_(masks[b + 1], masks[b])] = True
+        C(f"HPC_time_{k}", f"HPC_time_{k}", p=1.0, w=0.09, delay=BIN_MS, topographic=topo,
+          reference="hipokampal zaman hücreleri dizisi (MacDonald ve ark. 2011)")
+        C(f"CTX_sens_{k}", "HPC_CA3", p=0.03, w=0.03, delay=8, reference="korteks -> entorinal -> CA3")
+        C(f"HPC_time_{k}", "VS", p=0.15, w=0.008, delay=4, nmda_ratio=0.3, plastic="d1", lr=lr_value, w_max=0.08,
+          reference="ventral hipokampus -> akumbens; dopaminle öğrenme (Britt 2012)")
+        C(f"HPC_time_{k}", "BLA", p=0.02, w=0.02, delay=6, reference="ventral CA1 -> BLA")
+    C("HPC_CA3", "HPC_CA3", p=0.05, w=0.02, delay=3, reference="CA3 yinelemeli")
+    C("HPC_CA3", "VS", p=0.03, w=0.02, delay=5, reference="hipokampus -> akumbens")
+    C("HPC_CA3", "PFC", p=0.02, w=0.02, delay=6, reference="hipokampus -> mPFC")
+    C("BF", "HPC_CA3", p=0.05, w=0.01, delay=5, reference="medial septum -> hipokampus")
+
+    # --- value -> dopamine: TD-like difference via fast and slow routes ---
+    C("VS", "VP", p=0.3, w=0.10, syn="gaba_a", delay=3,
+      reference="akumbens -> ventral pallidum (Zahm 1989)")
+    C("VP", "VTA_DA", p=0.3, w=0.035, syn="gaba_a", delay=2,
+      reference="ventral pallidum -> VTA, tonik inhibisyon (Floresco 2003)")
+    C("VS", "VTA_DA", p=0.3, w=0.012, syn="gaba_b", delay=5,
+      reference="striozomal MSN -> dopamin nöronu, yavaş GABA-B (Fujiyama 2011; Joel, Niv & Ruppin 2002)")
+    C("LH", "VTA_DA", p=0.3, w=0.08, delay=3,
+      reference="lateral hipotalamus -> VTA, ödül (Nieh 2016)")
+    C("PPN", "VTA_DA", p=0.1, w=0.02, delay=3, reference="PPN -> VTA (Okada 2009)")
+    C("VTA_GABA", "VTA_DA", p=0.3, w=0.03, syn="gaba_a", delay=1, reference="VTA GABA -> DA (Eshel 2015)")
+    C("LH", "VTA_GABA", p=0.1, w=0.02, delay=3, reference="LH -> VTA GABA")
+    C("CeA", "VTA_DA", p=0.05, w=0.01, syn="gaba_a", delay=4, reference="CeA -> VTA")
+    C("VTA_DA", "PFC", p=0.05, w=0.005, delay=10, reference="mezokortikal dopamin (iletim)")
+    C("DRN", "VTA_DA", p=0.05, w=0.01, delay=5, reference="DRN -> VTA")
+
+    # --- amygdala, hypothalamus, brainstem ---
+    C("BLA", "CeA", p=0.2, w=0.05, delay=3, reference="BLA -> CeA (Pare 2004)")
+    C("BLA", "VS", p=0.05, w=0.02, delay=4, reference="BLA -> akumbens (Ambroggi 2008)")
+    C("BLA", "PFC", p=0.02, w=0.02, delay=6, reference="BLA -> mPFC")
+    C("CeA", "LC", p=0.2, w=0.04, syn="ampa", delay=5, reference="CeA -> LC, CRF (Valentino 2008)")
+    C("CeA", "PVN", p=0.2, w=0.04, delay=5, reference="CeA -> BNST -> PVN (Herman 2005)")
+    C("CeA", "PPN", p=0.05, w=0.02, syn="gaba_a", delay=4, reference="CeA -> beyin sapı")
+    C("LC", "PFC", p=0.05, w=0.005, delay=10, reference="LC -> korteks (iletim)")
+    C("BF", "PFC", p=0.05, w=0.005, delay=6, reference="bazal önbeyin -> korteks")
+    C("DRN", "PFC", p=0.03, w=0.005, delay=8, reference="raphe -> korteks")
+    C("PFC", "BF", p=0.02, w=0.02, delay=6, reference="PFC -> bazal önbeyin")
+
+    # --- cerebellum ---
+    C("CB_GrC", "CB_PC", p=0.3, w=0.01, delay=2, reference="paralel lifler -> Purkinje")
+    C("IO", "CB_PC", p=0.3, w=0.3, delay=2, reference="tırmanıcı lif -> Purkinje (Ito 2001)")
+    C("CB_PC", "CB_DCN", p=0.4, w=0.06, syn="gaba_a", delay=2, reference="Purkinje -> derin çekirdekler")
+    C("CB_DCN", "IO", p=0.2, w=0.03, syn="gaba_a", delay=4, reference="DCN -> alt zeytin (nükleoolivar)")
+
+    net.finalize()
+    net.da_pop = net.pops["VTA_DA"]
+    net.da_gain = da_gain
+    net.da_tonic = DA_TONIC_HZ
+    net.reset()
+    sk = Skeleton(net, scale, chains)
+    for name in lesion:
+        for pname, p in net.pops.items():
+            if pname == name or pname.startswith(name + "_") or p.region == name:
+                p.lesioned = True
+    return sk

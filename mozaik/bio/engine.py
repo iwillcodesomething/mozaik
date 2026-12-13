@@ -9,6 +9,11 @@ excitation (NMDA, 100 ms, voltage-dependent magnesium block; Jahr &
 Stevens 1990), fast inhibition (GABA-A, 10 ms) and slow inhibition
 (GABA-B, 150 ms). Each projection has its own conduction delay in ms.
 
+Implementation: all neurons of all populations live in one set of global
+arrays, and spikes are delivered event by event: when a neuron fires, the
+conductance increments of its outgoing synapses are written into a ring
+buffer at their arrival time (one vectorised scatter per step).
+
 Plasticity: dopamine-modulated spike-timing-dependent plasticity with a
 synaptic eligibility trace (Izhikevich 2007, "Solving the distal reward
 problem"; Frémaux & Gerstner 2016): pre-before-post pairings write a
@@ -23,15 +28,16 @@ Izhikevich's model).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+
 from typing import Dict, List, Optional
 
 import numpy as np
-import scipy.sparse as sp
 
 E_EXC, E_INH = 0.0, -80.0
 TAU = {"ampa": 5.0, "nmda": 100.0, "gaba_a": 10.0, "gaba_b": 150.0}
 REV = {"ampa": E_EXC, "nmda": E_EXC, "gaba_a": E_INH, "gaba_b": E_INH}
+SYN_TYPES = ["ampa", "nmda", "gaba_a", "gaba_b"]
+SYN_ID = {k: i for i, k in enumerate(SYN_TYPES)}
 
 # (a, b, c, d) from Izhikevich 2003/2004 and 2007 (book, ch. 8)
 CELL_TYPES = {
@@ -47,154 +53,84 @@ CELL_TYPES = {
 }
 
 
-@dataclass
 class Population:
-    name: str
-    n: int
-    cell: str = "RS"
-    bias: float = 0.0          # constant input (tonic drive)
-    noise: float = 2.0         # s.d. of input noise per ms (background synapses)
-    region: str = ""
-    # state
-    v: np.ndarray = field(default=None, repr=False)
-    u: np.ndarray = field(default=None, repr=False)
-    g: Dict[str, np.ndarray] = field(default_factory=dict, repr=False)
-    spikes: np.ndarray = field(default=None, repr=False)
-    ext: np.ndarray = field(default=None, repr=False)   # external current this step
-    trace: np.ndarray = field(default=None, repr=False)  # STDP trace (20 ms)
-    rate: np.ndarray = field(default=None, repr=False)   # smoothed rate, Hz
-    lesioned: bool = False
+    """A group of neurons of one cell type in one region. Before the network
+    is finalised it only holds parameters; afterwards its state attributes
+    are views into the network's global arrays."""
 
-    def __post_init__(self):
-        a, b, c, d = CELL_TYPES[self.cell]
-        self.a = np.full(self.n, a)
-        self.b = np.full(self.n, b)
-        self.c = np.full(self.n, c)
-        self.d = np.full(self.n, d)
-        self.reset()
+    def __init__(self, name, n, cell="RS", bias=0.0, noise=2.0, region=""):
+        self.name, self.n, self.cell = name, int(n), cell
+        self.bias, self.noise, self.region = float(bias), float(noise), region
+        self.net = None
+        self.sl = None
 
-    def reset(self, rng=None):
-        rng = rng if rng is not None else np.random.default_rng(0)
-        self.v = self.c + rng.uniform(0, 10, self.n)
-        self.u = self.b * self.v
-        self.g = {k: np.zeros(self.n) for k in TAU}
-        self.spikes = np.zeros(self.n, dtype=bool)
-        self.ext = np.zeros(self.n)
-        self.trace = np.zeros(self.n)
-        self.rate = np.zeros(self.n)
+    def _view(attr):
+        def get(self):
+            return getattr(self.net, attr)[self.sl]
 
-    def step(self, rng, dt=1.0):
-        I = self.bias + self.ext
-        if self.noise:
-            I = I + self.noise * rng.standard_normal(self.n)
-        v = self.v
-        for name, gk in self.g.items():
-            if name == "nmda":
-                mg = 1.0 / (1.0 + np.exp(-0.062 * v) * (1.0 / 3.57))
-                I = I + gk * mg * (REV[name] - v)
-            else:
-                I = I + gk * (REV[name] - v)
-        if self.lesioned:
-            I = np.full(self.n, -50.0)
-        h = 0.5 * dt
-        for _ in range(2):
-            v = v + h * (0.04 * v * v + 5.0 * v + 140.0 - self.u + I)
-            np.minimum(v, 35.0, out=v)
-        self.u = self.u + dt * self.a * (self.b * v - self.u)
-        s = v >= 30.0
-        v[s] = self.c[s]
-        self.u[s] += self.d[s]
-        self.v = v
-        self.spikes = s
-        for name, gk in self.g.items():
-            gk *= np.exp(-dt / TAU[name])
-        self.trace *= np.exp(-dt / 20.0)
-        self.trace[s] += 1.0
-        self.rate += (s * (1000.0 / dt) - self.rate) * (dt / 50.0)
-        self.ext[:] = 0.0
-        return s
+        def set_(self, val):
+            getattr(self.net, attr)[self.sl] = val
+        return property(get, set_)
+
+    v = _view("v")
+    u = _view("u")
+    ext = _view("ext")
+    spikes = _view("spikes")
+    trace = _view("trace")
+    rate = _view("rate")
+    bias_v = _view("bias")
+
+    @property
+    def lesioned(self):
+        return bool(self.net.lesion[self.sl].all()) if self.net is not None else False
+
+    @lesioned.setter
+    def lesioned(self, val):
+        self.net.lesion[self.sl] = bool(val)
+
+    def g(self, syn):
+        return self.net.g[SYN_ID[syn], self.sl]
+
+    def __repr__(self):
+        return f"Population({self.name!r}, n={self.n}, cell={self.cell!r})"
 
 
-@dataclass
 class Projection:
-    """Sparse synaptic connections pre -> post."""
-    pre: Population
-    post: Population
-    p: float = 0.1             # connection probability
-    w: float = 0.05            # mean conductance increment per spike
-    syn: str = "ampa"
-    delay: int = 2             # ms
-    nmda_ratio: float = 0.0    # extra NMDA conductance (fraction of w)
-    plastic: Optional[str] = None  # None, "d1" (learns with dopamine), "d2" (against)
-    lr: float = 0.0
-    w_max: float = 0.0
-    topographic: Optional[np.ndarray] = None  # optional (n_post, n_pre) mask
-    reference: str = ""
-    name: str = ""
+    """Synapses from one population to another. Weights live in the network's
+    global synapse arrays; ``idx`` gives this projection's synapses there."""
 
-    def build(self, rng):
+    def __init__(self, pre, post, p=0.1, w=0.05, syn="ampa", delay=2, nmda_ratio=0.0,
+                 plastic=None, lr=0.0, w_max=0.0, topographic=None, reference="", name=""):
+        self.pre, self.post = pre, post
+        self.p, self.w, self.syn, self.delay = p, w, syn, int(delay)
+        self.nmda_ratio, self.plastic, self.lr = nmda_ratio, plastic, lr
+        self.w_max = w_max or 3.0 * w
+        self.topographic, self.reference, self.name = topographic, reference, name
+        self.idx = None
+
+    def sample(self, rng):
         npost, npre = self.post.n, self.pre.n
         if self.topographic is not None:
-            mask = (rng.random((npost, npre)) < self.p) & self.topographic.astype(bool)
+            mask = (rng.random((npost, npre)) < self.p) & np.asarray(self.topographic, bool)
             rows, cols = np.nonzero(mask)
         else:
             nnz = rng.binomial(npost * npre, min(self.p, 1.0))
             flat = rng.choice(npost * npre, nnz, replace=False) if nnz else np.zeros(0, int)
             rows, cols = np.divmod(flat, npre)
         vals = self.w * rng.uniform(0.5, 1.5, len(rows))
-        self.W = sp.csr_matrix((vals, (rows, cols)), shape=(npost, npre))
-        self.W.sort_indices()
-        self.Wt = None
-        if self.plastic:
-            if not self.w_max:
-                self.w_max = 3.0 * self.w
-            self.elig = np.zeros(self.W.nnz)
-            self._rows = np.repeat(np.arange(npost), np.diff(self.W.indptr))
-            self._cols = self.W.indices.copy()
-            order = np.argsort(self._cols, kind="stable")
-            self._by_pre = order
-            self._pre_ptr = np.searchsorted(self._cols[order], np.arange(npre + 1))
-        else:
-            self.Wt = self.W.T.tocsr()
-        self.w0 = self.W.data.copy()
+        return rows, cols, vals
 
-    def transmit(self, pre_spikes):
-        idx = np.flatnonzero(pre_spikes)
-        if not len(idx):
-            return
-        if self.Wt is not None:
-            inc = np.asarray(self.Wt[idx].sum(axis=0)).ravel()
-        else:
-            inc = np.asarray(self.W[:, idx].sum(axis=1)).ravel()
-        self.post.g[self.syn] += inc
-        if self.nmda_ratio:
-            self.post.g["nmda"] += self.nmda_ratio * inc
+    @property
+    def weights(self):
+        return self.net.sw[self.idx]
 
-    def stdp(self, pre_spikes, a_plus=1.0, a_minus=1.05):
-        """Write eligibility from spike pairings (nearest-trace STDP)."""
-        post_idx = np.flatnonzero(self.post.spikes)
-        if len(post_idx):
-            ptr = self.W.indptr
-            for i in post_idx:
-                sl = slice(ptr[i], ptr[i + 1])
-                self.elig[sl] += a_plus * self.pre.trace[self._cols[sl]]
-        pre_idx = np.flatnonzero(pre_spikes)
-        if len(pre_idx):
-            for j in pre_idx:
-                k = self._by_pre[self._pre_ptr[j]:self._pre_ptr[j + 1]]
-                self.elig[k] -= a_minus * self.post.trace[self._rows[k]]
+    def scale(self, factor):
+        """Multiply this projection's weights (drugs, lesions of a pathway)."""
+        self.net.sw[self.idx] *= factor
 
-    def consolidate(self, da, every, tau_e=1000.0):
-        """Turn eligibility into weight change with the dopamine signal
-        (da: deviation of dopamine from tonic, in units of tonic level)."""
-        sign = 1.0 if self.plastic == "d1" else -1.0
-        if self.plastic == "hebb":
-            sign, da = 1.0, 1.0
-        dw = self.lr * sign * da * self.elig * every
-        d = self.W.data + dw
-        np.clip(d, 0.0, self.w_max, out=d)
-        self.W.data[:] = d
-        self.elig *= np.exp(-every / tau_e)
+    @property
+    def n_syn(self):
+        return 0 if self.idx is None else len(self.idx)
 
 
 class Network:
@@ -203,78 +139,228 @@ class Network:
         self.dt = dt
         self.pops: Dict[str, Population] = {}
         self.projs: List[Projection] = []
+        self._pending = []
+        self.N = 0
         self.t = 0
         self.da_pop: Optional[Population] = None
         self.da_tonic = 1.0
         self.da_level = 0.0
         self.da_gain = 1.0        # drug/disease scaling of released dopamine
+        self.da_offset = 0.0      # lasting receptor stimulation (+) or block (-) by a drug
+        self.da_deadzone = 0.3
+        self.tau_tonic = 10000.0  # ms; tonic level adapts slowly (Grace 1991)
+        self.da_baseline = 1.0
         self.consolidate_every = 10
-        self._hist = {}
-        self._max_delay = 1
+        self.tau_elig = 1000.0
+        self.a_plus, self.a_minus = 1.0, 1.05
         self.recorders: Dict[str, list] = {}
+        self.finalized = False
+        self.refractory = 2.0      # ms
+        self.plasticity = True     # switch learning off (e.g. while setting baseline rates)
 
+    # ------------------------------------------------------------------ build
     def add(self, pop: Population) -> Population:
+        assert not self.finalized
+        pop.net = self
+        pop.sl = slice(self.N, self.N + pop.n)
+        pop.offset = self.N
+        self.N += pop.n
         self.pops[pop.name] = pop
         return pop
 
     def connect(self, pre, post, **kw) -> Projection:
-        pr = Projection(self.pops[pre], self.pops[post], name=f"{pre}->{post}", **kw)
-        pr.build(self.rng)
+        assert not self.finalized
+        pr = Projection(self.pops[pre], self.pops[post], name=kw.pop("name", f"{pre}->{post}"), **kw)
+        pr.net = self
+        rows, cols, vals = pr.sample(self.rng)
+        pr.topographic = None
+        self._pending.append((pr, rows + pr.post.offset, cols + pr.pre.offset, vals))
         self.projs.append(pr)
-        self._max_delay = max(self._max_delay, pr.delay)
         return pr
 
     def finalize(self):
-        D = self._max_delay + 1
-        self._hist = {n: np.zeros((D, p.n), dtype=bool) for n, p in self.pops.items()}
-        self._D = D
-        self._plastic = [p for p in self.projs if p.plastic]
+        N = self.N
+        pops = list(self.pops.values())
+        cell = lambda k: np.concatenate([np.full(p.n, CELL_TYPES[p.cell][k]) for p in pops])
+        self.a, self.b, self.c, self.d = cell(0), cell(1), cell(2), cell(3)
+        self.bias = np.concatenate([np.full(p.n, p.bias) for p in pops])
+        self.noise = np.concatenate([np.full(p.n, p.noise) for p in pops])
+        self.lesion = np.zeros(N, bool)
+        # synapses (sorted by presynaptic neuron for event-driven delivery)
+        posts, pres, ws, dels, typ, nm, pid = [], [], [], [], [], [], []
+        for k, (pr, r, c, v) in enumerate(self._pending):
+            posts.append(r); pres.append(c); ws.append(v)
+            dels.append(np.full(len(r), pr.delay)); typ.append(np.full(len(r), SYN_ID[pr.syn]))
+            nm.append(np.full(len(r), pr.nmda_ratio)); pid.append(np.full(len(r), k))
+        cat = lambda x, dt: np.concatenate(x).astype(dt) if x else np.zeros(0, dt)
+        post, pre, w = cat(posts, np.int64), cat(pres, np.int64), cat(ws, float)
+        dl, ty, nr, pj = cat(dels, np.int64), cat(typ, np.int64), cat(nm, float), cat(pid, np.int64)
+        order = np.lexsort((post, pre))
+        self.spost, self.spre, self.sw = post[order], pre[order], w[order]
+        self.sdel, self.styp, self.snmda, self.sproj = dl[order], ty[order], nr[order], pj[order]
+        self.pre_ptr = np.searchsorted(self.spre, np.arange(N + 1))
+        for k, pr in enumerate(self.projs):
+            pr.idx = np.flatnonzero(self.sproj == k)
+        self._pending = []
+        self.D = int(self.sdel.max()) + 1 if len(self.sdel) else 2
+        self.buf = np.zeros((self.D, len(SYN_TYPES), N))
+        # plasticity
+        lr = np.array([pr.lr for pr in self.projs] + [0.0])
+        sign = np.array([{"d1": 1.0, "d2": -1.0, "hebb": 1.0}.get(pr.plastic, 0.0) for pr in self.projs] + [0.0])
+        hebb = np.array([pr.plastic == "hebb" for pr in self.projs] + [False])
+        wmax = np.array([pr.w_max for pr in self.projs] + [0.0])
+        plast = np.flatnonzero(sign[self.sproj] != 0.0)
+        self.pl = plast                                   # indices into synapse arrays
+        self.pl_lr = lr[self.sproj[plast]] * sign[self.sproj[plast]]
+        self.pl_hebb = hebb[self.sproj[plast]]
+        self.pl_wmax = wmax[self.sproj[plast]]
+        self.pl_pre, self.pl_post = self.spre[plast], self.spost[plast]
+        self.elig = np.zeros(len(plast))
+        o = np.argsort(self.pl_post, kind="stable")
+        self.pl_by_post, self.pl_post_ptr = o, np.searchsorted(self.pl_post[o], np.arange(N + 1))
+        self.pl_pre_ptr = np.searchsorted(self.pl_pre, np.arange(N + 1))   # pl sorted by pre already
+        self.finalized = True
+        self.reset()
 
     def reset(self):
-        for p in self.pops.values():
-            p.reset(self.rng)
-        for h in self._hist.values():
-            h[:] = False
-        for pr in self._plastic:
-            pr.elig[:] = 0.0
-        self.da_level = 0.0
+        N = self.N
+        self.v = self.c + self.rng.uniform(0, 10, N)
+        self.u = self.b * self.v
+        self.g = np.zeros((len(SYN_TYPES), N))
+        self.buf[:] = 0.0
+        self.spikes = np.zeros(N, bool)
+        self.ext = np.zeros(N)
+        self.trace = np.zeros(N)
+        self.rate = np.zeros(N)
+        self.refr = np.zeros(N)
+        self.elig[:] = 0.0
+        self.da_level = self.da_tonic
+        self.da_baseline = self.da_tonic
 
-    def spikes_at(self, name, delay):
-        return self._hist[name][(self.t - delay) % self._D]
-
+    # ---------------------------------------------------------------- dynamics
     def step(self):
-        rng = self.rng
-        for pr in self.projs:
-            pr.transmit(self.spikes_at(pr.pre.name, pr.delay))
-        for name, pop in self.pops.items():
-            s = pop.step(rng, self.dt)
-            self._hist[name][self.t % self._D] = s
+        dt = self.dt
+        slot = self.t % self.D
+        g = self.g
+        g += self.buf[slot]
+        self.buf[slot] = 0.0
+        v = self.v
+        I = self.bias + self.ext + self.noise * self.rng.standard_normal(self.N)
+        mg = 1.0 / (1.0 + np.exp(-0.062 * v) * (1.0 / 3.57))
+        gE = g[0] + g[1] * mg
+        gI = g[2] + g[3]
+        # synaptic conductances are integrated semi-implicitly, which stays
+        # stable however large they get (explicit Euler overshoots the
+        # reversal potential and fires spurious spikes)
+        Isyn = gE * E_EXC + gI * E_INH
+        G = gE + gI
+        off = self.lesion | (self.refr > 0)   # lesioned, or absolute refractory period
+        I[off] = -50.0
+        Isyn[off] = 0.0
+        G[off] = 0.0
+        h = 0.5 * dt
+        for _ in range(2):
+            v = (v + h * (0.04 * v * v + 5.0 * v + 140.0 - self.u + I + Isyn)) / (1.0 + h * G)
+            np.minimum(v, 35.0, out=v)
+        self.u += dt * self.a * (self.b * v - self.u)
+        s = v >= 30.0
+        v[s] = self.c[s]
+        self.u[s] += self.d[s]
+        self.v = v
+        self.spikes = s
+        self.refr -= dt
+        self.refr[s] = self.refractory
+        g *= self._decay
+        self.trace *= self._tr_decay
+        self.trace[s] += 1.0
+        self.rate += (s * (1000.0 / dt) - self.rate) * (dt / 50.0)
+        self.ext[:] = 0.0
+        fired = np.flatnonzero(s)
+        if len(fired):
+            self._deliver(fired)
+            if len(self.pl) and self.plasticity:
+                self._stdp(fired)
         if self.da_pop is not None:
-            r = self.da_pop.spikes.mean() * 1000.0 / self.dt  # population rate Hz
-            self.da_level += (r - self.da_level) * (self.dt / 20.0)
-        for pr in self._plastic:
-            pr.stdp(self.spikes_at(pr.pre.name, pr.delay))
-        if self._plastic and self.t % self.consolidate_every == 0:
-            da = self.dopamine()
-            for pr in self._plastic:
-                pr.consolidate(da, self.consolidate_every)
+            r = s[self.da_pop.sl].mean() * 1000.0 / dt
+            self.da_level += (r - self.da_level) * (dt / 20.0)
+            self.da_baseline += (r - self.da_baseline) * (dt / self.tau_tonic)
+        if len(self.pl) and self.plasticity and self.t % self.consolidate_every == 0:
+            self._consolidate()
         for name, rec in self.recorders.items():
-            rec.append(np.flatnonzero(self.pops[name].spikes))
+            rec.append(np.flatnonzero(s[self.pops[name].sl]))
         self.t += 1
 
+    @property
+    def _decay(self):
+        if not hasattr(self, "_dec"):
+            self._dec = np.exp(-self.dt / np.array([TAU[k] for k in SYN_TYPES]))[:, None]
+            self._trd = np.exp(-self.dt / 20.0)
+        return self._dec
+
+    @property
+    def _tr_decay(self):
+        return self._trd
+
+    def _syn_of(self, ptr, neurons):
+        starts, ends = ptr[neurons], ptr[neurons + 1]
+        lens = ends - starts
+        tot = int(lens.sum())
+        if not tot:
+            return np.zeros(0, np.int64)
+        rep = np.repeat(starts - np.concatenate(([0], np.cumsum(lens)[:-1])), lens)
+        return np.arange(tot) + rep
+
+    def _deliver(self, fired):
+        k = self._syn_of(self.pre_ptr, fired)
+        if not len(k):
+            return
+        slot = (self.t + self.sdel[k]) % self.D
+        flat = (slot * len(SYN_TYPES) + self.styp[k]) * self.N + self.spost[k]
+        np.add.at(self.buf.reshape(-1), flat, self.sw[k])
+        nk = k[self.snmda[k] > 0]
+        if len(nk):
+            slot = (self.t + self.sdel[nk]) % self.D
+            flat = (slot * len(SYN_TYPES) + SYN_ID["nmda"]) * self.N + self.spost[nk]
+            np.add.at(self.buf.reshape(-1), flat, self.sw[nk] * self.snmda[nk])
+
+    def _stdp(self, fired):
+        # post spike: potentiation from presynaptic traces
+        kk = self.pl_by_post[self._syn_of(self.pl_post_ptr, fired)]
+        if len(kk):
+            self.elig[kk] += self.a_plus * self.trace[self.pl_pre[kk]]
+        # pre spike: depression from postsynaptic traces
+        kk = self._syn_of(self.pl_pre_ptr, fired)
+        if len(kk):
+            self.elig[kk] -= self.a_minus * self.trace[self.pl_post[kk]]
+
+    def _consolidate(self):
+        every = self.consolidate_every
+        da = self.dopamine()
+        mod = np.where(self.pl_hebb, 1.0, da)
+        w = self.sw[self.pl] + self.pl_lr * mod * self.elig * every
+        np.clip(w, 0.0, self.pl_wmax, out=w)
+        self.sw[self.pl] = w
+        self.elig *= np.exp(-every / self.tau_elig)
+
     def dopamine(self):
-        """Dopamine deviation from tonic, in units of the tonic rate."""
+        """Phasic dopamine signal seen by striatal receptors: deviation of
+        the dopamine population rate from its slowly adapting tonic level,
+        in units of that level, with a small dead zone for chance
+        fluctuations. ``da_gain`` scales phasic release (drugs, disease) and
+        ``da_offset`` adds a drug's lasting receptor stimulation (positive,
+        e.g. L-DOPA or an agonist) or block (negative, an antagonist)."""
         if self.da_pop is None:
             return 0.0
-        return self.da_gain * (self.da_level - self.da_tonic) / max(self.da_tonic, 1e-6)
+        x = (self.da_level - self.da_baseline) / max(self.da_baseline, 0.5)
+        x = np.sign(x) * max(abs(x) - self.da_deadzone, 0.0)
+        return self.da_gain * x + self.da_offset
 
     def run(self, ms, inputs=None):
         """inputs: dict pop -> current (scalar or array) applied every step."""
-        steps = int(round(ms / self.dt))
-        for _ in range(steps):
+        for _ in range(int(round(ms / self.dt))):
             if inputs:
-                for k, v in inputs.items():
-                    self.pops[k].ext += v
+                for k, val in inputs.items():
+                    self.pops[k].ext += val
             self.step()
 
     def record(self, *names):
@@ -282,7 +368,13 @@ class Network:
             self.recorders[n] = []
 
     def n_neurons(self):
-        return sum(p.n for p in self.pops.values())
+        return self.N
 
     def n_synapses(self):
-        return sum(pr.W.nnz for pr in self.projs)
+        return int(len(self.sw)) if self.finalized else sum(len(r) for _, r, _, _ in self._pending)
+
+    def proj(self, name) -> Projection:
+        for pr in self.projs:
+            if pr.name == name:
+                return pr
+        raise KeyError(name)
