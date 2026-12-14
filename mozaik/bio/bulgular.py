@@ -220,10 +220,17 @@ def fear_subject(seed, n_train=12, n_ext=30, evre="yetiskin", cinsiyet=None):
     sk.net.plasticity = False
     o["post_p"] = np.mean([T.fear_trial(sk, stim=2)[0] for _ in range(3)])
     o["post_u"] = np.mean([T.fear_trial(sk, stim=3)[0] for _ in range(3)])
-    # extinction: the conditioned tone alone, no shock (standard protocol)
+    # extinction: the conditioned tone alone, no shock (standard protocol).
+    # Relief (KARARLAR #91): dopamine at the time the shock was due (last
+    # 100 ms of the tone) minus dopamine early in the tone, per trial.
     sk.net.plasticity = True
+    rel = []
     for _ in range(n_ext):
-        T.fear_trial(sk, stim=2)
+        da = []
+        T.fear_trial(sk, stim=2, da_out=da)
+        rel.append(float(np.mean(da[900:1000]) - np.mean(da[100:500])))
+    k = min(5, n_ext // 2) or 1
+    o["rel_early"], o["rel_late"] = float(np.mean(rel[:k])), float(np.mean(rel[-k:]))
     sk.net.plasticity = False
     o["ext_p"] = np.mean([T.fear_trial(sk, stim=2)[0] for _ in range(3)])
     o["ext_u"] = np.mean([T.fear_trial(sk, stim=3)[0] for _ in range(3)])
@@ -247,6 +254,17 @@ def fear_rows(subs, n_ext=30):
                            f"(öğrenmeyle gelen artışın %{100 * frac:.0f}'i kaldı); eşlenmeyen ses {c:.1f} → {e:.1f} Hz",
                      olcut="öğrenmeyle gelen artış beşte birin altına iner (eski modeldeki ölçütün karşılığı)",
                      durum=GECTI if ok2 else (KISMEN if gain > 0 and frac < 0.6 else KALDI)))
+    if "rel_early" in subs[0]:
+        cc = _collect(subs)
+        re_, rl = float(np.mean(cc["rel_early"])), float(np.mean(cc["rel_late"]))
+        k = min(5, n_ext // 2) or 1
+        ok3 = re_ >= 1.0 and re_ - rl >= 0.5
+        rows.append(dict(id="V4-01c", ad="Rahatlama: beklenen şok gelmeyince dopamin artar, sönmeyle azalır",
+                         sonuc=f"şokun gelmesi gereken anda dopamin: ilk {k} sönme denemesinde {re_:+.1f} Hz, "
+                               f"son {k} denemede {rl:+.1f} Hz (sesin başına göre)",
+                         olcut="ilk sönme denemelerinde beklenen şok anında en az 1 Hz artış ve sonlara doğru "
+                               "en az 0,5 Hz azalma (Salinas-Hernández 2018)",
+                         durum=GECTI if ok3 else (KISMEN if re_ > 0.5 else KALDI)))
     return rows
 
 
@@ -367,6 +385,7 @@ def _measures(by):
         "V1-13": ("değiştirme baş − son", sub(B["sw_early"], B["sw_late"])),
         "V4-01a": ("eşlenen ses artışı (Hz)", sub(F["post_p"], F["pre_p"])),
         "V4-01b": ("sönmeden sonra kalan pay", frac),
+        **({"V4-01c": ("rahatlama ilk − son (Hz)", sub(F["rel_early"], F["rel_late"]))} if "rel_early" in F else {}),
         "V1-20": ("p(tepki) son − ilk", [p[-1] - p[0] for p in S["prow"]]),
         "V1-21": ("normal − durdurulamayan (ms)", sub(S["go_m"], S["fail_m"])),
         "V1-22": ("SSRT (ms)", S["ss"]),

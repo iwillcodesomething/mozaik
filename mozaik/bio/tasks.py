@@ -160,19 +160,25 @@ def pavlov(sk: Skeleton, n_trials=60, stim=1, delay_ms=600, reward=1.0, **kw) ->
 
 
 def fear_trial(sk: Skeleton, stim=2, cs_ms=1000, shock=0.0, shock_ms=100, iti_ms=1500,
-               strength=6.0):
+               strength=6.0, da_out=None):
     """Tone (stimulus) for ``cs_ms``; if ``shock``, a foot shock in its last
     ``shock_ms``. Returns mean central amygdala rate (freezing readout) during
-    the tone before any shock, and the full CeA trace."""
+    the tone before any shock, and the full CeA trace. If ``da_out`` is a
+    list, the dopamine-cell rate (Hz) of every ms of the tone is appended."""
     for _ in range(iti_ms):
         sk.step()
     cea = []
+    if "HabI" in sk.net.pops:
+        # a tone starts its time-cell sequence like any cue (KARARLAR #91)
+        sk.start_cue(stim)
     for t in range(cs_ms):
         sk.stimulus(stim, strength)
         if shock and t >= cs_ms - shock_ms:
             sk.shock(shock)
         sk.step()
         cea.append(sk.pop("CeA").spikes.mean() * 1000)
+        if da_out is not None:
+            da_out.append(sk.pop("VTA_DA").spikes.mean() * 1000)
     cea = np.array(cea)
     return float(cea[: cs_ms - shock_ms].mean()), cea
 
