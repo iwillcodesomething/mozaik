@@ -118,20 +118,25 @@ class PavlovResult:
     da_reward: List[float] = field(default_factory=list)   # DA rate 30-130 ms after reward time, Hz
     da_base: List[float] = field(default_factory=list)     # DA rate in 300 ms before cue, Hz
     traces: List[np.ndarray] = field(default_factory=list)
+    lhb_traces: List[np.ndarray] = field(default_factory=list)   # lateral habenula rate per ms, same window
 
 
 def pavlov_trial(sk: Skeleton, stim=1, delay_ms=600, reward=1.0, cue_ms=200,
-                 strength=6.0, after_ms=800, iti_ms=600, shock=0.0):
+                 strength=6.0, after_ms=800, iti_ms=600, shock=0.0, lhb=None):
     """One classical conditioning trial: a cue (sensory stimulus plus the
     hippocampal time-cell sequence it starts), then reward (or a shock) at a
     fixed delay. Returns the dopamine population rate per ms from 300 ms
     before the cue to ``after_ms`` after the outcome time."""
     da = []
     dsl = sk.pop("VTA_DA").sl
+    hsl = sk.pop("LHb").sl if lhb is not None else None
+    hb = []
     for t in range(iti_ms):
         sk.step()
         if t >= iti_ms - 300:
             da.append(sk.net.spikes[dsl].mean() * 1000)
+            if hsl is not None:
+                hb.append(sk.net.spikes[hsl].mean() * 1000)
     sk.start_cue(stim)
     for t in range(delay_ms + after_ms):
         if t < cue_ms:
@@ -143,13 +148,17 @@ def pavlov_trial(sk: Skeleton, stim=1, delay_ms=600, reward=1.0, cue_ms=200,
                 sk.shock(shock)
         sk.step()
         da.append(sk.net.spikes[dsl].mean() * 1000)
+        if hsl is not None:
+            hb.append(sk.net.spikes[hsl].mean() * 1000)
+    if lhb is not None:
+        lhb.append(np.array(hb))
     return np.array(da)
 
 
 def pavlov(sk: Skeleton, n_trials=60, stim=1, delay_ms=600, reward=1.0, **kw) -> PavlovResult:
     res = PavlovResult()
     for _ in range(n_trials):
-        tr = pavlov_trial(sk, stim, delay_ms, reward, **kw)
+        tr = pavlov_trial(sk, stim, delay_ms, reward, lhb=res.lhb_traces, **kw)
         res.traces.append(tr)
         res.da_base.append(tr[:300].mean())
         # phasic responses last ~100 ms (Schultz 1998); a wider window averages

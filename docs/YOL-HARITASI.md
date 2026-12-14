@@ -27,7 +27,7 @@ Bütün işler tek listede. Eski numaralar (V, T, H, D, E) "Kod" sütununda; ayr
 | 8 | **Bağlantıları atlas verisinden almak** | T4 (V8) | Planlandı | 2 | Yolların en az %70'i veriden; ayarlı değer sayısı azalır |
 | 9 | **Katmanlı korteks** | T5 | Planlandı | 8 | Katman başına dinlenme hızları makalenin 2 katı içinde |
 | 10 | **Dil D2–D5:** kelime-nesne, sıra beklentisi, anlam bağları, basit söyleme | D2–D5 | D1 geçti (4/5), sonrası planlandı | 7 | Her adım kendi bebek bulgusuyla, iki dilde |
-| 11 | **Duygu ve vicdan:** temel duygular, empati, haksızlığa tepki, ahlaki karar, kişilik ayarları | E1–E5, V11 | Planlandı (korku çalışıyor) | 2, 4 | Her duygu ölçülebilir bir bulguyla |
+| 11 | **Duygu ve vicdan:** temel duygular, empati, haksızlığa tepki, ahlaki karar, kişilik ayarları | E1–E5, V11 | Korku çalışıyor. E1 başladı: hayal kırıklığı sinyali (lateral habenula) iki bulguyla ölçülüyor, bugünkü ağda ikisi de yanlış yönde; denenen pallidum devresi yetmedi, kapalı (KARARLAR #94) | 2, 4 | Her duygu ölçülebilir bir bulguyla; E1-01 ve E1-02 iki grupta geçer, V1-01–V1-07 bozulmaz |
 | 12 | **Sentetik tüketici** | V12 | Planlandı | 11 | Kayıptan kaçınma ~2 kat, hiperbolik indirim, ayarsız gruplarda |
 | 13 | **Eski 76 bulguyu biyolojik katmana taşımak, formül modelini dondurmak** | V1–V6 | Formül modeli main'de, 71/76 | 2 | Önce 40, sonra 60 bulgu; ayarlı değer / bulgu oranı 1'in altında |
 | 14 | **Uyku ve uzun süreli öğrenme** (yetişkinin "yaşanmış" öğrenmesi için ön koşul) | V9 | Planlandı | 3 | Uykuda hafıza pekişmesi bulguları |

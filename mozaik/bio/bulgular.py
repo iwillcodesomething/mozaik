@@ -65,6 +65,11 @@ def pavlov_subject(seed, n_trials=100, n_ext=30, evre="yetiskin", cinsiyet=None)
     o["early_rew"] = rew[:10].mean() - b[:10].mean()
     o["late_rew"] = rew[-10:].mean() - b[-10:].mean()
     o["base"] = b[-10:].mean()
+    # E1-01/02: lateral habenula (Matsumoto & Hikosaka 2007), last 10 rewarded trials
+    hb = np.array(r.lhb_traces[-10:])
+    hb_base = hb[:, :300].mean()
+    o["hb_cue"] = hb[:, 300 + 100:300 + 400].mean() - hb_base
+    o["hb_rew"] = hb[:, 300 + 600 + 30:300 + 600 + 230].mean() - hb_base
     # omission probes after training (no learning, so probes don't teach)
     o["dips"] = _pavlov_dip(sk)
     # extinction: reward withheld, learning on (V1-07)
@@ -72,6 +77,8 @@ def pavlov_subject(seed, n_trials=100, n_ext=30, evre="yetiskin", cinsiyet=None)
     ec_, eb_ = np.array(ext.da_cue), np.array(ext.da_base)
     o["ext_cue_first"] = ec_[:5].mean() - eb_[:5].mean()
     o["ext_cue_last"] = ec_[-5:].mean() - eb_[-5:].mean()
+    hx = np.array(ext.lhb_traces[:3])
+    o["hb_omit"] = hx[:, 300 + 600 + 30:300 + 600 + 230].mean() - hx[:, :300].mean()
     tr0 = np.mean(ext.traces[:3], axis=0)
     w0 = np.convolve(tr0[300 + 600: 300 + 900], np.ones(50) / 50, mode="valid")
     o["ext_dip_first"] = w0.min() - tr0[:300].mean()
@@ -115,6 +122,15 @@ def pavlov_rows(subs):
                           f"ilk sönme denemelerinde ödül anında {fd:+.1f} Hz",
                     olcut="ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında en az 2 Hz düşüş",
                     durum=GECTI if (ok_dip and ok_cue) else (KISMEN if (ok_dip or ok_cue) else KALDI)))
+    ho, hr, hc = m(c["hb_omit"]), m(c["hb_rew"]), m(c["hb_cue"])
+    out.append(dict(id="E1-01", ad="Beklenen ödül gelmeyince lateral habenula ateşlenir, gelince susar",
+                    sonuc=f"ödül anında habenula: gelmeyince {ho:+.1f} Hz, gelince {hr:+.1f} Hz (ödülden önceki taban çizgisine göre)",
+                    olcut="ödülsüzlükte en az 2 Hz artış ve ödülde düşüş (Matsumoto & Hikosaka 2007)",
+                    durum=GECTI if (ho >= 2 and hr < 0) else (KISMEN if (ho > 0 and ho > hr) else KALDI)))
+    out.append(dict(id="E1-02", ad="Ödülü haber veren ipucu lateral habenulayı susturur",
+                    sonuc=f"öğrenmeden sonra ipucunda habenula {hc:+.1f} Hz",
+                    olcut="ipucundan sonraki 100-400 ms'de en az 1 Hz düşüş (Matsumoto & Hikosaka 2007)",
+                    durum=GECTI if hc <= -1 else (KISMEN if hc < 0 else KALDI)))
     return out
 
 
@@ -359,6 +375,8 @@ def _measures(by):
         "V1-03": ("son 10 ödülde DA (Hz)", P["late_rew"]),
         "V1-04": ("düşüş − eğitimsiz (Hz)", sub(P["dips"], P["naive"])),
         "V1-07": ("ilk sönmede ödül anı (Hz)", P["ext_dip_first"]),
+        "E1-01": ("habenula: ödülsüz − ödüllü (Hz)", sub(P["hb_omit"], P["hb_rew"])),
+        "E1-02": ("ipucunda habenula (Hz)", P["hb_cue"]),
         "V1-05": ("ipucu p=1 − p=0 (Hz)", [d["cue"][PROB_PS[-1]] - d["cue"][PROB_PS[0]] for d in by["prob"]]),
         "V1-09": ("son 20'de iyi seçim", B["last"]),
         "V1-11": ("kazan-kal − kaybet-kal", [w - (1 - l) for w, l in zip(B["ws"], B["ls"])]),

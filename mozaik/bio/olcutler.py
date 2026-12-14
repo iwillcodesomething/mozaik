@@ -36,6 +36,8 @@ KURALLAR = {
     "V1-21": (">", 0.0),            # go RT minus failed-stop RT
     "V1-22": ("aralik", 150.0, 300.0),  # SSRT, ms
     "V1-23": (">", 20.0),           # SSRT increase when right IFG -> STN is halved, ms
+    "E1-01": (">", 2.0),            # lateral habenula at reward time: omitted minus delivered, Hz
+    "E1-02": ("<", -1.0),           # lateral habenula after a reward cue, Hz
 }
 
 

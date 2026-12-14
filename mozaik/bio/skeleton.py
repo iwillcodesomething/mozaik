@@ -90,6 +90,9 @@ EXT_ON = True
 ARKY_ON = True
 STOP_W = 0.2           # rIFG -> STN weight (tuned for the stop task)
 STOP_STRENGTH = 6.0    # drive to the auditory thalamus while the stop tone is on
+HB_EP_ON = False       # habenula-projecting pallidum (EP/GPh) trial circuit; off: did not reproduce E1-01/02 (KARARLAR #94)
+HB_EP_W = 0.1          # EP -> LHb: EP is the main glutamatergic drive of LHb (KARARLAR #94)
+HB_LH_EP_W = 0.15      # reward (LH) -| EP, same size as reward excitation of dopamine (LH_DA_W)
 AUD_STOP_ON = True     # stop signal is a tone: MGN -> A1 -> right IFG
 AUD_IFG_W = 0.1        # A1 -> rIFG weight (tuned for the stop task)
 ARKY_IN_W = 0.03
@@ -170,6 +173,8 @@ def _default_table(s=1.0):
     t["LH"] = ("Lateral hipotalamus", n(40), "RS", 0.5, 2.0)
     t["LHb"] = ("Lateral habenula", n(40), "RS", 2.0, 2.0)
     t["RMTg"] = ("RMTg (VTA kuyruğu, GABA)", n(30), "FS", 1.0, 2.0)
+    if HB_EP_ON:
+        t["EP_hb"] = ("Habenulaya yansıyan pallidum (EP / GPh)", n(30), "RS", 2.0, 2.0)
     t["PVN"] = ("Hipotalamus (PVN, stres)", n(30), "RS", 0.5, 2.0)
     for k in range(N_STIM):
         t[f"HPC_time_{k}"] = ("Hipokampus (zaman hücreleri, CA1)", n(10) * N_BINS, "RS", 0.0, 1.0)
@@ -428,6 +433,24 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     # TD difference V(t+1) - V(t)) and an expected reward is partly cancelled.
     C("VP", "LHb", p=0.3, w=LHB_VP_W, syn="gaba_a", delay=LHB_DELAY,
       reference="ventral pallidum -> lateral habenula (Knowland 2017; Faget 2018); gecikme: iki ek sinaps ve habenula entegrasyonu")
+    if HB_EP_ON:
+        # Habenula-projecting pallidal neurons (entopeduncular nucleus in
+        # rodents, GPb/GPh in primates) fire at the time an expected reward
+        # should come and are silenced by reward; they excite LHb, so LHb
+        # bursts when an expected reward is omitted and pauses when reward
+        # comes (Hong & Hikosaka 2008; Stephenson-Jones 2016). Expectation is
+        # learned from hippocampal time cells with the same rule and values
+        # as the VTA GABA expectation (no new tuned value).
+        for k in range(N_STIM):
+            C(f"HPC_time_{k}", "EP_hb", p=0.15, w=EXP_W0, delay=EXP_DELAY, plastic="d1", lr=lr_expect,
+              w_max=EXP_WMAX, elig_rule=EXP_RULE, tau_elig=EXP_TAU_ELIG, soft_bounds=True,
+              reference="beklenen ödül anı -> habenulaya yansıyan pallidum (Stephenson-Jones 2016; Hong & Hikosaka 2008); "
+                        "öğrenme kuralı VTA GABA beklentisiyle aynı")
+        C("LH", "EP_hb", p=0.3, w=HB_LH_EP_W, syn="gaba_a", delay=3,
+          reference="ödül EP/GPh habenula hücrelerini susturur (Hong & Hikosaka 2008; Stephenson-Jones 2016); "
+                    "basitleştirme: ödül sinyali burada LH'den")
+        C("EP_hb", "LHb", p=0.3, w=HB_EP_W, delay=3,
+          reference="EP/GPh -> lateral habenula, uyarıcı (Shabel 2012; Hong & Hikosaka 2008)")
     C("LHb", "RMTg", p=0.3, w=0.05, delay=3,
       reference="lateral habenula -> RMTg (Jhou 2009; Hong 2011)")
     C("RMTg", "VTA_DA", p=0.3, w=LHB_RMTG_W, syn="gaba_a", delay=2,
