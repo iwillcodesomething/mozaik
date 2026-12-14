@@ -32,7 +32,7 @@ KURALLAR = {
     "V1-13": (">", 0.1),            # switching early minus late
     "V4-01a": (">", 0.0),           # response to the paired tone grows
     "V4-01b": ("<", 0.2),           # share of the learned increase left after extinction
-    "V4-02": (">", 0.0),            # relief at the expected shock time: early minus late extinction, Hz
+    "V4-01c": (">", 0.0),            # relief at the expected shock time: early minus late extinction, Hz
                                     # (added 2026-12-14 before its first CI result, KARARLAR #91)
     "V1-20": (">", 0.5),            # p(respond) rises with stop-signal delay
     "V1-21": (">", 0.0),            # go RT minus failed-stop RT

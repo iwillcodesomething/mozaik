@@ -121,7 +121,7 @@ ITC_CEA_W = 0.06
 # it does not, the habenula falls silent, RMTg releases the dopamine cells and
 # dopamine bursts. The burst itself unlearns the expectation (d2 rule: a dip
 # strengthens, a burst weakens), so relief fades as extinction goes on.
-RELIEF_ON = True
+RELIEF_ON = False   # off by default: harmed extinction in CI (KARARLAR #91); kept for further work
 RELIEF_LR = 3e-5      # time cells -> habenula-inhibiting cells (tuned on the tuning seeds)
 RELIEF_W0 = 0.002
 RELIEF_WMAX = 0.04

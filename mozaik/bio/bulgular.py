@@ -259,7 +259,7 @@ def fear_rows(subs, n_ext=30):
         re_, rl = float(np.mean(cc["rel_early"])), float(np.mean(cc["rel_late"]))
         k = min(5, n_ext // 2) or 1
         ok3 = re_ >= 1.0 and re_ - rl >= 0.5
-        rows.append(dict(id="V4-02", ad="Rahatlama: beklenen şok gelmeyince dopamin artar, sönmeyle azalır",
+        rows.append(dict(id="V4-01c", ad="Rahatlama: beklenen şok gelmeyince dopamin artar, sönmeyle azalır",
                          sonuc=f"şokun gelmesi gereken anda dopamin: ilk {k} sönme denemesinde {re_:+.1f} Hz, "
                                f"son {k} denemede {rl:+.1f} Hz (sesin başına göre)",
                          olcut="ilk sönme denemelerinde beklenen şok anında en az 1 Hz artış ve sonlara doğru "
@@ -385,7 +385,7 @@ def _measures(by):
         "V1-13": ("değiştirme baş − son", sub(B["sw_early"], B["sw_late"])),
         "V4-01a": ("eşlenen ses artışı (Hz)", sub(F["post_p"], F["pre_p"])),
         "V4-01b": ("sönmeden sonra kalan pay", frac),
-        **({"V4-02": ("rahatlama ilk − son (Hz)", sub(F["rel_early"], F["rel_late"]))} if "rel_early" in F else {}),
+        **({"V4-01c": ("rahatlama ilk − son (Hz)", sub(F["rel_early"], F["rel_late"]))} if "rel_early" in F else {}),
         "V1-20": ("p(tepki) son − ilk", [p[-1] - p[0] for p in S["prow"]]),
         "V1-21": ("normal − durdurulamayan (ms)", sub(S["go_m"], S["fail_m"])),
         "V1-22": ("SSRT (ms)", S["ss"]),

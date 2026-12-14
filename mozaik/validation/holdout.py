@@ -76,7 +76,7 @@ BIO_TUNED = (
     Tuned("SHOCK_LHB", "3", "bio/skeleton (şok -> lateral habenula -> dopamin düşüşü)", ("V4-01a", "V4-01b"), "bio"),
     Tuned("RELIEF_LR, RELIEF_WMAX, RELIEF_W, RELIEF_DA_W", "3e-5; 0,04; 0,8; 0,15",
           "bio/skeleton (zaman hücreleri -> habenulayı susturan ve dopamini uyaran hücreler; KARARLAR #91)",
-          ("V4-02",), "bio"),
+          ("V4-01c",), "bio"),
     Tuned("ARKY_BIAS, ARKY_IN_W, ARKY_OUT_W", "-4; 0,03; 0,1", "bio/skeleton (STN -> GPe arkipallidal -| striatum)",
           ("V1-20", "V1-22"), "bio"),
     Tuned("STOP_W, AUD_IFG_W", "0,2; 0,1", "bio/skeleton (işitsel korteks -> sağ IFG -> STN)", ("V1-22",), "bio"),
