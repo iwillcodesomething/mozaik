@@ -22,7 +22,7 @@ Tutmayan bulgular gizlenmez; tablolarda ❌ ve 🟡 olarak, nedenleriyle birlikt
 
 ## Denemek
 
-**Canlı beyin sayfası:** ateşleyen ağın kendisi telefonun ya da bilgisayarın tarayıcısında çalışır. Bir görev seçilir (iki slot makinesi, korku koşullanması, serbest), nöronlar canlı izlenir, bir bölgeye hasar verilir ya da dopamin ayarlanır. Sayfa her yapımda Actions çıktısında ve sürüm (Release) dosyalarında yer alır; tek bir HTML dosyasıdır, internetsiz açılır.
+**Canlı beyin sayfası:** ateşleyen ağın kendisi telefonun ya da bilgisayarın tarayıcısında çalışır. Bir görev seçilir (iki slot makinesi, korku koşullanması, uyaran ver, serbest), nöronlar canlı izlenir, "Uyaran ver" sekmesinde basit bir uyarana beynin hangi bölgelerinin nasıl tepki verdiği düz Türkçe okunur, bir bölgeye hasar verilir ya da dopamin ayarlanır. Sayfa her yapımda Actions çıktısında ve sürüm (Release) dosyalarında yer alır; tek bir HTML dosyasıdır, internetsiz açılır.
 
 **Deney sayfası (formül modeli):** her deney ve her hasar/ilaç seçeneği önceden simüle edilip sayfaya gömülür: [mozaik.html](https://github.com/iwillcodesomething/mozaik/releases/latest/download/mozaik.html).
 

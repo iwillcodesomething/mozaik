@@ -111,7 +111,7 @@ Proje dışından yapılan bir mühendislik incelemesinin önerdiği beş temel 
 | E4 | Ahlaki karar: vmPFC ve amigdala | vmPFC hasarında kişisel ahlaki ikilemlerde faydacı seçimlerin artması (Koenigs ve ark. 2007) |
 | E5 | Kişilik ayarları: amigdala/vmPFC tepkiselliği, oksitosin, serotonin | empati düşük ayarlanınca E2–E3 tepkilerinin azalması; serotonin düşürülünce haksız teklifi reddetmenin artması (Crockett ve ark. 2008) |
 
-Canlı sayfada bir "Duygu" görünümü: bölgelerin etkinliğiyle o anki duygu durumu ve kişilik kaydırıcıları.
+Canlı sayfada bir "Duygu" görünümü: bölgelerin etkinliğiyle o anki duygu durumu ve kişilik kaydırıcıları. İlk adımı "Uyaran ver" sekmesi (14 Aralık, KARARLAR #89): bir uyaran seçilir, bölgelerin ve dopamin, noradrenalin, serotonin, asetilkolin çekirdeklerinin tepkisi ve düz Türkçe okuması görünür. Her yeni duygu bulgusu geçtikçe bu sekmeye kendi uyaranıyla eklenir.
 
 ## Dil hattı (bebek gibi öğrenme)
 
