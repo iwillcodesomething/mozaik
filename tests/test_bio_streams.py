@@ -67,3 +67,33 @@ def test_big_network_size_and_input():
             continue
         per_post = lambda p: p.weights.sum() / p.post.n
         assert abs(per_post(pb) / per_post(ps) - 1.0) < 0.1
+
+
+def _shared_noise_counts(corr, ms=300):
+    old = S.NOISE_CORR
+    S.NOISE_CORR = corr
+    try:
+        sk = S.build_skeleton(seed=4)
+    finally:
+        S.NOISE_CORR = old
+    net = sk.net
+    tot = np.zeros(net.N)
+    for _ in range(ms):
+        net.step()
+        tot += net.spikes
+    return tot, net
+
+
+def test_shared_noise_off_changes_nothing_and_keeps_variance():
+    """KARARLAR #93: shared noise comes from its own stream, so with it off
+    the network runs exactly as before; with it on, each neuron's noise keeps
+    unit variance and a share ``c`` of it is common to its population."""
+    a, _ = _shared_noise_counts(0.0)
+    b, _ = _shared_noise_counts(0.0)
+    assert (a == b).all()
+    _, net = _shared_noise_counts(0.3, ms=1)
+    sl = net.pops["PFC"].sl
+    x = net._noise_buf[:, sl]
+    assert abs(x.var() - 1.0) < 0.05
+    r = np.corrcoef(x[:, :50].T)[np.triu_indices(50, 1)].mean()
+    assert abs(r - 0.3) < 0.06

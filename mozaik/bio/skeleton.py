@@ -37,6 +37,7 @@ N_STIM = 4        # stimulus channels
 N_BINS = 24       # time-cell bins per stimulus (50 ms each)
 BIN_MS = 50
 RELAX_MS = 120_000.0  # corticostriatal weights drift back over ~2 minutes (synaptic homeostasis)
+NOISE_CORR = 0.0     # share of each neuron's noise variance common to its population (KARARLAR #93)
 DA_DEADZONE = 0.5   # low-affinity D1 receptors: only clear bursts count (Dreyer et al. 2010)
 DA_DEADZONE_DIP = 0.3   # high-affinity D2 receptors: smaller dips count too
 DA_TAU_DIP = 300.0      # ...but only when they last (slow D2 unbinding)
@@ -487,6 +488,9 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
 
+    # shared (correlated) noise inside each population, KARARLAR #93
+    if NOISE_CORR > 0:
+        net.noise_corr = {name: NOISE_CORR for name in net.pops}
     net.finalize()
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)

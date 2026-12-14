@@ -233,6 +233,7 @@ class Network:
         self.t = 0
         self.modulators: Dict[str, Modulator] = {}
         self.consolidate_every = 10
+        self.noise_corr = {}       # population name -> shared share of noise variance (set before finalize)
         self.tau_elig = 1000.0
         self.a_plus, self.a_minus = 1.0, 1.05
         self.recorders: Dict[str, list] = {}
@@ -381,6 +382,12 @@ class Network:
         self.pl_pre_ptr = np.searchsorted(self.pl_pre, np.arange(N + 1))   # pl sorted by pre already
         self._init_rng = {p.name: self.stream("init", p.name) for p in self.pops.values()}
         self._noise_rng = {p.name: self.stream("noise", p.name) for p in self.pops.values()}
+        # Shared input fluctuations within a population (correlated
+        # variability; Cohen & Kohn 2011): a share ``noise_corr`` of each
+        # neuron's noise variance is common to its population. From its own
+        # stream, so populations without it draw exactly as before.
+        self._noise_c = {p.name: float(self.noise_corr.get(p.name, 0.0)) for p in self.pops.values()}
+        self._noise_shared_rng = {n: self.stream("noise_shared", n) for n, c in self._noise_c.items() if c > 0}
         self._noise_block = 500
         self._noise_buf = np.zeros((self._noise_block, N))
         self._noise_i = self._noise_block
@@ -417,7 +424,12 @@ class Network:
         v = self.v
         if self._noise_i >= self._noise_block:      # refill per population, in blocks (cheap)
             for p in self.pops.values():
-                self._noise_buf[:, p.sl] = self._noise_rng[p.name].standard_normal((self._noise_block, p.n))
+                x = self._noise_rng[p.name].standard_normal((self._noise_block, p.n))
+                c = self._noise_c[p.name]
+                if c > 0:
+                    x *= np.sqrt(1.0 - c)
+                    x += np.sqrt(c) * self._noise_shared_rng[p.name].standard_normal((self._noise_block, 1))
+                self._noise_buf[:, p.sl] = x
             self._noise_i = 0
         I = self.bias + self.ext + self.noise * self._noise_buf[self._noise_i]
         self._noise_i += 1
