@@ -198,6 +198,19 @@ Bulgu adına dokununca grafiği açılır.
 
 Yukarıdaki tablo eski formül modelinindir. Biyolojik katman aynı ölçütleri ateşleyen nöronlardan oluşan ağda yeniden kazanmak zorunda; ayrıntı [BIYOLOJIK.md](BIYOLOJIK.md). Bu bölüm elle güncellenir (`python -m mozaik.bio.bulgular`, `--ayri-grup`).
 
+### Büyük ağ (10.950 nöron, 1,19 milyon sinaps; PR #9, 14 Aralık ölçümü, commit 90c7980)
+
+Aynı 17 bulgu, aynı ölçütler, bulgu başına 12 denek. **Ayar grubu 8/17, ayrı grup 7/17** (küçük ağda 11/17). Tam tablolar her CI koşusunda `onizleme-buyuk-beyin` sürümüne `biyolojik-ayar.md` ve `biyolojik-ayri.md` olarak yüklenir.
+
+- İki grupta geçen: V1-01, V1-04, V1-09, V1-11, V1-12, V4-01a (korku öğrenmesi), V1-21. V1-20 yalnız ayar grubunda geçiyor.
+- Kısmen: V1-02 ve V1-03 (eğitimden sonra beklenen ödüle hâlâ +1,4–1,7 Hz tepki; küçük ağda ~0), V1-05, V1-07, V1-10, V1-13 (keşif azalması zayıf), V1-22 (SSRT 138–141 ms, hedef 150–300), V1-23.
+- Kalan: V4-01b korku sönmesi (öğrenmeyle gelen artışın %85–87'si kalıyor). Ayarla düzelmedi; mekanizma adımı yol haritasında 6b (KARARLAR #86).
+- Dürüst sonuç: yol haritasının 2. adımının ölçütü ("17 bulgu küçük ve büyük ağda aynı") **henüz tutmuyor**. Büyük ağda ödül öğrenmesi daha yavaş tamamlanıyor; neden ayrıca incelenecek.
+
+### Yaşam evreleri ve cinsiyet (büyük ağ, aynı ölçüm)
+
+Ayar grubu 2/5, ayrı grup 2/5. Geçen: E1-02 (ergende sönme daha zayıf; d = 1,1–1,2) ve E1-03 (ergende ödül sinyali daha güçlü). Ancak E1-02 sönmenin kendisi bozukken ölçülen göreli bir fark; 6b'den sonra yeniden ölçülene kadar geçici sayılır. E1-01 (ergende SSRT daha uzun) ayar grubunda kısmen, ayrı grupta kaldı. K1-01 ve K1-02 (östradiol ve sönme) kısmen: sönme çalışmadığı için anlamlı değil. Kadın-erkek farkları yayımlanmış etki büyüklüğünün içinde (d ≤ 0,6, dağılımlar %83 örtüşüyor).
+
 **Biyolojik katman, ayar grubu: 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
 
 | Kimlik | Bulgu | Sonuç | Ölçüt | Denekler arası (%95 güven aralığı) | Ayarlı değer | Durum |
