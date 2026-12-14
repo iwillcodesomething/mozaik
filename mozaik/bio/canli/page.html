@@ -280,7 +280,7 @@ function taskAfter() {
     else if (s.phase === "outcome") { if (--s.left <= 0) { s.phase = "iti"; s.left = 400; } }
   } else if (mode === "fear") {
     const s = task.fear;
-    if (s.phase === "iti") { if (--s.left <= 0) { s.phase = "tone"; s.left = 1000; s.cea = 0; s.n = 0; } }
+    if (s.phase === "iti") { if (--s.left <= 0) { s.phase = "tone"; s.left = 1000; s.cea = 0; s.n = 0; if (pop.HabI) startCue(2); } }
     else if (s.phase === "tone") { if (s.left > 100) { s.cea += count("CeA") / pop.CeA.n * 1000; s.n++; }
       if (--s.left <= 0) { s.log.push({ pair: s.pair, cea: s.cea / Math.max(s.n, 1) }); s.phase = "iti"; s.left = 1500; renderTask(); } }
   }

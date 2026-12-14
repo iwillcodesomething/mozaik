@@ -110,6 +110,25 @@ EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (h
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
+# Relief (KARARLAR #91, roadmap 6b second half). When an expected shock does
+# not come, dopamine cells burst at the time the shock was due, and that burst
+# drives extinction (Salinas-Hernandez 2018; Luo 2018). Here the tone's
+# hippocampal time cells learn, from the dopamine dip of each shock, to drive
+# GABA cells that silence the lateral habenula at the expected shock time (an
+# aversive-expectation version of the reward-expectation route; Matsumoto &
+# Hikosaka 2009: habenula is inhibited when an expected punishment is
+# omitted). If the shock comes, its strong drive overrides the inhibition; if
+# it does not, the habenula falls silent, RMTg releases the dopamine cells and
+# dopamine bursts. The burst itself unlearns the expectation (d2 rule: a dip
+# strengthens, a burst weakens), so relief fades as extinction goes on.
+RELIEF_ON = True
+RELIEF_LR = 3e-5      # time cells -> habenula-inhibiting cells (tuned on the tuning seeds)
+RELIEF_W0 = 0.002
+RELIEF_WMAX = 0.04
+RELIEF_W = 0.8        # habenula-inhibiting cells -> LHb (GABA)
+RELIEF_DA_W = 0.15    # relief cells -> dopamine cells (glutamate; tuned on the tuning seeds)
+RELIEF_ROUTE = "both"  # "hab": only silence LHb; "da": only excite DA; "both"
+RELIEF_TAU_ELIG = 300.0
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
 import json
@@ -192,6 +211,9 @@ def _default_table(s=1.0):
     if EXT_ON:
         t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
         t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
+    if RELIEF_ON:
+        t["HabI"] = ("Habenulaya inhibitör girdi (VP/EP GABA)", n(20), "FS", 0.0, 1.0)
+        t["RelE"] = ("Rahatlama hücreleri (beyin sapı glutamat, PPN/LDT)", n(20), "RS", 0.0, 1.0)
     return t
 
 
@@ -486,6 +508,24 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
+
+    # --- relief: expected-shock time -> silence habenula -> dopamine burst ---
+    if RELIEF_ON:
+        for k in range(N_STIM):
+            C(f"HPC_time_{k}", "HabI", p=0.15, w=RELIEF_W0, delay=4, plastic="d2", modulator="da",
+              lr=RELIEF_LR, w_max=RELIEF_WMAX, elig_rule="pre", tau_elig=RELIEF_TAU_ELIG, soft_bounds=True,
+              reference="beklenen ceza zamanı: zaman hücreleri şokun dopamin düşüşünden öğrenir, "
+                        "rahatlama patlamasıyla unutur (Salinas-Hernández 2018; Matsumoto & Hikosaka 2009)")
+            C(f"HPC_time_{k}", "RelE", p=0.15, w=RELIEF_W0, delay=4, plastic="d2", modulator="da",
+              lr=RELIEF_LR, w_max=RELIEF_WMAX, elig_rule="pre", tau_elig=RELIEF_TAU_ELIG, soft_bounds=True,
+              reference="beklenen ceza zamanı, uyarıcı kol (aynı öğrenme kuralı)")
+        if RELIEF_ROUTE in ("hab", "both"):
+            C("HabI", "LHb", p=0.4, w=RELIEF_W, syn="gaba_a", delay=2,
+              reference="VP/EP GABA hücreleri -> lateral habenula (Shabel 2014; Knowland 2017)")
+        if RELIEF_ROUTE in ("da", "both"):
+            C("RelE", "VTA_DA", p=0.3, w=RELIEF_DA_W, delay=3,
+              reference="beyin sapı glutamat girdisi -> dopamin hücreleri (PPN/LDT; Lodge & Grace 2006); "
+                        "rahatlama patlamasının kaynağı burada bir basitleştirme")
 
     net.finalize()
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
