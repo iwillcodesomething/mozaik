@@ -89,7 +89,7 @@ async function unpack() {
   const buf = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
   N = D.N; S = D.S; let o = 0;
   const take = (T, n, bytes) => { const a = new T(buf.slice(o, o + n * bytes)); o += n * bytes; return a; };
-  // compact form: target steps per presynaptic neuron, one-byte weights,
+  // compact form: target steps per presynaptic neuron, one-byte log-scale weights,
   // one-byte projection index (delay and weight scale come from the projection)
   const stp = take(Uint16Array, S, 2), q = take(Uint8Array, S, 1), pj = take(Uint8Array, S, 1);
   PREPTR = take(Uint32Array, N + 1, 4);
@@ -97,7 +97,7 @@ async function unpack() {
   for (let i = 0; i < N; i++) { let p = 0;
     for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) { p = (k === PREPTR[i]) ? stp[k] : p + stp[k]; POST[k] = p; } }
   for (let k = 0; k < S; k++) { const pr = D.projs[pj[k]]; PROJ[k] = pj[k]; DEL[k] = pr.delay;
-    W[k] = pr.w * (0.75 + 0.5 * q[k] / 255); }
+    W[k] = pr.w * Math.exp(pr.wlo + (pr.whi - pr.wlo) * q[k] / 255); }
   W0all = new Float32Array(W);
 }
 function setup() {
