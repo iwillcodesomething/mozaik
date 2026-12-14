@@ -15,6 +15,7 @@ import time
 
 import numpy as np
 
+from mozaik.bio import ortam
 from mozaik.bio import tasks as T
 from mozaik.bio.skeleton import build_skeleton
 
@@ -487,9 +488,9 @@ def table(rows):
     return "\n".join(lines)
 
 
-def write(rows, out, separate, secs):
+def write(rows, out, separate, secs, not_=""):
     os.makedirs(out, exist_ok=True)
-    md = table(rows)
+    md = table(rows) + (f"\n\n{not_}" if not_ else "")
     n = sum(r["durum"] == GECTI for r in rows)
     grp = "ayrı grup (ayarda kullanılmamış tohumlar)" if separate else "ayar grubu"
     head = f"Biyolojik katman, {grp}: {n}/{len(rows)} bulgu geçti ({secs:.0f} s)\n\n"
@@ -525,21 +526,22 @@ def main():
         res = execute(groups, shard=(i, n))
         os.makedirs(a.out, exist_ok=True)
         with open(os.path.join(a.out, f"parca-{i}-{n}.pkl"), "wb") as fh:
-            pickle.dump(dict(res=res, secs=time.time() - t0), fh)
+            pickle.dump(dict(res=res, secs=time.time() - t0, ortam=ortam.kayit()), fh)
         return
     if a.birlestir is not None:
         import pickle
-        res, secs = {}, 0.0
+        res, secs, env = {}, 0.0, []
         for f in a.birlestir:
             with open(f, "rb") as fh:
                 d = pickle.load(fh)
             res.update(d["res"])
             secs = max(secs, d["secs"])
-        write(aggregate(groups, res, a.quick), a.out, a.ayri_grup, secs)
+            env.append(d.get("ortam"))
+        write(aggregate(groups, res, a.quick), a.out, a.ayri_grup, secs, ortam.birlestir(env))
         return
     t0 = time.time()
     rows = aggregate(groups, execute(groups), a.quick)
-    write(rows, a.out, a.ayri_grup, time.time() - t0)
+    write(rows, a.out, a.ayri_grup, time.time() - t0, ortam.birlestir([ortam.kayit()]))
 
 
 if __name__ == "__main__":

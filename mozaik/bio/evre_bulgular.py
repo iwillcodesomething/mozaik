@@ -20,6 +20,7 @@ import time
 import numpy as np
 
 from . import bulgular as B
+from . import ortam
 
 GECTI, KISMEN, KALDI = B.GECTI, B.KISMEN, B.KALDI
 
@@ -155,18 +156,22 @@ def main():
         t0 = time.time()
         res = B.execute(groups, shard=(i, n))
         with open(os.path.join(a.out, f"parca-{i}-{n}.pkl"), "wb") as fh:
-            pickle.dump(dict(res=res, secs=time.time() - t0), fh)
+            pickle.dump(dict(res=res, secs=time.time() - t0, ortam=ortam.kayit()), fh)
         return
     if a.birlestir is not None:
-        res = {}
+        res, env = {}, []
         for f in a.birlestir:
             with open(f, "rb") as fh:
-                res.update(pickle.load(fh)["res"])
+                d = pickle.load(fh)
+            res.update(d["res"])
+            env.append(d.get("ortam"))
+        not_ = ortam.birlestir(env)
     else:
         res = B.execute(groups)
+        not_ = ortam.birlestir([ortam.kayit()])
     rows = aggregate(groups, res)
     tag = "ayri" if a.ayri_grup else "ayar"
-    md = f"## Yaşam evreleri ve cinsiyet ({'ayrı' if a.ayri_grup else 'ayar'} grubu, {a.denek} denek)\n\n" + table(rows)
+    md = f"## Yaşam evreleri ve cinsiyet ({'ayrı' if a.ayri_grup else 'ayar'} grubu, {a.denek} denek)\n\n" + table(rows) + f"\n\n{not_}"
     open(os.path.join(a.out, f"evre-{tag}.md"), "w").write(md + "\n")
     json.dump(rows, open(os.path.join(a.out, f"evre-{tag}.json"), "w"), ensure_ascii=False, indent=1,
               default=lambda o: o.item() if hasattr(o, "item") else str(o))
