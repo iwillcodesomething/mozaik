@@ -78,6 +78,13 @@ BIO_TUNED = (
           ("V1-20", "V1-22"), "bio"),
     Tuned("STOP_W, AUD_IFG_W", "0,2; 0,1", "bio/skeleton (işitsel korteks -> sağ IFG -> STN)", ("V1-22",), "bio"),
     Tuned("RESP_THETA", "10 sivri/nöron", "bio/tasks (tepki eşiği)", ("V1-21", "V1-22"), "bio"),
+    # Language track D1: one setting for every language (no language-specific values).
+    Tuned("dil.P: drive, drive_s, bias_a, bias_s, onset_ms, s_from",
+          "25; 14; -3; -1; 8 ms; 12 ms", "bio/dil (işitme korteksi ve STG sürüşü)",
+          ("D1-01", "D1-02", "D1-03", "D1-04", "D1-05"), "bio"),
+    Tuned("dil.P: lr, w0, wmax, inh_w, ff_w, het, tri_g",
+          "3e-4; 0,003; 1; 0,08; 0,03; 0,5; 0,5", "bio/dil (STG -> A1 öğrenmesi, ketleme)",
+          ("D1-01", "D1-02", "D1-03", "D1-04", "D1-05"), "bio"),
 )
 
 

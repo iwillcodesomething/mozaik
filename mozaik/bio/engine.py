@@ -261,7 +261,9 @@ class Network:
 
     def connect(self, pre, post, **kw) -> Projection:
         assert not self.finalized
-        f = self.fan_scale
+        # fan_fixed=True: the populations on both ends keep their size at
+        # every scale (the language network), so nothing is rescaled
+        f = 1.0 if kw.pop("fan_fixed", False) else self.fan_scale
         het = 0.0
         if f != 1.0 and kw.get("topographic") is None:
             # fixed in-degree is rounded, so the true growth of the number of

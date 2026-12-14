@@ -110,6 +110,12 @@ EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (h
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
+# language network (roadmap step 7): the D1 auditory network of dil.py is part
+# of the one brain. Its links to the rest are weak and fixed (KARARLAR #96).
+DIL_ON = True
+DIL_HPC_W = 0.01      # STG -> hippocampus CA3 (Hickok & Poeppel 2007, ventral stream)
+DIL_PFC_W = 0.01      # STG -> prefrontal cortex (dorsal stream towards Broca)
+DIL_MGN_W = 0.05      # auditory thalamus -> speech A1, so tones reach it too
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
 import json
@@ -266,7 +272,7 @@ def _chain_masks(n_per, n_bins):
 
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                    lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
-                   evre="yetiskin", cinsiyet=None, tipik=False) -> Skeleton:
+                   evre="yetiskin", cinsiyet=None, tipik=False, dil=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
@@ -275,6 +281,10 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     table = _pop_table(scale)
     for name, (region, n, cell, bias, noise) in table.items():
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
+    if DIL_ON:
+        from . import dil as D
+        dq = {**D.P, **(dil or {})}
+        D.add_pops(net, dq, prefix="DIL_")
     ov = overrides or {}
 
     from .evreler import EVRELER, uygula, evre_al
@@ -487,6 +497,17 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
 
+    if DIL_ON:
+        D.add_connections(net, dq)
+        a_, s_, _ = net.dil_names
+        C(s_, "HPC_CA3", p=0.05, w=DIL_HPC_W, delay=8, fan_fixed=True,
+          reference="üst temporal girus -> hipokampus, sesten anlama giden ventral yol (Hickok & Poeppel 2007)")
+        C(s_, "PFC", p=0.05, w=DIL_PFC_W, delay=10, fan_fixed=True,
+          reference="üst temporal girus -> frontal korteks, Broca'ya giden dorsal yol (Hickok & Poeppel 2007; Friederici 2012)")
+        if AUD_STOP_ON:
+            C("MGN", a_, p=0.1, w=DIL_MGN_W, delay=3, fan_fixed=True,
+              reference="işitsel talamus -> birincil işitsel korteks (konuşma sesleri)")
+
     net.finalize()
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
@@ -495,6 +516,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=NE_DEADZONE, tau_level=NE_TAU_LEVEL)
     net.da_gain = da_gain
     net.reset()
+    if DIL_ON:
+        D.add_ears(net, dq, net.stream("gain", "DIL_STG"))
     gains = {name: net.stream("gain", name).uniform(1 - INPUT_SPREAD, 1 + INPUT_SPREAD, net.pops[name].n)
              for name in ["LH"] + [f"TH_sens_{k}" for k in range(N_STIM)]}
     sk = Skeleton(net, scale, chains, gains)

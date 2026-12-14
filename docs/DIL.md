@@ -1,0 +1,58 @@
+# Dil hattı: bebek gibi öğrenme
+
+Hedef, beynin bir bebek gibi duyduklarından dil öğrenmesi. İlk adım (D1), bebeklerin ilk aylarda yaptığı şey: kesintisiz bir ses akışında kelimelerin nerede başlayıp bittiğini, hangi sesin hangisini izlediğinin istatistiğinden bulmak (Saffran, Aslin ve Newport 1996).
+
+## İlke
+
+- Ağın içine hiçbir dile özgü kural, sözlük, hece listesi ya da dil bilgisi konmadı.
+- Ağ ham harf akışını duyar. Boşluklar ve noktalama atılır; harfler küçültülür, Türkçe harfler dahil her alfabe aynı şekilde işlenir.
+- Türkçe, İngilizce ve rastgele kelimelerden kurulmuş yapay bir dil **aynı ağ ve aynı ayarlarla** ölçülür.
+- Ayarlı değerler `mozaik/validation/holdout.py` içinde (BIO_TUNED, D1 satırları); ayar grubunda (tohum 0, 1, 2) seçildi, ayrı grupta (TEST_OFFSET) hiç kullanılmadan sınandı.
+
+## Ağ
+
+`mozaik/bio/dil.py`, biyolojik katmanın aynı motoruyla (Izhikevich nöronları, iletken sinapslar):
+
+| Topluluk | Nöron | Görev |
+|---|---|---|
+| A1 (birincil işitme korteksi) | 300 | Her harf, 15 nöronluk seyrek bir kodla temsil edilir. Kod harfin kendisinden bir karma işleviyle çıkar; dile göre seçilmez. |
+| STG (üst temporal girus, Wernicke çevresi) | 600 | Son iki ve son üç harfi taşır (kısa süreli bağlam). |
+| STG ara nöronları (hızlı ateşleyen) | 60 | A1'i baskılar, tahmin edilmeyen harfleri öne çıkarır. |
+
+STG → A1 sinapsları öğrenir (zamanlamaya bağlı plastisite, yumuşak sınırlar). Bir harf duyulduktan sonra STG, sıradaki harfin A1 kodunu önceden hafifçe uyarmayı öğrenir. Bu ön uyarma, ağın "sıradaki ses ne olacak" beklentisidir.
+
+**Sınır nasıl bulunur:** her harften sonra, sıradaki harfin A1 nöronlarındaki zar geriliminin diğer harflere göre ne kadar yüksek olduğu ölçülür. Kelime içinde sıradaki harf tahmin edilebilir, beklenti yüksektir; kelime sonunda düşer. Beklentinin yerel en düşük olduğu yerlere sınır konur. Kural her dilde aynıdır.
+
+## Sonuçlar (13 Aralık, motorun parça başına rastgele dizileriyle)
+
+| Kimlik | Bulgu | Ayar grubu | Ayrı grup |
+|---|---|---|---|
+| D1-01 | Saffran yapay dili: kelimeler kelime parçalarından tanıdık | ✅ her denekte (fark +1,0 ile +1,3 mV) | ✅ her denekte (+0,9 ile +2,3 mV) |
+| D1-02 | Türkçe, duyulmamış cümlelerde sınır | 🟡 F1 0,25, rastgele 0,20 | ✅ F1 0,26, rastgele 0,20 |
+| D1-03 | İngilizce, duyulmamış cümlelerde sınır | ✅ F1 0,38, rastgele 0,28 | 🟡 F1 0,32, rastgele 0,28 |
+| D1-04 | Yapay dil, duyulmamış cümlelerde sınır | ✅ F1 0,44, rastgele 0,24 | ✅ F1 0,50, rastgele 0,24 |
+| D1-05 | Sınırda beklenti kelime içinden düşük | ✅ 9/9 | ✅ 9/9 |
+
+İki grupta da 4/5. Ölçüt: rastgele sınırdan en az 0,05 yüksek ve her denekte rastgeleden yüksek.
+
+## Dürüst değerlendirme
+
+- **Türkçe zayıf.** Türkçede kelimeler uzun ve eklerle büyüyor; ağ ekleri çoğu zaman ayrı kelime sayıyor (ör. "an·nen·gel·di"). Bebekler de ilk aylarda sık ekleri ayrı birim gibi işler; ama bu, ölçütün sınırında bir sonuç.
+- **Kesinlik düşük** (0,17–0,37): ağ gerçek sınırların yarısından fazlasını buluyor, ama fazladan sınır da koyuyor.
+- İngilizcede sonuç denekler arasında oynuyor (ayar grubunda geçti, ayrı grupta kısmen).
+- Bu, bir bebeğin ilk aylarındaki istatistiksel öğrenmenin küçük bir benzeri. Kelimenin anlamı yok; o D2'de (kelime ile nesneyi eşleme) başlayacak.
+
+## Ana beyne bağlı dil ağı (yol haritası 7. adım)
+
+Dil ağı büyük beynin parçası (KARARLAR #96): `DIL_A1`, `DIL_STG`, `DIL_STG_FS`; STG hipokampus CA3 ve PFC'ye zayıf bağlarla, işitsel talamus dil A1'ine bağlı. Aynı D1 deneyleri `python -m mozaik.bio.dil_bulgular --beyin` ile bütün beyinde çalışıyor; CI iki yeri de, iki tohum grubunda ölçüyor (önizleme sürümünde `dil-tek-*.md` ve `dil-beyin-*.md`).
+
+## Canlı sayfada: Konuş sekmesi (PR #8)
+
+- Yazdığınız cümleyi beyin harf harf duyar ve öğrenir (Öğrenme düğmesiyle kapatılabilir). Altında kelimeleri nerede böldüğü gösterilir.
+- "Örnek dinlet" seçilen dilden çocuğa söylenen cümleler okutur.
+- "Bebek mırıldansın" ağın en çok beklediği harfleri art arda söyletir; öğrendikçe mırıldanma dile benzemeye başlar.
+- Sekme açıldığında beyin üç dilde kısa bir eğitim almış hâldedir; "Beyni sıfırla" hiç duymamış bir bebekle başlatır.
+
+## Veri
+
+`mozaik/bio/veri/dil/tr.txt` ve `en.txt`: bu proje için yazılmış, çocuğa yönelik kısa cümleler (yaklaşık 140'ar). Deponun lisansıyla dağıtılır; dış veri değildir.

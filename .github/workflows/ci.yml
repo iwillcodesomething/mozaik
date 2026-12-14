@@ -193,6 +193,52 @@ jobs:
           path: out/parca-${{ matrix.grup }}
           retention-days: 1
 
+  dil:
+    name: Dil hattı bulguları (${{ matrix.yer }}, ${{ matrix.grup }})
+    needs: kapsam
+    if: needs.kapsam.outputs.bio == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write          # only to attach the tables to the branch's preview release
+    strategy:
+      fail-fast: false
+      matrix:
+        grup: [ayar, ayri]
+        yer: [tek, beyin]      # language network alone, and wired into the whole brain (step 7)
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Aynı ağ, aynı ayarlarla Türkçe, İngilizce ve yapay dilde sözcük bulma
+        env:
+          GRUP: ${{ matrix.grup }}
+          YER: ${{ matrix.yer }}
+        run: |
+          extra=""; [ "$GRUP" = "ayri" ] && extra="--ayri-grup"
+          [ "$YER" = "beyin" ] && extra="$extra --beyin"
+          python -m mozaik.bio.dil_bulgular $extra --out out/dil
+          cp out/dil/dil.md "dil-$YER-$GRUP.md"; cp out/dil/dil.json "dil-$YER-$GRUP.json"
+      - name: Tabloyu önizleme sürümüne ekle (dosya olarak okunabilsin)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          GRUP: ${{ matrix.grup }}
+          YER: ${{ matrix.yer }}
+        run: |
+          tag="onizleme-${BRANCH//[^a-zA-Z0-9-]/-}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_HEAD_REF" --prerelease \
+            --title "Önizleme: $BRANCH" --notes "Bu daldaki taslak PR'ın sayfaları. Birleştirilmedi; her gönderimde yenilenir." || true
+          gh release upload "$tag" "dil-$YER-$GRUP.md" "dil-$YER-$GRUP.json" --clobber
+
   evreler:
     name: Evreler ve cinsiyet (parça ${{ matrix.parca }}, ${{ matrix.grup }})
     needs: kapsam
