@@ -99,6 +99,13 @@ EXT_W0 = 0.003
 EXT_WMAX = 0.15
 EXT_LR = 3e-5
 EXT_CA_THRESH = 2.0
+# KARARLAR #88: extinction learning is gated by dopamine (Luo 2018: blocking
+# VTA dopamine during extinction blocks it). "hebb" keeps the old coincidence rule.
+EXT_RULE = "da"
+EXT_LR_DA = 1e-4     # tone -> IL, three-factor (tuned on the tuning seeds, scale 3)
+EXT_ELIG = "pre"
+SHOCK_LHB = 3.0   # shock drive to lateral habenula: aversive events pause most dopamine
+                  # cells (Ungless 2004; Brischoux 2009); at 0,5 the shock did not dip dopamine at all
 EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (heterosynaptic balance)
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
@@ -228,7 +235,7 @@ class Skeleton:
         self.pop("BLA").ext += strength
         self.pop("PVN").ext += strength * 0.5
         self.pop("LC").ext += strength * SHOCK_LC
-        self.pop("LHb").ext += strength * 0.5
+        self.pop("LHb").ext += strength * SHOCK_LHB
 
     def stop_signal(self, strength=None):
         strength = STOP_STRENGTH if strength is None else strength
@@ -469,8 +476,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C("BLA", "IL", p=0.2, w=BLA_IL_W, delay=6,
           reference="BLA -> infralimbik korteks (Senn 2014; Likhtik 2005)")
         for k in range(N_STIM):
-            C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="hebb", elig_rule="coinc",
-              lr=EXT_LR, w_max=EXT_WMAX, soft_bounds=True, ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
+            da_rule = EXT_RULE == "da"
+            C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="d1" if da_rule else "hebb",
+              elig_rule=EXT_ELIG if da_rule else "coinc", modulator="da",
+              lr=EXT_LR_DA if da_rule else EXT_LR, w_max=EXT_WMAX, soft_bounds=True,
+              ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
               reference="ses -> IL; sönme sırasında IL'de ateşlemeyle birlikte güçlenir "
                         "(Milad & Quirk 2002; Burgos-Robles 2007)")
         C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
