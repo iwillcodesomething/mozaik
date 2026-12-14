@@ -89,7 +89,7 @@ async function unpack() {
   const buf = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
   N = D.N; S = D.S; let o = 0;
   const take = (T, n, bytes) => { const a = new T(buf.slice(o, o + n * bytes)); o += n * bytes; return a; };
-  // compact form: target steps per presynaptic neuron, one-byte weights,
+  // compact form: target steps per presynaptic neuron, one-byte log-scale weights,
   // one-byte projection index (delay and weight scale come from the projection)
   const stp = take(Uint16Array, S, 2), q = take(Uint8Array, S, 1), pj = take(Uint8Array, S, 1);
   PREPTR = take(Uint32Array, N + 1, 4);
@@ -97,7 +97,7 @@ async function unpack() {
   for (let i = 0; i < N; i++) { let p = 0;
     for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) { p = (k === PREPTR[i]) ? stp[k] : p + stp[k]; POST[k] = p; } }
   for (let k = 0; k < S; k++) { const pr = D.projs[pj[k]]; PROJ[k] = pj[k]; DEL[k] = pr.delay;
-    W[k] = pr.w * (0.75 + 0.5 * q[k] / 255); }
+    W[k] = pr.w * Math.exp(pr.wlo + (pr.whi - pr.wlo) * q[k] / 255); }
   W0all = new Float32Array(W);
 }
 function setup() {
@@ -238,10 +238,13 @@ function step() {
 // ---------------------------------------------------------------- body helpers
 function drive(name, x, from = 0, n = null) { const p = pop[name]; const e = p.offset + (n === null ? p.n : from + n);
   for (let i = p.offset + from; i < e; i++) EXT[i] += x; }
-const stimulus = (k, s = 6) => drive("TH_sens_" + k, s);
+// outside input reaches each neuron with its own gain (Skeleton._g in Python)
+function driveG(name, x) { const g = D.in_gain && D.in_gain[name]; if (!g) return drive(name, x);
+  const p = pop[name]; for (let i = 0; i < p.n; i++) EXT[p.offset + i] += x * g[i]; }
+const stimulus = (k, s = 6) => driveG("TH_sens_" + k, s);
 function startCue(k) { const p = pop["HPC_time_" + k]; drive(p.name, 25, 0, Math.floor(p.n / D.n_bins)); }
-const reward = (a = 1) => drive("LH", 5 * a);
-function shock(s = 10) { drive("BLA", s); drive("PVN", s / 2); drive("LC", s * D.shock_lc); drive("LHb", s / 2); }
+const reward = (a = 1) => driveG("LH", 5 * a);
+function shock(s = 10) { drive("BLA", s); drive("PVN", s / 2); drive("LC", s * D.shock_lc); drive("LHb", s * (D.shock_lhb ?? 0.5)); }
 function count(name) { const p = pop[name]; let c = 0; for (let i = p.offset; i < p.offset + p.n; i++) c += SPK[i]; return c; }
 function meanRate(name) { const p = pop[name]; let c = 0; for (let i = p.offset; i < p.offset + p.n; i++) c += RATE[i]; return c / p.n; }
 // ---------------------------------------------------------------- tasks
@@ -265,7 +268,7 @@ function taskStep() {
   } else {
     const s = task.free;
     if (s.left > 0) { s.left--; if (s.stim >= 0) stimulus(s.stim); }
-    if (s.rew > 0) { s.rew--; reward(1); } if (s.shk > 0) { s.shk--; shock(10); } if (s.stop > 0) { s.stop--; drive("MGN", 6); }
+    if (s.rew > 0) { s.rew--; reward(1); } if (s.shk > 0) { s.shk--; shock(10); } if (s.stop > 0) { s.stop--; driveG("MGN", 6); }
   }
 }
 function taskAfter() {
@@ -372,7 +375,7 @@ async function main() {
   const regs = [...new Set(D.pops.map(p => p.region.split(" (")[0]))];
   for (const r of regs) { const o = document.createElement("option"); o.value = r; o.textContent = r; $("lesion").appendChild(o); }
   $("lesion").onchange = e => { LES.fill(0); const r = e.target.value; if (r) for (const p of D.pops) if (p.region.split(" (")[0] === r) LES.fill(1, p.offset, p.offset + p.n); };
-  const TAM = { N: D.N, S: D.S, pops: D.pops, projs: D.projs, mods: D.mods, blob: D.blob, ayarlar: D.ayarlar };
+  const TAM = { N: D.N, S: D.S, pops: D.pops, projs: D.projs, mods: D.mods, blob: D.blob, ayarlar: D.ayarlar, in_gain: D.in_gain };
   $("boyut").onchange = async e => { running = false; $("loading").style.display = ""; $("app").style.display = "none";
     Object.assign(D, e.target.value === "hafif" ? D.hafif : TAM); DEL0 = null;
     await unpack(); setup(); setupRaster(); $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR");

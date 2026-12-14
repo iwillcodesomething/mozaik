@@ -103,7 +103,7 @@ jobs:
   deneme:
     name: Deneme sayfası
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: write          # only to update the page's release on main
     env:
@@ -154,6 +154,25 @@ jobs:
               --notes "Bu daldaki taslak PR'ın sayfaları. Birleştirilmedi; her gönderimde yenilenir."
           fi
           gh release upload "$tag" out/deneme/mozaik.html out/deneme/mozaik-canli.html --clobber
+      # Roadmap step 5: the page's JavaScript engine must behave like the
+      # Python engine on the same network (KARARLAR #92). Runs last, so a
+      # failure cannot keep the page off its links; it still marks the run red.
+      - name: Python ve telefon motoru eşitliği
+        run: python -m mozaik.bio.canli.esitlik --page out/deneme/mozaik-canli.html --out out/esitlik
+      - name: Eşitlik tablosunu özete ve önizlemeye koy
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          [ -f out/esitlik/esitlik.md ] || exit 0
+          cat out/esitlik/esitlik.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENT" = "pull_request" ]; then
+            tag="onizleme-${BRANCH//[^a-zA-Z0-9-]/-}"
+            gh release upload "$tag" out/esitlik/esitlik.md out/esitlik/esitlik.json --clobber
+          fi
 
   biyolojik:
     name: Biyolojik bulgular (parça ${{ matrix.parca }}, ${{ matrix.grup }})

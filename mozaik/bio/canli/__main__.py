@@ -45,8 +45,11 @@ def export(seed=0, scale=None) -> dict:
     # Compact form (about 2 MB compressed for 1.2 million synapses): for each
     # presynaptic neuron its targets as ascending steps, each synapse's
     # projection (its delay and type come from there) and its starting weight
-    # as one byte: w * (0.75 + 0.5 q/255), the same 0.75-1.25 spread the
-    # engine draws (error under 0.1 % of the weight).
+    # as one byte on a log scale between the projection's smallest and largest
+    # weight: w * exp(lo + (hi - lo) q/255). Since the large network gives
+    # every target neuron its own input gain (KARARLAR #86), weights spread far
+    # beyond the old 0.75-1.25 byte range (a third were clipped, KARARLAR #92);
+    # on this scale every weight keeps its value within about 1 %.
     S_ = len(net.sw)
     post = net.spost.astype(np.int64)
     step_ = post.copy()
@@ -54,7 +57,18 @@ def export(seed=0, scale=None) -> dict:
     new_pre[net.pre_ptr[:-1][net.pre_ptr[:-1] < S_]] = True
     step_[1:] = np.where(new_pre[1:], post[1:], post[1:] - post[:-1])
     wp = np.array([pr.w for pr in net.projs])[net.sproj]
-    q = np.clip(np.round((net.sw / wp - 0.75) / 0.5 * 255), 0, 255)
+    lr_ = np.log(np.maximum(net.sw / wp, 1e-9))
+    P_ = len(net.projs)
+    lo = np.full(P_, 0.0)
+    hi = np.full(P_, 0.0)
+    for k in range(P_):
+        m = net.sproj == k
+        if m.any():
+            lo[k], hi[k] = lr_[m].min(), lr_[m].max()
+    span = np.where(hi > lo, hi - lo, 1.0)
+    q = np.clip(np.round((lr_ - lo[net.sproj]) / span[net.sproj] * 255), 0, 255)
+    for k, pj_ in enumerate(projs):
+        pj_["wlo"], pj_["whi"] = round(float(lo[k]), 6), round(float(hi[k]), 6)
     assert (net.sdel == np.array([pr.delay for pr in net.projs])[net.sproj]).all()
     blobs = [step_.astype("<u2"), q.astype("<u1"), net.sproj.astype("<u1"), net.pre_ptr.astype("<u4")]
     raw = b"".join(b.tobytes() for b in blobs)
@@ -65,7 +79,10 @@ def export(seed=0, scale=None) -> dict:
         N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods,
         syn_types=SYN_TYPES, n_act=N_ACT, n_stim=N_STIM, n_bins=N_BINS, bin_ms=BIN_MS,
         pre_lag=net.pre_lag, refractory=net.refractory, every=net.consolidate_every,
-        a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC,
+        a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC, shock_lhb=S.SHOCK_LHB,
+        # per-neuron input gains of the populations that take outside input
+        # (stimulus, reward, stop tone), as in Skeleton._g
+        in_gain={k: [round(float(x), 4) for x in v] for k, v in sk.in_gain.items()},
         blob=base64.b64encode(gzip.compress(raw, 9)).decode("ascii"), enc=2,
     )
 
@@ -123,7 +140,7 @@ def build(out: pathlib.Path):
     # light version for slow phones: the earlier 3,650-neuron network
     hafif = export(0, scale=1.0)
     hafif["ayarlar"] = settings(0, scale=1.0)
-    data["hafif"] = {k: hafif[k] for k in ("N", "S", "pops", "projs", "mods", "blob", "ayarlar")}
+    data["hafif"] = {k: hafif[k] for k in ("N", "S", "pops", "projs", "mods", "blob", "ayarlar", "in_gain")}
     try:
         sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
     except Exception:  # noqa: BLE001
