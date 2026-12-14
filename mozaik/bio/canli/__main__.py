@@ -65,7 +65,10 @@ def export(seed=0, scale=None) -> dict:
         N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods,
         syn_types=SYN_TYPES, n_act=N_ACT, n_stim=N_STIM, n_bins=N_BINS, bin_ms=BIN_MS,
         pre_lag=net.pre_lag, refractory=net.refractory, every=net.consolidate_every,
-        a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC,
+        a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC, shock_lhb=S.SHOCK_LHB,
+        # per-neuron input gains of the populations that take outside input
+        # (stimulus, reward, stop tone), as in Skeleton._g
+        in_gain={k: [round(float(x), 4) for x in v] for k, v in sk.in_gain.items()},
         blob=base64.b64encode(gzip.compress(raw, 9)).decode("ascii"), enc=2,
     )
 
@@ -123,7 +126,7 @@ def build(out: pathlib.Path):
     # light version for slow phones: the earlier 3,650-neuron network
     hafif = export(0, scale=1.0)
     hafif["ayarlar"] = settings(0, scale=1.0)
-    data["hafif"] = {k: hafif[k] for k in ("N", "S", "pops", "projs", "mods", "blob", "ayarlar")}
+    data["hafif"] = {k: hafif[k] for k in ("N", "S", "pops", "projs", "mods", "blob", "ayarlar", "in_gain")}
     try:
         sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
     except Exception:  # noqa: BLE001
