@@ -208,6 +208,7 @@ Aynı 17 bulgu, aynı ölçütler, bulgu başına 12 denek. **Ayar grubu 9/17, a
 - Ödül görevlerindeki "kayma" büyük ölçüde hesap yolu oynamasıymış: V1-09 sabit yolla iki grupta %85 ve geçiyor. Gerçek sorun olarak kalan V1-13 (keşif azalması): iki grupta baştaki ve sondaki değiştirme oranı aynı (%22 ve %19–20); bu, 6449bbd'den önce de böyleydi.
 - Kısmen: V1-03 (beklenen ödüle hâlâ +1,1–1,5 Hz tepki), V1-05, V1-07, V1-10, V1-13, V1-22 (SSRT 140–150 ms, hedefin alt ucunda), V1-23.
 - Dürüst sonuç: yol haritasının 2. adımının ölçütü ("17 bulgu küçük ve büyük ağda aynı") **henüz tutmuyor**.
+- Rahatlama dalı (taslak PR #11, commit 2cb4b56): yeni bulgu V4-01c (beklenen şok gelmeyince dopamin artar, sönmeyle azalır) tabloya 18. satır olarak girdi ve **devre kapalıyken** ölçülüyor (KARARLAR #91). Sonuç 9/18 ayar, 7/18 ayrı grup: öteki 17 satır yukarıdakiyle aynı, V4-01c ayar grubunda kaldı (+0,3 → +1,4 Hz, artmıyor ve azalmıyor), ayrı grupta kısmen (+1,3 → +0,4 Hz). Yani rahatlama dopamini bu ağda bugün üretilemiyor.
 
 ### Yaşam evreleri ve cinsiyet (büyük ağ, aynı ölçüm)
 
