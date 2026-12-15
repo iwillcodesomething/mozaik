@@ -85,6 +85,10 @@ BIO_TUNED = (
     Tuned("dil.P: lr, w0, wmax, inh_w, ff_w, het, tri_g",
           "3e-4; 0,003; 1; 0,08; 0,03; 0,5; 0,5", "bio/dil (STG -> A1 öğrenmesi, ketleme)",
           ("D1-01", "D1-02", "D1-03", "D1-04", "D1-05"), "bio"),
+    # Language track D2: object layer, chosen on tuning seeds 0 and 1 (yapay only).
+    Tuned("dil_anlam.PO: drive_o, o_bias, o_lr, o_wmax, o_inh",
+          "9; -2; 2e-4; 0,3; 0,06", "bio/dil_anlam (nesne katmanı, STG -> nesne öğrenmesi)",
+          ("D2-01", "D2-02", "D2-03", "D2-05"), "bio"),
 )
 
 

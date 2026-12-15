@@ -116,6 +116,9 @@ DIL_ON = True
 DIL_HPC_W = 0.01      # STG -> hippocampus CA3 (Hickok & Poeppel 2007, ventral stream)
 DIL_PFC_W = 0.01      # STG -> prefrontal cortex (dorsal stream towards Broca)
 DIL_MGN_W = 0.05      # auditory thalamus -> speech A1, so tones reach it too
+# word-object binding (language D2, KARARLAR #102): an object layer that only
+# receives from the language network, so nothing else in the brain changes
+DIL_OBJ_ON = True
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
 import json
@@ -283,8 +286,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
     if DIL_ON:
         from . import dil as D
-        dq = {**D.P, **(dil or {})}
+        from . import dil_anlam as DLA
+        dq = {**D.P, **DLA.PO, **(dil or {})}
         D.add_pops(net, dq, prefix="DIL_")
+        if DIL_OBJ_ON:
+            DLA.add_object_pops(net, dq, prefix="DIL_")
     ov = overrides or {}
 
     from .evreler import EVRELER, uygula, evre_al
@@ -500,6 +506,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     if DIL_ON:
         D.add_connections(net, dq)
         a_, s_, _ = net.dil_names
+        if DIL_OBJ_ON:
+            DLA.add_object_connections(net, dq)
         C(s_, "HPC_CA3", p=0.05, w=DIL_HPC_W, delay=8, fan_fixed=True,
           reference="üst temporal girus -> hipokampus, sesten anlama giden ventral yol (Hickok & Poeppel 2007)")
         C(s_, "PFC", p=0.05, w=DIL_PFC_W, delay=10, fan_fixed=True,
@@ -518,6 +526,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     net.reset()
     if DIL_ON:
         D.add_ears(net, dq, net.stream("gain", "DIL_STG"))
+        if DIL_OBJ_ON:
+            DLA.add_object_ear(net, dq)
     gains = {name: net.stream("gain", name).uniform(1 - INPUT_SPREAD, 1 + INPUT_SPREAD, net.pops[name].n)
              for name in ["LH"] + [f"TH_sens_{k}" for k in range(N_STIM)]}
     sk = Skeleton(net, scale, chains, gains)

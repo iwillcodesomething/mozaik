@@ -16,7 +16,7 @@ Ayrıntısı [docs/GERCEKCILIK.md](docs/GERCEKCILIK.md) belgesinde. Kısaca:
 - **İki model var.** `main` dalındaki model, her bölgeyi birkaç denklemle anlatan bir formül modelidir; nöron içermez. Ateşleyen nöronlardan oluşan **biyolojik katman** ayrı dallarda geliştiriliyor (37 bölge; 3.650 nöronluk sürüm ve 10.950 nöron, 1,19 milyon sinapslık büyük sürüm) ve henüz `main`'e alınmadı.
 - **Ayarlanmış değerler var.** Bazı bulguları tutturmak için seçilen değerler [mozaik/validation/holdout.py](mozaik/validation/holdout.py) içinde listelenir ve ayarda hiç kullanılmamış ayrı bir sanal denek grubunda yeniden sınanır. Ayarlı değer sayısı bulgu sayısına yakın olduğu sürece "geçti" sonucu sınırlı bir kanıttır.
 - **Duygu, vicdan ya da bilinç iddiası yoktur.** Modellenen şey bu durumların ölçülebilir karşılıklarıdır (amigdala tepkisi, korkunun sönmesi, ödül beklentisi gibi). Ağın bir şey hissettiği söylenemez.
-- **Dil:** dil hattının ilk aşaması, bebeklerin duydukları ses akışından sözcük sınırı bulmasını taklit eder; anlam ve konuşma yoktur.
+- **Dil:** dil hattı, bebeklerin duydukları ses akışından sözcük sınırı bulmasını ve kelimeyi gördüğü nesneyle sahneden sahneye eşleştirmesini taklit eder; cümle anlamı ve konuşma yoktur.
 
 Tutmayan bulgular gizlenmez; tablolarda ❌ ve 🟡 olarak, nedenleriyle birlikte durur ([docs/KARARLAR.md](docs/KARARLAR.md)).
 
