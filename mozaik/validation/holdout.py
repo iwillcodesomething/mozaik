@@ -80,6 +80,8 @@ BIO_TUNED = (
     Tuned("RESP_THETA", "10 sivri/nöron", "bio/tasks (tepki eşiği)", ("V1-21", "V1-22"), "bio"),
     Tuned("HB_EP_W, HB_LH_EP_W, HB_VS_EP_W, HB_EP_BIAS, HB_LHB_SHIFT", "0,2; 0,15 (GABA-B); 3,2; 20; -4,26",
           "bio/skeleton (değer ve ödül -| EP/GPh -> lateral habenula; KARARLAR #97)", ("E1-01", "E1-02"), "bio"),
+    Tuned("FEAR_LHB_W0, FEAR_LHB_WMAX, FEAR_LHB_LR", "0,001; 0,08; 2e-5",
+          "bio/skeleton (şoku haber veren ses -> lateral habenula; KARARLAR #108)", ("V4-01a", "V4-01b"), "bio"),
 )
 
 
