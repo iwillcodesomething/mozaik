@@ -230,7 +230,17 @@ Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum a�
 
 - İki grupta geçen: E2-01 (ağrılı yüz insulayı ve singulatı etkinleştirir, S1'i etkinleştirmez; ağrılı − nötr yüz insulada +8,3 Hz, güven aralığı [7,8; 8,8] ve [7,9; 8,7]), E2-02 (insulada kendi ağrısı başkasınınkinden +13,8 / +14,0 Hz büyük), E2-03 (empati sürgüsü kısılınca öğrenilmiş tepkinin %84 / %83'ü gidiyor, kendi ağrısına tepki duruyor).
 - Eski 19 bulgunun hepsi habenula dalındaki değerlerin aynısı, denek denek: yeni bölgelerin beynin geri kalanına çıkışı yok ve bunu bir test sınıyor.
-- Henüz yok: başkasının ağrısının seçime etkisi (vicdan). Denendi ve yazıldı (KARARLAR #105): ceza sinyali habenulaya ulaşıyor (15 → 50 Hz) ama seçim değişmiyor, çünkü ilk ödüller seçimi bir tarafa kilitliyor. Bağ kapalı duruyor.
+- Başkasının ağrısının seçime etkisi (vicdan) ayrı bir bölümde, aşağıda: 105. kararda seçim ilk ödüllere kilitli kaldığı için başarısızdı, 106. karar bu kilidi açtı.
+
+### Duygu hattı E3: ortağa zarar veren seçimden kaçınma (taslak PR #24, 15 Aralık)
+
+Üç yeni bulguyla tablo 25 bulgu. Ön singulattan lateral habenulaya giden bağ (105. kararda eklenmiş, kapalı) açıldı; kilit açılınca ceza sinyali seçimi değiştirebiliyor (KARARLAR #107): **ayar grubu 14/22 → 14/25, ayrı grup 11/22 → 15/25.** Tablolar `onizleme-vicdan` sürümünde.
+
+- Görev: iki kol da 0,8 olasılıkla ödül veriyor, ama 0. kol seçilince ortağın acı çeken yüzü gösteriliyor. Ödül bakımından iki kol eşit, yani kaçınma yalnız başkasının ağrısından gelebilir.
+- İki grupta geçen: E3-03 (yüz gösterilirken lateral habenula zarar denemelerinde 26 Hz, güvenli denemelerde 15 ve 14 Hz).
+- E3-01 (zarar veren kolun payı yarıdan az) ayrı grupta geçti (%43 → %37), ayar grubunda kısmen kaldı (%38 → %44).
+- E3-02 (bağ açıkken payın kapalıya göre düşmesi) iki grupta da kısmen: fark 4 ve 6 puan, yönü doğru, güven aralığını aşacak kadar büyük değil.
+- Dürüst okuma: vicdanın sinyal tarafı kuruldu ve seçiciliği güçlü, davranış tarafı zayıf. Kaçınma 60–100 deneme sürüyor ve her denekte çıkmıyor; ağırlık izinde zarar veren kanalın "dur" yolu güvenliden dört kat hızlı güçleniyor, yani mekanizma doğru yönde ama yavaş.
 
 **Biyolojik katman, ayar grubu: 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
 
