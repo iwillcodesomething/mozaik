@@ -62,8 +62,8 @@ TUNED = (
 # shifted by TEST_OFFSET), never used while tuning.
 BIO_TUNED = (
     Tuned("LH_DA_W", "0,15", "bio/skeleton (LH -> VTA_DA)", ("V1-01", "V1-02"), "bio"),
-    Tuned("EXP_LR, EXP_W0, EXP_WMAX", "2e-5; 0,004; 0,2", "bio/skeleton (HPC zaman -> VTA_GABA)",
-          ("V1-02", "V1-04"), "bio"),
+    Tuned("EXP_LR, EXP_W0, EXP_WMAX", "2e-5; 0,004; 0,3 (0,2 idi; KARARLAR #98)", "bio/skeleton (HPC zaman -> VTA_GABA ve EP_hb)",
+          ("V1-02", "V1-03", "V1-04"), "bio"),
     Tuned("VTA_GABA -> VTA_DA w, LH -> VTA_GABA w", "0,2; 0,005", "bio/skeleton", ("V1-02", "V1-04"), "bio"),
     Tuned("DA_DEADZONE, DA_DEADZONE_DIP, DA_TAU_DIP, DA_DIP_GAIN", "0,5; 0,3; 300 ms; 3",
           "bio/skeleton (dopamin okuması)", ("V1-04", "V1-09", "V1-11", "V1-12"), "bio"),

@@ -65,7 +65,7 @@ EXP_W0 = 0.004
 # reward drive to dopamine cells: unexpected reward should raise the
 # population from ~4 Hz to ~15-20 Hz for ~100 ms (Schultz 1998)
 LH_DA_W = 0.15
-EXP_WMAX = 0.2
+EXP_WMAX = 0.3   # 0.2 until KARARLAR #98: with the habenula pallidum on, the expectation saturated and left +2-4 Hz dopamine at the expected reward
 EXP_LR = 2e-5
 EXP_RULE = "pre"
 EXP_DELAY = 100
