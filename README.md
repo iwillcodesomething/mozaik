@@ -28,11 +28,57 @@ It is small enough to run on a free CI runner and, as a single offline HTML file
 - **Not a medical or psychological tool.** It is a research codebase.
 - **Not finished.** By its own five-point definition of "working" (see [Validation](#validation)), Mozaik does not work yet. The numbers below say how far it is.
 
+## How Mozaik relates to NEST and Brian2
+
+[NEST](https://www.nest-simulator.org) and [Brian2](https://briansimulator.org) are mature, open-source, well-documented spiking-network simulators with large user communities and a long publication record. They are general-purpose *engines*: you bring a model and they simulate it, NEST with a focus on very large networks on clusters and supercomputers, Brian2 with models written as equations and turned into fast generated code. Mozaik is not a competitor to either. It is one specific *model* with a small engine of its own, and its contribution sits on top of the simulation step:
+
+| | NEST / Brian2 | Mozaik |
+|---|---|---|
+| What it is | General simulator engines for any spiking model | One whole-brain model plus the experiments that score it |
+| Readability | Model code is the user's; engine is large and optimised | Each region and projection is a few readable lines in `skeleton.py`, with its anatomical source next to it; the engine is about 600 lines of NumPy (`mozaik/bio/engine.py`) |
+| Validation | Engines are tested for numerical correctness; behavioural validation is left to each model | A fixed table of behavioural and physiological findings with pass rules frozen before results, a tuning group and a held-out group, re-run in CI on every change |
+| Delivery | Python / C++ installations | Also exports the whole network into one offline HTML file that runs in a phone browser |
+
+Where Mozaik does **less** than both:
+
+- **Scale.** About 12 thousand neurons on one CPU core, against networks of millions of neurons and billions of synapses that NEST can run on supercomputers.
+- **Neuron model detail.** One point-neuron model (Izhikevich) with four synapse types. NEST ships dozens of neuron and synapse models and Brian2 accepts arbitrary model equations; neither multi-compartment nor ion-channel-level detail is available in Mozaik.
+- **Proven use.** NEST and Brian2 are used in many peer-reviewed studies by many groups. Mozaik has one maintainer, no outside users or publications yet, and its engine has not been cross-checked against a reference simulator.
+
 ## Architecture
 
 The repository contains two models that share the same list of findings.
 
 ### 1. Biological layer (spiking network, `mozaik/bio/`)
+
+Neuron counts per block are summed from `build_skeleton(scale=3)` (12,030 in total); arrows are excitatory or inhibitory projections between blocks; dotted arrows are neuromodulator read-outs that gate learning.
+
+```mermaid
+flowchart LR
+  SEN["Sensory cue channels and auditory pathway<br/>thalamus, cortex, MGN, A1<br/>1,530 neurons"]
+  PFC["Prefrontal<br/>PFC, right IFG, vmPFC (IL)<br/>1,140"]
+  BG["Motor loop<br/>M1, striatum D1/D2/FSI, GPe, STN,<br/>GPi/SNr, motor thalamus<br/>2,280"]
+  HPC["Hippocampus<br/>CA3, CA1 time cells<br/>3,180"]
+  REW["Reward<br/>ventral striatum, ventral pallidum,<br/>lateral hypothalamus, VTA dopamine and GABA<br/>870"]
+  HB["Disappointment<br/>EP/GPh, lateral habenula, RMTg<br/>300"]
+  AMY["Amygdala and stress<br/>BLA, CeA, ITC, PVN<br/>540"]
+  CB["Cerebellum and inferior olive<br/>840"]
+  NM["Neuromodulator nuclei<br/>LC, dorsal raphe, PPN, basal forebrain<br/>360"]
+  EMP["Pain and empathy<br/>pain thalamus, S1, anterior insula,<br/>ACC/aMCC, STS face channels<br/>990"]
+
+  SEN --> BG & PFC & AMY & HPC & CB
+  PFC --> BG & AMY & NM & REW
+  HPC --> REW & HB & AMY & PFC
+  REW --> HB & PFC
+  HB --> REW
+  AMY --> REW & PFC & NM
+  CB --> BG
+  BG --> CB & NM
+  NM --> PFC & BG & REW & HPC
+  EMP -- "ACC → LHb (harm-avoidance tasks only)" --> HB
+  REW -. "dopamine (da, da_eylem)" .-> BG
+  NM -. "noradrenaline (ne)" .-> AMY
+```
 
 | Component | Implementation |
 |---|---|
@@ -41,7 +87,7 @@ The repository contains two models that share the same list of findings.
 | Plasticity | Three-factor learning: pre/post coincidence writes an eligibility trace, and dopamine (reward pathways) or noradrenaline (amygdala fear pathway) converts it into weight change (Izhikevich 2007; Frémaux & Gerstner 2016). D1 synapses learn with dopamine, D2 synapses against it (Shen et al. 2008). Soft weight bounds. Hebbian learning on the empathy pathway |
 | Neuromodulation | Dopamine is read out from the actual firing of the simulated VTA/SNc population, not set by a formula, with separate critic and actor read-outs; noradrenaline from the locus coeruleus population |
 | Size (default, scale 3) | **12,030 neurons, about 1.30 million synapses, 65 populations, 211 projections** (counted from `build_skeleton(scale=3)` on the code in this branch; the earlier "10,950 neurons" figure predates the emotion-track regions) |
-| Scaling rule | Fan-in grows with scale and weights are normalised by real in-degree, so resting rates and variability match the smaller 3,650-neuron network (`--olcek 1`) |
+| Scaling rule | Fan-in grows with scale and weights are normalised by real in-degree, so resting rates and variability match the smaller 4,010-neuron network (`--olcek 1`) |
 | Engine | All neurons of all populations live in global NumPy arrays; spikes are delivered event by event through a ring buffer (one vectorised scatter per 1 ms step) |
 | Reproducibility | Per-population random streams (adding a population does not reshuffle the others); CI pins NumPy's AVX2 code path because AVX-512 rounding changed spiking results across runners; result files record the compute path and merging refuses mixed paths |
 | Life stages and sex | One growth schedule (infant, adolescent, adult snapshots of the same brain) and female/male settings drawn as overlapping distributions, limited to replicated average effect sizes |
@@ -78,22 +124,22 @@ docs/             accuracy table, decision log, roadmap, design notes (Turkish)
 
 ### Biological layer: 25 findings, 12 subjects per task
 
-Measured in CI run [49532963303](https://github.com/iwillcodesomething/mozaik/actions/runs/49532963303) on commit `ef095b6`, the emotion-track branch now under review for `main` (PR #24). Full tables with every subject's value and interval are attached to that branch's preview release.
+Measured in CI run [49545740537](https://github.com/iwillcodesomething/mozaik/actions/runs/49545740537) on commit `618f524`, the head of the emotion-track branch under review for `main` ([PR #24](https://github.com/iwillcodesomething/mozaik/pull/24)). Until that PR is merged, these results are not yet on `main`. Full tables with every subject's value and interval are attached to that branch's preview release.
 
 | Track | Findings | Tuning group | Held-out group |
 |---|---|---|---|
-| Reward prediction error (dopamine) | V1-01 burst to unexpected reward, V1-02 shift to cue, V1-03 no response to fully expected reward, V1-04 dip at omission, V1-05 scaling with probability, V1-07 extinction | 4/6 | 3/6 |
-| Choice and learning | V1-09 two-armed bandit, V1-10 reversal, V1-11 win-stay > lose-stay, V1-12 lose-shift in human range, V1-13 exploration decreases | 2/5 | 4/5 |
-| Fear | V4-01a conditioning, V4-01b extinction | 1/2 | 0/2 |
+| Reward prediction error (dopamine) | V1-01 burst to unexpected reward, V1-02 shift to cue, V1-03 no response to fully expected reward, V1-04 dip at omission, V1-05 scaling with probability, V1-07 extinction | 3/6 | 3/6 |
+| Choice and learning | V1-09 two-armed bandit, V1-10 reversal, V1-11 win-stay > lose-stay, V1-12 lose-shift in human range, V1-13 exploration decreases | 4/5 | 3/5 |
+| Fear | V4-01a conditioning, V4-01b extinction | 1/2 | 1/2 |
 | Response inhibition | V1-20 inhibition function, V1-21 failed-stop RT faster, V1-22 SSRT ~200 ms, V1-23 right IFG weakening slows stopping | 1/4 | 1/4 |
 | E1 disappointment (lateral habenula) | E1-01 omission excites LHb, E1-02 reward cue silences LHb | 2/2 | 2/2 |
 | E2 empathy for pain | E2-01 pained face drives insula and ACC but not S1, E2-02 own pain > other's pain, E2-03 low-empathy setting removes the learned response | 3/3 | 3/3 |
-| E3 harm avoidance | E3-01 avoids the option that hurts a partner, E3-02 avoidance depends on the ACC → LHb link, E3-03 LHb fires selectively after harm | 1/3 | 2/3 |
-| **Total** | | **14/25** | **15/25** |
+| E3 harm avoidance | E3-01 avoids the option that hurts a partner, E3-02 avoidance depends on the ACC → LHb link, E3-03 LHb fires selectively after harm | 1/3 | 1/3 |
+| **Total** | | **15/25** | **14/25** |
 
-Life-stage and sex findings (adolescent SSRT, adolescent fear extinction, adolescent reward signal, two oestradiol-phase extinction findings): **1/5** in both groups. Only the adolescent reward-signal finding passes.
+Life-stage and sex findings (adolescent SSRT, adolescent fear extinction, adolescent reward signal, two oestradiol-phase extinction findings): **2/5** in both groups. The adolescent reward signal and weaker extinction recall in the low-oestradiol phase pass; the others are partial or fail.
 
-**Known weaknesses, stated plainly.** Fear extinction is not yet learned by a real mechanism (infralimbic weights barely change; a redesign is in progress). Exploration does not decrease with experience (V1-13). Stopping is too fast (SSRT ≈ 150 ms) and does not slow reliably after right-IFG weakening. In the held-out group, fear conditioning itself (V4-01a) currently fails. Sixteen parameter groups are tuned for 25 findings, so a pass is limited evidence until that ratio falls below one.
+**Known weaknesses, stated plainly.** Harm avoidance does not work yet: the simulated subject still picks the option that hurts its partner in about half of the late trials, although the habenula does respond selectively to the partner's pain (E3-03 passes, E3-01 and E3-02 do not). Fear extinction is only partial (44–51% of the learned fear remains after 30 unpaired tones) and is not yet learned by a real mechanism; a redesign is in progress. Exploration does not decrease with experience (V1-13). Stopping is too fast (SSRT ≈ 170 ms) and does not slow reliably after right-IFG weakening. Sixteen parameter groups are tuned for 25 findings, so a pass is limited evidence until that ratio falls below one.
 
 ### Formula model: 71 of 76 findings
 
@@ -115,15 +161,40 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
 ```
 
+### Environment variables
+
+None is required. The code reads three optional ones:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `MOZAIK_OLCEK` | `3` | Network scale for the findings runner: `3` = 12,030 neurons, `1` = the 4,010-neuron network. `--olcek` overrides it |
+| `MOZAIK_WORKERS` | all CPU cores | Number of parallel processes for the findings runner (one simulated subject per process) |
+| `NPY_DISABLE_CPU_FEATURES` | unset | Set to `X86_V4,AVX512_ICL,AVX512_SPR` before starting Python to use NumPy's AVX2 code path, as CI does; needed only to reproduce CI numbers bit for bit |
+
+`GITHUB_STEP_SUMMARY` is read only inside GitHub Actions, to print the tables into the run summary.
+
 ## Quickstart
 
-Run a reduced version of every biological-layer experiment (one subject per task, shorter sessions, the 3,650-neuron network) and print the findings table:
+Run a reduced version of every biological-layer experiment (one subject per task, shorter sessions, the 4,010-neuron network) and print the findings table:
 
 ```bash
 python -m mozaik.bio.bulgular --quick --olcek 1 --out out/quick
 ```
 
 This takes about 3 minutes on a 4-core machine and writes `out/quick/biyolojik.md` and `biyolojik.json` (table text is in Turkish; finding IDs match the table below). With one subject and short sessions the pass count is lower than in the full 12-subject measurement (10/25 in our run); it is a smoke test, not a result.
+
+Run one simulated subject on one experiment (a two-armed bandit with 80% and 20% reward probability, 60 trials, the 4,010-neuron network; about 1 minute on one core):
+
+```bash
+MOZAIK_OLCEK=1 python -c "
+from mozaik.bio.bulgular import bandit_subject
+o = bandit_subject(seed=0, n_trials=60, reversal=False)
+print(f\"better machine chosen in the last 20 trials: {o['last']:.0%}\")
+print(f\"win-stay {o['ws']:.0%}, lose-shift {o['ls']:.0%}\")
+"
+```
+
+With seed 0 this printed 75% for the better machine, 54% win-stay and 48% lose-shift in our run. Other seeds are other subjects and give other values.
 
 Build the live brain page (the full 12,030-neuron network, every synapse included) and open it in any browser, offline:
 
@@ -169,6 +240,26 @@ Contributions are welcome, especially new findings, independent re-implementatio
 - **Tuning:** any value chosen to make a result pass goes into `mozaik/validation/holdout.py` and must also be checked on the held-out group. Never tune on the held-out seeds.
 - **Adding a region or pathway:** cite the anatomical source next to the projection; check that existing findings do not regress (CI turns red when a recorded pass fails).
 - **Workflow:** one branch and one pull request per change; CI runs the unit tests, the affected validation suite and builds a preview of the live page for the branch. Code and commit messages are in English; the design documents in `docs/` are currently in Turkish, and English questions and issues are welcome.
+
+### Contributing to open draft pull requests
+
+Most work in progress lives on draft pull requests, one per experiment, each stacked on the branch it builds on. Every branch in this repository gets a preview release, `onizleme-<branch>`, with its result tables and its own live page. Open drafts whose work is not yet in the emotion-track branch:
+
+| PR | Topic | Where help is useful |
+|---|---|---|
+| [#25](https://github.com/iwillcodesomething/mozaik/pull/25), [#20](https://github.com/iwillcodesomething/mozaik/pull/20), [#11](https://github.com/iwillcodesomething/mozaik/pull/11) | Fear extinction redesign, relief (omitted-shock) dopamine signal | Basolateral amygdala side of extinction; literature on the infralimbic route |
+| [#21](https://github.com/iwillcodesomething/mozaik/pull/21), [#13](https://github.com/iwillcodesomething/mozaik/pull/13) | Exploration that decreases with experience (V1-13) | Mechanisms for declining choice noise |
+| [#8](https://github.com/iwillcodesomething/mozaik/pull/8), [#16](https://github.com/iwillcodesomething/mozaik/pull/16), [#18](https://github.com/iwillcodesomething/mozaik/pull/18), [#19](https://github.com/iwillcodesomething/mozaik/pull/19) | Language: word segmentation, wiring into the main brain, word–object mapping | Corpora in more languages; infant-study criteria |
+| [#15](https://github.com/iwillcodesomething/mozaik/pull/15) | Synthetic consumer (price, risk and delay choices) | Criteria from loss-aversion and discounting studies |
+| [#12](https://github.com/iwillcodesomething/mozaik/pull/12) | Python and browser engine parity | Firing-rate comparison between the two engines |
+| [#10](https://github.com/iwillcodesomething/mozaik/pull/10) | "Give a stimulus" tab in the live page | Interface review |
+
+To contribute to one of them:
+
+1. Comment on the pull request first, so the work is not done twice.
+2. Fork the repository, branch from that pull request's branch (not from `main`) and open your pull request **against that branch**. CI runs the unit tests and the validation suites your change affects and writes the result tables into the run summary. Preview releases are built only for branches inside this repository, so a pull request from a fork gets its tables in the run summary instead.
+3. If your change touches a finding, say in the description which rows of the table changed, in both groups, and link the CI run.
+4. Draft pull requests are merged only after the maintainer's explicit approval, in the order of the stack.
 
 ## Documentation
 
