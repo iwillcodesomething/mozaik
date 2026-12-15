@@ -232,15 +232,16 @@ Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum a�
 - Eski 19 bulgunun hepsi habenula dalındaki değerlerin aynısı, denek denek: yeni bölgelerin beynin geri kalanına çıkışı yok ve bunu bir test sınıyor.
 - Başkasının ağrısının seçime etkisi (vicdan) ayrı bir bölümde, aşağıda: 105. kararda seçim ilk ödüllere kilitli kaldığı için başarısızdı, 106. karar bu kilidi açtı.
 
-### Duygu hattı E3: ortağa zarar veren seçimden kaçınma (taslak PR #24, 15 Aralık)
+### Duygu hattı E3: ortağa zarar veren seçimden kaçınma (main'e girdi, 15 Aralık)
 
-Üç yeni bulguyla tablo 25 bulgu. Ön singulattan lateral habenulaya giden bağ (105. kararda eklenmiş, kapalı) açıldı; kilit açılınca ceza sinyali seçimi değiştirebiliyor (KARARLAR #107): **ayar grubu 14/22 → 14/25, ayrı grup 11/22 → 15/25.** Tablolar `onizleme-vicdan` sürümünde.
+Üç yeni bulguyla tablo 25 bulgu. Ön singulattan lateral habenulaya giden bağ (105. kararda eklenmiş, kapalı) açıldı; kilit açılınca ceza sinyali seçimi değiştirebiliyor (KARARLAR #107): **ayar grubu 14/22 → 15/25, ayrı grup 11/22 → 14/25.** Bu sayılar main'in kendi koşusundan (`5ac8a21`); tablolar her koşuda dalın önizleme sürümüne yükleniyor.
 
 - Görev: iki kol da 0,8 olasılıkla ödül veriyor, ama 0. kol seçilince ortağın acı çeken yüzü gösteriliyor. Ödül bakımından iki kol eşit, yani kaçınma yalnız başkasının ağrısından gelebilir.
 - İki grupta geçen: E3-03 (yüz gösterilirken lateral habenula zarar denemelerinde 26 Hz, güvenli denemelerde 15 ve 14 Hz).
-- E3-01 (zarar veren kolun payı yarıdan az) ayrı grupta geçti (%43 → %37), ayar grubunda kısmen kaldı (%38 → %44).
-- E3-02 (bağ açıkken payın kapalıya göre düşmesi) iki grupta da kısmen: fark 4 ve 6 puan, yönü doğru, güven aralığını aşacak kadar büyük değil.
-- Dürüst okuma: vicdanın sinyal tarafı kuruldu ve seçiciliği güçlü, davranış tarafı zayıf. Kaçınma 60–100 deneme sürüyor ve her denekte çıkmıyor; ağırlık izinde zarar veren kanalın "dur" yolu güvenliden dört kat hızlı güçleniyor, yani mekanizma doğru yönde ama yavaş.
+- E3-01 (zarar veren kolun payı yarıdan az) ayar grubunda kısmen (%34 → %47), ayrı grupta kaldı (%47 → %51).
+- E3-02 (bağ açıkken payın kapalıya göre düşmesi) **iki grupta da kaldı**: pay bağ açıkken düşmüyor, 5 ve 9 puan yükseliyor (ayar %47'ye karşı %42, ayrı %51'e karşı %42). Yani dört deneklik ön ölçümdeki kaçınma 12 denekte tekrar üretilemedi; o ölçümdeki %59 → %41 farkı denek yayılımıydı.
+- Tablonun geri kalanı (main `5ac8a21`): korku koşullanması V4-01a iki grupta da geçiyor, yani 106. kararda görülen korku kaybı gerçekten durum artığıydı. Korku sönmesi V4-01b iki grupta da kısmen (öğrenmeyle gelen artışın %60 ve %56'sı kalıyor; eşik beşte bir). Keşif azalması V1-13 iki grupta da tutmuyor.
+- Dürüst okuma: vicdanın yalnız sinyal tarafı kuruldu. Lateral habenula zarar veren seçimi güvenliden ayırt ediyor ve bu iki grupta da güçlü, ama bu sinyal davranışı değiştirmiyor. Ağırlık izinde zarar veren kanalın "dur" yolu güvenliden dört kat hızlı güçleniyor, yani yön doğru; etkinin seçime geçmesi için ceza sinyalinin ya daha güçlü olması ya da daha çok denemeye yayılması gerekiyor. E3-01 ve E3-02 şimdilik tutmayan bulgular olarak duruyor.
 
 **Biyolojik katman, ayar grubu: 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
 
