@@ -25,7 +25,7 @@ def _job(j):
     return A.cross_situational(seed, lang, **kw)
 
 
-def run_all(quick=False, separate=False, workers=None):
+def run_all(quick=False, separate=False, workers=None, beyin=False):
     seeds = (0,) if quick else (0, 1, 2)
     if separate:
         from ..validation.holdout import TEST_OFFSET
@@ -33,7 +33,7 @@ def run_all(quick=False, separate=False, workers=None):
     t0 = time.time()
     conds = [("infant", dict()), ("kontrol", dict(consistent=False))]
     conds += [(f"m{m}", dict(n_pairs=18, per_scene=m, reps=6, n_choices=4)) for m in (2, 3, 4)]
-    jobs = [(s, lang, kw) for _, kw in conds for lang, _ in LANGS for s in seeds]
+    jobs = [(s, lang, {**kw, "beyin": beyin}) for _, kw in conds for lang, _ in LANGS for s in seeds]
     workers = workers or int(os.environ.get("MOZAIK_ISCI", os.cpu_count() or 1))
     if workers > 1:
         import multiprocessing as mp
@@ -86,13 +86,15 @@ def main():
     ap.add_argument("--out", default="out/dil2")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--ayri-grup", action="store_true")
+    ap.add_argument("--beyin", action="store_true", help="bütün beyinde ölç (nesne katmanı dil ağına bağlı)")
     a = ap.parse_args()
-    rows, res, secs = run_all(a.quick, a.ayri_grup)
+    rows, res, secs = run_all(a.quick, a.ayri_grup, beyin=a.beyin)
     os.makedirs(a.out, exist_ok=True)
     md = table(rows)
     n = sum(r["durum"] == GECTI for r in rows)
     grp = "ayrı grup (ayarda kullanılmamış tohumlar)" if a.ayri_grup else "ayar grubu"
-    head = f"Dil hattı D2 (kelime–nesne), dil ağı ve nesne katmanı, {grp}: {n}/{len(rows)} bulgu geçti ({secs:.0f} s)\n\n"
+    yer = "bütün beyinde" if a.beyin else "dil ağı ve nesne katmanı tek başına"
+    head = f"Dil hattı D2 (kelime–nesne), {yer}, {grp}: {n}/{len(rows)} bulgu geçti ({secs:.0f} s)\n\n"
     open(os.path.join(a.out, "dil2.md"), "w").write(head + md + "\n")
     json.dump(dict(rows=rows, runs=res), open(os.path.join(a.out, "dil2.json"), "w"), ensure_ascii=False, indent=1)
     print(head + md)

@@ -62,7 +62,9 @@ Bebek kelimeleri duyarken önünde birkaç nesne görür; hangi kelimenin hangi 
 
 İki grupta 5/5. Şans düzeyi D2-01–04'te %50, D2-05'te %25.
 
-**Dürüst değerlendirme:** ağ bebeklerden iyi; bebek deneyinde ölçü bakma süresiydi (hedefe yaklaşık %55–60) ve bebek dikkatini kaybeder, unutur, ağda ikisi de yok. Bu yüzden ölçüt "şanstan yüksek", sayılar bebekle birebir karşılaştırılmamalı. İkili sahnede yetişkinlerden düşük, dörtlüde yakın. Nesneler gerçek görüntü değil, soyut kodlar. D2 şimdilik dil ağı ile nesne katmanında tek başına çalışıyor; ana beyne bağlanması sonraki adım.
+**Dürüst değerlendirme:** ağ bebeklerden iyi; bebek deneyinde ölçü bakma süresiydi (hedefe yaklaşık %55–60) ve bebek dikkatini kaybeder, unutur, ağda ikisi de yok. Bu yüzden ölçüt "şanstan yüksek", sayılar bebekle birebir karşılaştırılmamalı. İkili sahnede yetişkinlerden düşük, dörtlüde yakın. Nesneler gerçek görüntü değil, soyut kodlar.
+
+Nesne katmanı ana beynin dil ağına da bağlı (`DIL_OBJ`); yalnız dil ağından giriş aldığı için beynin öteki bölgelerini değiştirmiyor. CI aynı beş bulguyu bütün beyinde de ölçüyor (`dil2-beyin-*.md`).
 
 ## Canlı sayfada: Konuş sekmesi
 

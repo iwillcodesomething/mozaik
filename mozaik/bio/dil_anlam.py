@@ -63,17 +63,30 @@ def words(lang, n):
     return (pseudo_words(n) if lang == "yapay" else WORDS[lang])[:n]
 
 
-def add_object_layer(net, q, prefix=""):
+def add_object_pops(net, q, prefix=""):
     o, ofs = prefix + "OBJ", prefix + "OBJ_FS"
     net.add(Population(o, q["n_o"], "RS", q["o_bias"], 2.0, region="İnferotemporal korteks (nesne temsili)"))
     net.add(Population(ofs, 40, "FS", 1.0, 2.0, region="İnferotemporal korteks (ara nöronlar)"))
+    net.obj_names = (o, ofs)
+
+
+def add_object_connections(net, q):
+    o, ofs = net.obj_names
     s = net.dil_names[1]
     net.connect(s, o, p=q["o_p"], w=q["o_w0"], delay=2, plastic="hebb", elig_rule="coinc", lr=q["o_lr"],
                 w_max=q["o_wmax"], soft_bounds=True, tau_elig=30.0, fan_fixed=True,
                 reference="Smith & Yu 2008; Breitenstein 2005")
     net.connect(o, ofs, p=0.2, w=0.03, delay=1, fan_fixed=True)
     net.connect(ofs, o, p=0.3, w=q["o_inh"], syn="gaba_a", delay=1, fan_fixed=True)
-    net.obj_names = (o, ofs)
+
+
+def add_object_layer(net, q, prefix=""):
+    add_object_pops(net, q, prefix)
+    add_object_connections(net, q)
+
+
+def add_object_ear(net, q):
+    net.ear_o = dil.Ear(q["n_o"], q["k_o"], 20)
 
 
 def build(seed=0, **kw):
@@ -86,8 +99,14 @@ def build(seed=0, **kw):
     dil.add_connections(net, q)
     net.finalize()
     dil.add_ears(net, q, net.rng)
-    net.ear_o = dil.Ear(q["n_o"], q["k_o"], 20)
+    add_object_ear(net, q)
     return net
+
+
+def build_brain(seed=0, scale=None, **kw):
+    """The whole brain, whose language network carries the object layer
+    (``skeleton.DIL_OBJ_ON``): the same experiment on one brain."""
+    return dil.build_brain(seed=seed, scale=scale, **kw)
 
 
 def _show(net, objs):
@@ -136,7 +155,7 @@ def look(net, w, choices):
 
 
 def cross_situational(seed, lang="yapay", n_pairs=6, per_scene=2, reps=10, n_choices=2,
-                      consistent=True, net=None, **kw):
+                      consistent=True, net=None, beyin=False, **kw):
     """Smith & Yu (2008) with infants: ``n_pairs`` word-object pairs, scenes of
     ``per_scene`` objects and as many words (spoken in random order), each pair
     in ``reps`` scenes. ``consistent=False`` is the control: the word heard
@@ -145,7 +164,7 @@ def cross_situational(seed, lang="yapay", n_pairs=6, per_scene=2, reps=10, n_cho
     most, and the mean input difference (target minus others, relative to the
     mean input)."""
     rng = np.random.default_rng(10_000 + seed)
-    net = net or build(seed=seed, **kw)
+    net = net or (build_brain(seed=seed, **kw) if beyin else build(seed=seed, **kw))
     ws = words(lang, n_pairs)
     obj = rng.permutation(n_pairs)              # word i names object obj[i]
     # scenes: each pair appears ``reps`` times, never twice in one scene
@@ -177,5 +196,5 @@ def cross_situational(seed, lang="yapay", n_pairs=6, per_scene=2, reps=10, n_cho
             v = look(net, ws[i], choices)
             hits.append(float(v[0] > v[1:].max()))
             diffs.append(float((v[0] - v[1:].mean()) / max(v.mean(), 1e-9)))
-    return dict(seed=seed, lang=lang, per_scene=per_scene, n_pairs=n_pairs, consistent=consistent,
+    return dict(seed=seed, lang=lang, beyin=beyin, per_scene=per_scene, n_pairs=n_pairs, consistent=consistent,
                 correct=float(np.mean(hits)), diff=float(np.mean(diffs)), n_scenes=len(scenes))
