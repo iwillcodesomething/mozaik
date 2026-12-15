@@ -90,9 +90,15 @@ EXT_ON = True
 ARKY_ON = True
 STOP_W = 0.2           # rIFG -> STN weight (tuned for the stop task)
 STOP_STRENGTH = 6.0    # drive to the auditory thalamus while the stop tone is on
-HB_EP_ON = False       # habenula-projecting pallidum (EP/GPh) trial circuit; off: did not reproduce E1-01/02 (KARARLAR #94)
-HB_EP_W = 0.1          # EP -> LHb: EP is the main glutamatergic drive of LHb (KARARLAR #94)
-HB_LH_EP_W = 0.15      # reward (LH) -| EP, same size as reward excitation of dopamine (LH_DA_W)
+HB_EP_ON = True        # habenula-projecting pallidum (EP / GPh): value cues silence it, reward silences it, omission lets it rebound (KARARLAR #97)
+HB_EP_W = 0.2          # EP -> LHb (tuned for E1-01/02, KARARLAR #97)
+HB_LH_EP_W = 0.15      # reward (LH) -| EP, slow GABA-B so the pause outlasts the 100 ms reward (tuned, KARARLAR #97)
+HB_LH_EP_SYN = "gaba_b"
+HB_EP_EXPECT = True    # EP learns the expected reward time from hippocampal time cells (same rule as VTA GABA)
+HB_VS_EP_W = 3.2       # value (striosome / VS) -| EP: reward cues silence EP (Hong & Hikosaka 2008; tuned, KARARLAR #97)
+HB_VP_LHB = True       # ventral pallidum -| LHb (disinhibition route, KARARLAR #87)
+HB_EP_BIAS = 20.0      # EP tonic input: EP / GPh habenula cells fire tonically (Hong & Hikosaka 2008); about 6 Hz at rest here
+HB_LHB_SHIFT = -4.26   # LHb tonic input lowered by this much with EP on, so LHb rests near 20 Hz again
 AUD_STOP_ON = True     # stop signal is a tone: MGN -> A1 -> right IFG
 AUD_IFG_W = 0.1        # A1 -> rIFG weight (tuned for the stop task)
 ARKY_IN_W = 0.03
@@ -141,7 +147,13 @@ def _pop_table(s=1.0):
     """Population table with tonic inputs set by tools/tune_bio_rates.py."""
     t = _default_table(s)
     rb = _rates_for(s)
-    return {k: (r, n, c, rb.get(k, b), rb.get(k + "@noise", no)) for k, (r, n, c, b, no) in t.items()}
+    out = {k: (r, n, c, rb.get(k, b), rb.get(k + "@noise", no)) for k, (r, n, c, b, no) in t.items()}
+    if HB_EP_ON:   # set by hand, not by tools/tune_bio_rates.py (KARARLAR #97)
+        r, n_, c, b, no = out["EP_hb"]
+        out["EP_hb"] = (r, n_, c, rb.get("EP_hb", HB_EP_BIAS), no)
+        r, n_, c, b, no = out["LHb"]
+        out["LHb"] = (r, n_, c, b + HB_LHB_SHIFT, no)
+    return out
 
 
 # population name -> (region, n, cell, bias, noise)
@@ -431,7 +443,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     # VP and lifts VP's tonic inhibition of LHb. The route is slower than the
     # direct VP -> VTA route, so dopamine follows the change in value (the
     # TD difference V(t+1) - V(t)) and an expected reward is partly cancelled.
-    C("VP", "LHb", p=0.3, w=LHB_VP_W, syn="gaba_a", delay=LHB_DELAY,
+    if HB_VP_LHB:
+      C("VP", "LHb", p=0.3, w=LHB_VP_W, syn="gaba_a", delay=LHB_DELAY,
       reference="ventral pallidum -> lateral habenula (Knowland 2017; Faget 2018); gecikme: iki ek sinaps ve habenula entegrasyonu")
     if HB_EP_ON:
         # Habenula-projecting pallidal neurons (entopeduncular nucleus in
@@ -441,12 +454,16 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         # comes (Hong & Hikosaka 2008; Stephenson-Jones 2016). Expectation is
         # learned from hippocampal time cells with the same rule and values
         # as the VTA GABA expectation (no new tuned value).
-        for k in range(N_STIM):
+        for k in range(N_STIM if HB_EP_EXPECT else 0):
             C(f"HPC_time_{k}", "EP_hb", p=0.15, w=EXP_W0, delay=EXP_DELAY, plastic="d1", lr=lr_expect,
               w_max=EXP_WMAX, elig_rule=EXP_RULE, tau_elig=EXP_TAU_ELIG, soft_bounds=True,
               reference="beklenen ödül anı -> habenulaya yansıyan pallidum (Stephenson-Jones 2016; Hong & Hikosaka 2008); "
                         "öğrenme kuralı VTA GABA beklentisiyle aynı")
-        C("LH", "EP_hb", p=0.3, w=HB_LH_EP_W, syn="gaba_a", delay=3,
+        if HB_VS_EP_W > 0:
+            C("VS", "EP_hb", p=0.3, w=HB_VS_EP_W, syn="gaba_a", delay=3,
+              reference="striozom / ventral striatum -> habenulaya yansıyan pallidum, GABA (Rajakumar 1993; "
+                        "Stephenson-Jones 2016); ödül ipucu EP'yi susturur (Hong & Hikosaka 2008)")
+        C("LH", "EP_hb", p=0.3, w=HB_LH_EP_W, syn=HB_LH_EP_SYN, delay=3,
           reference="ödül EP/GPh habenula hücrelerini susturur (Hong & Hikosaka 2008; Stephenson-Jones 2016); "
                     "basitleştirme: ödül sinyali burada LH'den")
         C("EP_hb", "LHb", p=0.3, w=HB_EP_W, delay=3,

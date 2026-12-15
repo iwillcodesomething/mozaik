@@ -78,6 +78,8 @@ BIO_TUNED = (
           ("V1-20", "V1-22"), "bio"),
     Tuned("STOP_W, AUD_IFG_W", "0,2; 0,1", "bio/skeleton (işitsel korteks -> sağ IFG -> STN)", ("V1-22",), "bio"),
     Tuned("RESP_THETA", "10 sivri/nöron", "bio/tasks (tepki eşiği)", ("V1-21", "V1-22"), "bio"),
+    Tuned("HB_EP_W, HB_LH_EP_W, HB_VS_EP_W, HB_EP_BIAS, HB_LHB_SHIFT", "0,2; 0,15 (GABA-B); 3,2; 20; -4,26",
+          "bio/skeleton (değer ve ödül -| EP/GPh -> lateral habenula; KARARLAR #97)", ("E1-01", "E1-02"), "bio"),
 )
 
 
