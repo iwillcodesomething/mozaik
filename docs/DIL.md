@@ -64,7 +64,7 @@ Bebek kelimeleri duyarken önünde birkaç nesne görür; hangi kelimenin hangi 
 
 **Dürüst değerlendirme:** ağ bebeklerden iyi; bebek deneyinde ölçü bakma süresiydi (hedefe yaklaşık %55–60) ve bebek dikkatini kaybeder, unutur, ağda ikisi de yok. Bu yüzden ölçüt "şanstan yüksek", sayılar bebekle birebir karşılaştırılmamalı. İkili sahnede yetişkinlerden düşük, dörtlüde yakın. Nesneler gerçek görüntü değil, soyut kodlar.
 
-Nesne katmanı ana beynin dil ağına da bağlı (`DIL_OBJ`); yalnız dil ağından giriş aldığı için beynin öteki bölgelerini değiştirmiyor. CI aynı beş bulguyu bütün beyinde de ölçüyor (`dil2-beyin-*.md`).
+Nesne katmanı ana beynin dil ağına da bağlı (`DIL_OBJ`); yalnız dil ağından giriş aldığı için beynin öteki bölgelerini değiştirmiyor. CI aynı beş bulguyu bütün beyinde de ölçüyor (`dil2-beyin-*.md`): iki grupta 5/5 (ayar grubu: üç dilde %97, kontrol %50, 2/3/4 nesne %82/%66/%51; ayrı grup: üç dilde %100, kontrol %59, %74/%66/%59).
 
 ## Canlı sayfada: Konuş sekmesi
 
