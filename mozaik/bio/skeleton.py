@@ -134,6 +134,8 @@ EMP_LR = 2e-5
 EMP_CA_THRESH = 2.0
 EMP_NOC_S1_W = 0.08      # nociceptive thalamus -> S1
 EMP_NOC_AFF_W = 0.06     # nociceptive thalamus -> AI and ACC
+EMP_LHB_SHIFT_PER_W = -20.0   # LHb tonic input change per unit of EMP_LHB_W (keeps LHb near 22 Hz at rest)
+EMP_LHB_W = 0.0        # E3 trial (off): ACC -> lateral habenula, so seen pain becomes an aversive teaching signal
 EMPATI = 1.0             # trait slider (KARARLAR #105): scales how strongly seen pain is linked to own pain;
                          # 1 = typical, near 0 = callous (Decety 2013: reduced insula response to others' pain)
 
@@ -169,6 +171,11 @@ def _pop_table(s=1.0):
         out["EP_hb"] = (r, n_, c, rb.get("EP_hb", HB_EP_BIAS), no)
         r, n_, c, b, no = out["LHb"]
         out["LHb"] = (r, n_, c, b + HB_LHB_SHIFT, no)
+    if EMP_ON and EMP_LHB_W > 0:
+        # tonic ACC input would raise LHb's resting rate; lower its tonic
+        # input so it rests where it did (measured: -6 at 0.3, tohum 0-1)
+        r, n_, c, b, no = out["LHb"]
+        out["LHb"] = (r, n_, c, b + EMP_LHB_SHIFT_PER_W * EMP_LHB_W, no)
     return out
 
 
@@ -579,6 +586,10 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                   ca_thresh=EMP_CA_THRESH, tau_elig=30.0,
                   reference="STS -> insula / singulat (Allison 2000; Keysers & Gazzola 2014); başkasının ağrısını "
                             "görmek kendi ağrısıyla birlikte yaşandıkça güçlenir")
+        if EMP_LHB_W > 0:
+            C("ACC", "LHb", p=0.2, w=EMP_LHB_W, delay=4,
+              reference="mPFC / ACC -> lateral habenula (Kim ve Lee 2012; Vertes 2004); zarar görmekten kaçınma "
+                        "ACC'ye bağlı (Hernandez-Lallement 2020)")
 
     net.finalize()
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
