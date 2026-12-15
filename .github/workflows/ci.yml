@@ -225,6 +225,14 @@ jobs:
           [ "$YER" = "beyin" ] && extra="$extra --beyin"
           python -m mozaik.bio.dil_bulgular $extra --out out/dil
           cp out/dil/dil.md "dil-$YER-$GRUP.md"; cp out/dil/dil.json "dil-$YER-$GRUP.json"
+      - name: Dil D2, kelime ile nesneyi eşleme (aynı ağ, üç dil)
+        if: matrix.yer == 'tek'
+        env:
+          GRUP: ${{ matrix.grup }}
+        run: |
+          extra=""; [ "$GRUP" = "ayri" ] && extra="--ayri-grup"
+          python -m mozaik.bio.dil_anlam_bulgular $extra --out out/dil2
+          cp out/dil2/dil2.md "dil2-$GRUP.md"; cp out/dil2/dil2.json "dil2-$GRUP.json"
       - name: Tabloyu önizleme sürümüne ekle (dosya olarak okunabilsin)
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
@@ -238,6 +246,7 @@ jobs:
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_HEAD_REF" --prerelease \
             --title "Önizleme: $BRANCH" --notes "Bu daldaki taslak PR'ın sayfaları. Birleştirilmedi; her gönderimde yenilenir." || true
           gh release upload "$tag" "dil-$YER-$GRUP.md" "dil-$YER-$GRUP.json" --clobber
+          if [ "$YER" = "tek" ]; then gh release upload "$tag" "dil2-$GRUP.md" "dil2-$GRUP.json" --clobber; fi
 
   evreler:
     name: Evreler ve cinsiyet (parça ${{ matrix.parca }}, ${{ matrix.grup }})

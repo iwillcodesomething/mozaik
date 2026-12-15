@@ -133,16 +133,19 @@ def normalize(text: str) -> str:
     return "".join(ch for ch in text.lower() if ch.isalpha())
 
 
-def silence(net, ms=GAP_MS):
+def silence(net, ms=GAP_MS, during=None):
     for _ in range(ms):
+        if during:
+            during()
         net.step()
 
 
-def hear(net, text, sym_ms=SYM_MS):
+def hear(net, text, sym_ms=SYM_MS, during=None):
     """Play a stream of sounds. Returns ``pred``: for every position i, how
     strongly the network expected sound i+1 during the last 10 ms of sound i
     (mean depolarisation of its A1 code minus the mean over the other sounds
-    it has heard, mV per neuron)."""
+    it has heard, mV per neuron). ``during`` is called before every step
+    (other input that goes on at the same time, e.g. an object on view)."""
     q = net.q
     a, s = net.pops[net.dil_names[0]], net.pops[net.dil_names[1]]
     pred = np.zeros(len(text))
@@ -161,6 +164,8 @@ def hear(net, text, sym_ms=SYM_MS):
                 a.ext[ca] += q["drive"]
             if t >= q["s_from"]:
                 s.ext[cs] += gs
+            if during:
+                during()
             net.step()
             if t >= sym_ms - 10:
                 acc += net.v[a.sl]

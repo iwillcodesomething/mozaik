@@ -40,11 +40,29 @@ STG → A1 sinapsları öğrenir (zamanlamaya bağlı plastisite, yumuşak sın�
 - **Türkçe zayıf.** Türkçede kelimeler uzun ve eklerle büyüyor; ağ ekleri çoğu zaman ayrı kelime sayıyor (ör. "an·nen·gel·di"). Bebekler de ilk aylarda sık ekleri ayrı birim gibi işler; ama bu, ölçütün sınırında bir sonuç.
 - **Kesinlik düşük** (0,17–0,37): ağ gerçek sınırların yarısından fazlasını buluyor, ama fazladan sınır da koyuyor.
 - İngilizcede sonuç denekler arasında oynuyor (ayar grubunda geçti, ayrı grupta kısmen).
-- Bu, bir bebeğin ilk aylarındaki istatistiksel öğrenmenin küçük bir benzeri. Kelimenin anlamı yok; o D2'de (kelime ile nesneyi eşleme) başlayacak.
+- Bu, bir bebeğin ilk aylarındaki istatistiksel öğrenmenin küçük bir benzeri. Kelimenin anlamı D2'de (kelime ile nesneyi eşleme, aşağıda) başlıyor.
 
 ## Ana beyne bağlı dil ağı (yol haritası 7. adım)
 
 Dil ağı büyük beynin parçası (KARARLAR #96): `DIL_A1`, `DIL_STG`, `DIL_STG_FS`; STG hipokampus CA3 ve PFC'ye zayıf bağlarla, işitsel talamus dil A1'ine bağlı. Aynı D1 deneyleri `python -m mozaik.bio.dil_bulgular --beyin` ile bütün beyinde çalışıyor; CI iki yeri de, iki tohum grubunda ölçüyor (önizleme sürümünde `dil-tek-*.md` ve `dil-beyin-*.md`).
+
+## D2: kelime ile nesneyi eşleme (KARARLAR #102)
+
+Bebek kelimeleri duyarken önünde birkaç nesne görür; hangi kelimenin hangi nesne olduğunu kimse söylemez. Kelime ile nesnesi sahneden sahneye hep birlikte çıkar, öteki eşleşmeler gelip gider. Bu birlikte görülmeden öğrenme 12–14 aylık bebeklerde ölçüldü (Smith ve Yu 2008).
+
+`mozaik/bio/dil_anlam.py`: D1 ağına bir nesne katmanı (inferotemporal korteks, 300 nöron) eklendi. Her nesne kimliğinden hesaplanan seyrek bir kodla temsil edilir; üst temporal girus → nesne bağlantısı, bir nesne görünürken duyulan seslerle güçlenir. Sınamada kelime nesne görünmezken duyulur; kodu en çok uyarılan nesne seçilmiş sayılır. Türkçe, İngilizce ve uydurma kelimeler aynı ağ ve aynı ayarlarla ölçülür.
+
+| Kimlik | Bulgu | Ayar grubu | Ayrı grup |
+|---|---|---|---|
+| D2-01 | Türkçe: 6 kelime, ikişerli 30 sahne, hedef nesne | ✅ %100 | ✅ %92 |
+| D2-02 | İngilizce | ✅ %100 | ✅ %97 |
+| D2-03 | Uydurma kelimeler | ✅ %100 | ✅ %100 |
+| D2-04 | Kontrol: tutarsız eşlemede şans düzeyi | ✅ %40 | ✅ %60 |
+| D2-05 | Belirsizlik arttıkça zorlaşır, şanstan yüksek kalır (Yu ve Smith 2007; yetişkin %89/%76/%53) | ✅ %76/%66/%56 | ✅ %75/%69/%56 |
+
+İki grupta 5/5. Şans düzeyi D2-01–04'te %50, D2-05'te %25.
+
+**Dürüst değerlendirme:** ağ bebeklerden iyi; bebek deneyinde ölçü bakma süresiydi (hedefe yaklaşık %55–60) ve bebek dikkatini kaybeder, unutur, ağda ikisi de yok. Bu yüzden ölçüt "şanstan yüksek", sayılar bebekle birebir karşılaştırılmamalı. İkili sahnede yetişkinlerden düşük, dörtlüde yakın. Nesneler gerçek görüntü değil, soyut kodlar. D2 şimdilik dil ağı ile nesne katmanında tek başına çalışıyor; ana beyne bağlanması sonraki adım.
 
 ## Canlı sayfada: Konuş sekmesi
 
