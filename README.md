@@ -86,7 +86,7 @@ flowchart LR
 | Synapses | Conductance-based with reversal potentials; AMPA (5 ms), NMDA (100 ms, Mg²⁺ block, Jahr & Stevens 1990), GABA-A (10 ms), GABA-B (150 ms); a conduction delay per projection |
 | Plasticity | Three-factor learning: pre/post coincidence writes an eligibility trace, and dopamine (reward pathways) or noradrenaline (amygdala fear pathway) converts it into weight change (Izhikevich 2007; Frémaux & Gerstner 2016). D1 synapses learn with dopamine, D2 synapses against it (Shen et al. 2008). Soft weight bounds. Hebbian learning on the empathy pathway |
 | Neuromodulation | Dopamine is read out from the actual firing of the simulated VTA/SNc population, not set by a formula, with separate critic and actor read-outs; noradrenaline from the locus coeruleus population |
-| Size (default, scale 3) | **12,030 neurons, about 1.30 million synapses, 65 populations, 211 projections** (counted from `build_skeleton(scale=3)` on the code in this branch; the earlier "10,950 neurons" figure predates the emotion-track regions) |
+| Size (default, scale 3) | **12,030 neurons, about 1.32 million synapses, 65 populations, 215 projections** (counted from `build_skeleton(scale=3)` on the code in this branch; the earlier "10,950 neurons" figure predates the emotion-track regions) |
 | Scaling rule | Fan-in grows with scale and weights are normalised by real in-degree, so resting rates and variability match the smaller 4,010-neuron network (`--olcek 1`) |
 | Engine | All neurons of all populations live in global NumPy arrays; spikes are delivered event by event through a ring buffer (one vectorised scatter per 1 ms step) |
 | Reproducibility | Per-population random streams (adding a population does not reshuffle the others); CI pins NumPy's AVX2 code path because AVX-512 rounding changed spiking results across runners; result files record the compute path and merging refuses mixed paths |
@@ -122,9 +122,9 @@ docs/             accuracy table, decision log, roadmap, design notes (Turkish)
 
 **Method.** A finding enters the table with its source, a measured quantity, a criterion, and a pass rule on the 95% confidence interval across subjects ([`mozaik/bio/olcutler.py`](mozaik/bio/olcutler.py), frozen on 13 December 2026 before the first 12-subject results). If the mean meets the criterion but the interval does not, the finding is *partial*. Every tuned value is listed in `holdout.py`; the *held-out* group repeats every experiment with all seeds shifted by 1,000,003 (new simulated subjects, trial orders and noise). A finding recorded as passing that later fails turns CI red.
 
-### Biological layer: 25 findings, 12 subjects per task
+### Biological layer: 26 findings, 12 subjects per task
 
-Measured on `main` in CI run [49582414141](https://github.com/iwillcodesomething/mozaik/actions/runs/49582414141) at merge commit `5ac8a21`, which brought the emotion track in through [PR #24](https://github.com/iwillcodesomething/mozaik/pull/24). The same table, finding for finding, was measured earlier on that branch's head `618f524` (run [49545740537](https://github.com/iwillcodesomething/mozaik/actions/runs/49545740537)). Full tables with every subject's value and interval are in the run summary and in the [`onizleme-vicdan` preview release](https://github.com/iwillcodesomething/mozaik/releases/tag/onizleme-vicdan).
+Measured on `main` in CI run [49668903808](https://github.com/iwillcodesomething/mozaik/actions/runs/49668903808) at commit `d286492` (15 December 2026, after the emotion track, the frustration finding E1-03 and the first fear-extinction redesign were merged). Full tables with every subject's value and interval are in the run summary.
 
 | Track | Findings | Tuning group | Held-out group |
 |---|---|---|---|
@@ -132,14 +132,14 @@ Measured on `main` in CI run [49582414141](https://github.com/iwillcodesomething
 | Choice and learning | V1-09 two-armed bandit, V1-10 reversal, V1-11 win-stay > lose-stay, V1-12 lose-shift in human range, V1-13 exploration decreases | 4/5 | 3/5 |
 | Fear | V4-01a conditioning, V4-01b extinction | 1/2 | 1/2 |
 | Response inhibition | V1-20 inhibition function, V1-21 failed-stop RT faster, V1-22 SSRT ~200 ms, V1-23 right IFG weakening slows stopping | 1/4 | 1/4 |
-| E1 disappointment (lateral habenula) | E1-01 omission excites LHb, E1-02 reward cue silences LHb | 2/2 | 2/2 |
+| E1 disappointment (lateral habenula) | E1-01 omission excites LHb, E1-02 reward cue silences LHb, E1-03 frustration effect (stronger response after an omitted reward) | 2/3 | 2/3 |
 | E2 empathy for pain | E2-01 pained face drives insula and ACC but not S1, E2-02 own pain > other's pain, E2-03 low-empathy setting removes the learned response | 3/3 | 3/3 |
 | E3 harm avoidance | E3-01 avoids the option that hurts a partner, E3-02 avoidance depends on the ACC → LHb link, E3-03 LHb fires selectively after harm | 1/3 | 1/3 |
-| **Total** | | **15/25** | **14/25** |
+| **Total** | | **15/26** | **14/26** |
 
-Life-stage and sex findings (adolescent SSRT, adolescent fear extinction, adolescent reward signal, two oestradiol-phase extinction findings): **2/5** in both groups. The adolescent reward signal and weaker extinction recall in the low-oestradiol phase pass; the others are partial or fail.
+Life-stage and sex findings (adolescent SSRT, adolescent fear extinction, adolescent reward signal, two oestradiol-phase extinction findings): **2/5** in both groups. The adolescent reward signal passes in both groups. The second pass is weaker adolescent extinction in the tuning group and weaker extinction recall in the low-oestradiol phase in the held-out group; the rest are partial or fail.
 
-**Known weaknesses, stated plainly.** Harm avoidance does not work yet: the simulated subject still picks the option that hurts its partner in about half of the late trials, although the habenula does respond selectively to the partner's pain (E3-03 passes, E3-01 and E3-02 do not). Fear extinction is only partial (44–51% of the learned fear remains after 30 unpaired tones) and is not yet learned by a real mechanism; a redesign is in progress. Exploration does not decrease with experience (V1-13). Stopping is too fast (SSRT ≈ 170 ms) and does not slow reliably after right-IFG weakening. Sixteen parameter groups are tuned for 25 findings, so a pass is limited evidence until that ratio falls below one.
+**Known weaknesses, stated plainly.** Harm avoidance does not work yet: the simulated subject still picks the option that hurts its partner in about half of the late trials, although the habenula does respond selectively to the partner's pain (E3-03 passes, E3-01 and E3-02 do not). Fear extinction is only partial (38–43% of the learned fear remains after 30 unpaired tones) and is not yet learned by a real mechanism; a redesign is in progress. Exploration does not decrease with experience (V1-13). Stopping is too fast (SSRT ≈ 170 ms) and does not slow reliably after right-IFG weakening. Seventeen parameter groups are tuned for 26 findings, so a pass is limited evidence until that ratio falls below one.
 
 ### Formula model: 71 of 76 findings
 
@@ -181,7 +181,7 @@ Run a reduced version of every biological-layer experiment (one subject per task
 python -m mozaik.bio.bulgular --quick --olcek 1 --out out/quick
 ```
 
-This takes about 3 minutes on a 4-core machine and writes `out/quick/biyolojik.md` and `biyolojik.json` (table text is in Turkish; finding IDs match the table below). With one subject and short sessions the pass count is lower than in the full 12-subject measurement (10/25 in our run); it is a smoke test, not a result.
+This takes about 2–3 minutes on a 4-core machine and writes `out/quick/biyolojik.md` and `biyolojik.json` (table text is in Turkish; finding IDs match the table below). With one subject and short sessions the pass count is lower than in the full 12-subject measurement (12/26 in our run); it is a smoke test, not a result.
 
 Run one simulated subject on one experiment (a two-armed bandit with 80% and 20% reward probability, 60 trials, the 4,010-neuron network; about 1 minute on one core):
 
@@ -223,7 +223,7 @@ The single ordered roadmap is in [`docs/YOL-HARITASI.md`](docs/YOL-HARITASI.md).
 
 | Step | Status |
 |---|---|
-| Fear extinction learned through a relief (omitted-shock) dopamine signal instead of thresholds | Redesign experiments on draft branches |
+| Fear extinction learned through a relief (omitted-shock) dopamine signal instead of thresholds | Relief population on `main` (off by default); extinction works for a single cue but is not yet cue-specific (draft #29) |
 | Exploration that decreases with experience (V1-13) | Under investigation |
 | Language track: infant-like word segmentation (D1) and word–object mapping (D2) from raw input, in more than one language, inside the main brain | On draft branches, not yet in the scored table |
 | Synthetic consumer: price, risk and delay choices compared with loss aversion and hyperbolic discounting | Draft branch, first measurements |
@@ -247,7 +247,7 @@ Most work in progress lives on draft pull requests, one per experiment, each sta
 
 | PR | Topic | Where help is useful |
 |---|---|---|
-| [#25](https://github.com/iwillcodesomething/mozaik/pull/25), [#20](https://github.com/iwillcodesomething/mozaik/pull/20), [#11](https://github.com/iwillcodesomething/mozaik/pull/11) | Fear extinction redesign, relief (omitted-shock) dopamine signal | Basolateral amygdala side of extinction; literature on the infralimbic route |
+| [#29](https://github.com/iwillcodesomething/mozaik/pull/29), [#20](https://github.com/iwillcodesomething/mozaik/pull/20), [#11](https://github.com/iwillcodesomething/mozaik/pull/11) | Fear extinction: works for a single cue but is not yet cue-specific; relief (omitted-shock) dopamine signal | Cue-specific extinction through the intercalated cells and central amygdala; literature on the infralimbic route |
 | [#21](https://github.com/iwillcodesomething/mozaik/pull/21), [#13](https://github.com/iwillcodesomething/mozaik/pull/13) | Exploration that decreases with experience (V1-13) | Mechanisms for declining choice noise |
 | [#8](https://github.com/iwillcodesomething/mozaik/pull/8), [#16](https://github.com/iwillcodesomething/mozaik/pull/16), [#18](https://github.com/iwillcodesomething/mozaik/pull/18), [#19](https://github.com/iwillcodesomething/mozaik/pull/19) | Language: word segmentation, wiring into the main brain, word–object mapping | Corpora in more languages; infant-study criteria |
 | [#15](https://github.com/iwillcodesomething/mozaik/pull/15) | Synthetic consumer (price, risk and delay choices) | Criteria from loss-aversion and discounting studies |
