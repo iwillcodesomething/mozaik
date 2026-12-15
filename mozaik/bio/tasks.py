@@ -176,6 +176,9 @@ def fear_trial(sk: Skeleton, stim=2, cs_ms=1000, shock=0.0, shock_ms=100, iti_ms
     for _ in range(iti_ms):
         sk.step()
     cea = []
+    from . import skeleton as _S
+    if _S.FEAR_TIME:
+        sk.start_cue(stim)
     for t in range(cs_ms):
         sk.stimulus(stim, strength)
         if shock and t >= cs_ms - shock_ms:

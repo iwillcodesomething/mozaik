@@ -113,10 +113,23 @@ EXT_CA_THRESH = 2.0
 EXT_RULE = "da"
 EXT_LR_DA = 1e-4     # tone -> IL, three-factor (tuned on the tuning seeds, scale 3)
 EXT_ELIG = "pre"
+EXT_TAU_ELIG = 1000.0  # ms, tone -> IL eligibility
+EXT_SRC = "tone"       # "time": IL learns from the cue's hippocampal time cells (ventral CA1 -> IL), tone -> IL fixed
+RELIEF_ON = False   # off by default: harmed extinction in CI (KARARLAR #91); kept for further work
+RELIEF_LR = 3e-5      # time cells -> habenula-inhibiting cells (tuned on the tuning seeds)
+RELIEF_W0 = 0.002
+RELIEF_WMAX = 0.04
+RELIEF_W = 0.8        # habenula-inhibiting cells -> LHb (GABA)
+RELIEF_DA_W = 0.15    # relief cells -> dopamine cells (glutamate; tuned on the tuning seeds)
+RELIEF_ROUTE = "both"  # "hab": only silence LHb; "da": only excite DA; "both"
+RELIEF_TAU_ELIG = 300.0
+FEAR_TIME = False      # a fear tone starts its hippocampal time-cell sequence, like any cue
 SHOCK_LHB = 3.0   # shock drive to lateral habenula: aversive events pause most dopamine
                   # cells (Ungless 2004; Brischoux 2009); at 0,5 the shock did not dip dopamine at all
 EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (heterosynaptic balance)
 BLA_IL_W = 0.02
+CEA_DA_W = 0.01
+BLA_VS_W = 0.01     # BLA -> nucleus accumbens
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
@@ -209,6 +222,9 @@ def _default_table(s=1.0):
     if EXT_ON:
         t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
         t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
+    if RELIEF_ON:
+        t["HabI"] = ("Habenulaya inhibitör girdi (VP/EP GABA)", n(20), "FS", 0.0, 1.0)
+        t["RelE"] = ("Rahatlama hücreleri (beyin sapı glutamat, PPN/LDT)", n(20), "RS", 0.0, 1.0)
     return t
 
 
@@ -475,13 +491,13 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     C("VTA_GABA", "VTA_DA", p=0.3, w=0.2, syn="gaba_a", delay=1,
       reference="VTA GABA -> DA, beklentiyi ödül tepkisinden çıkarır (Eshel 2015)")
     C("LH", "VTA_GABA", p=0.1, w=0.005, delay=3, reference="LH -> VTA GABA (zayıf)")
-    C("CeA", "VTA_DA", p=0.05, w=0.01, syn="gaba_a", delay=4, reference="CeA -> VTA")
+    C("CeA", "VTA_DA", p=0.05, w=CEA_DA_W, syn="gaba_a", delay=4, reference="CeA -> VTA")
     C("VTA_DA", "PFC", p=0.05, w=0.005, delay=10, reference="mezokortikal dopamin (iletim)")
     C("DRN", "VTA_DA", p=0.05, w=0.01, delay=5, reference="DRN -> VTA")
 
     # --- amygdala, hypothalamus, brainstem ---
     C("BLA", "CeA", p=0.2, w=0.05, delay=3, reference="BLA -> CeA (Pare 2004)")
-    C("BLA", "VS", p=0.05, w=0.01, delay=4, reference="BLA -> akumbens (Ambroggi 2008)")
+    C("BLA", "VS", p=0.05, w=BLA_VS_W, delay=4, reference="BLA -> akumbens (Ambroggi 2008)")
     C("BLA", "PFC", p=0.02, w=0.02, delay=6, reference="BLA -> mPFC")
     C("CeA", "LC", p=0.2, w=0.04, syn="ampa", delay=5, reference="CeA -> LC, CRF (Valentino 2008)")
     C("CeA", "PVN", p=0.2, w=0.04, delay=5, reference="CeA -> BNST -> PVN (Herman 2005)")
@@ -517,15 +533,41 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
           reference="BLA -> infralimbik korteks (Senn 2014; Likhtik 2005)")
         for k in range(N_STIM):
             da_rule = EXT_RULE == "da"
+            if EXT_SRC == "time":
+                C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, reference="ses -> IL (sabit)")
+                C(f"HPC_time_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="d1", elig_rule=EXT_ELIG,
+                  modulator="da", lr=EXT_LR_DA, w_max=EXT_WMAX, soft_bounds=True, relax_tau=EXT_RELAX,
+                  tau_elig=EXT_TAU_ELIG,
+                  reference="ventral hipokampus -> IL; sönmede beklenen şok anında öğrenir "
+                            "(Hoover & Vertes 2007; Sotres-Bayon 2012)")
+                continue
             C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="d1" if da_rule else "hebb",
               elig_rule=EXT_ELIG if da_rule else "coinc", modulator="da",
               lr=EXT_LR_DA if da_rule else EXT_LR, w_max=EXT_WMAX, soft_bounds=True,
-              ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
+              ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX, tau_elig=EXT_TAU_ELIG,
               reference="ses -> IL; sönme sırasında IL'de ateşlemeyle birlikte güçlenir "
                         "(Milad & Quirk 2002; Burgos-Robles 2007)")
         C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
+
+    # --- relief: expected-shock time -> silence habenula -> dopamine burst ---
+    if RELIEF_ON:
+        for k in range(N_STIM):
+            C(f"HPC_time_{k}", "HabI", p=0.15, w=RELIEF_W0, delay=4, plastic="d2", modulator="da",
+              lr=RELIEF_LR, w_max=RELIEF_WMAX, elig_rule="pre", tau_elig=RELIEF_TAU_ELIG, soft_bounds=True,
+              reference="beklenen ceza zamanı: zaman hücreleri şokun dopamin düşüşünden öğrenir, "
+                        "rahatlama patlamasıyla unutur (Salinas-Hernández 2018; Matsumoto & Hikosaka 2009)")
+            C(f"HPC_time_{k}", "RelE", p=0.15, w=RELIEF_W0, delay=4, plastic="d2", modulator="da",
+              lr=RELIEF_LR, w_max=RELIEF_WMAX, elig_rule="pre", tau_elig=RELIEF_TAU_ELIG, soft_bounds=True,
+              reference="beklenen ceza zamanı, uyarıcı kol (aynı öğrenme kuralı)")
+        if RELIEF_ROUTE in ("hab", "both"):
+            C("HabI", "LHb", p=0.4, w=RELIEF_W, syn="gaba_a", delay=2,
+              reference="VP/EP GABA hücreleri -> lateral habenula (Shabel 2014; Knowland 2017)")
+        if RELIEF_ROUTE in ("da", "both"):
+            C("RelE", "VTA_DA", p=0.3, w=RELIEF_DA_W, delay=3,
+              reference="beyin sapı glutamat girdisi -> dopamin hücreleri (PPN/LDT; Lodge & Grace 2006); "
+                        "rahatlama patlamasının kaynağı burada bir basitleştirme")
 
     net.finalize()
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
