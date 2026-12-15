@@ -61,6 +61,8 @@ TUNED = (
 # They are checked by running mozaik.bio.bulgular with --ayri-grup (seeds
 # shifted by TEST_OFFSET), never used while tuning.
 BIO_TUNED = (
+    Tuned("EMP_LR, EMP_NOC_S1_W, EMP_NOC_AFF_W", "2e-5; 0,08; 0,06 (1e-4; 0,25; 0,15 ve 0,04 denendi; KARARLAR #105)",
+          "bio/skeleton (empati: STS -> insula / singulat öğrenmesi, ağrı yolu)", ("E2-01", "E2-02", "E2-03"), "bio"),
     Tuned("LH_DA_W", "0,15", "bio/skeleton (LH -> VTA_DA)", ("V1-01", "V1-02"), "bio"),
     Tuned("EXP_LR, EXP_W0, EXP_WMAX", "2e-5; 0,004; 0,3 (0,2 idi; KARARLAR #98)", "bio/skeleton (HPC zaman -> VTA_GABA ve EP_hb)",
           ("V1-02", "V1-03", "V1-04"), "bio"),

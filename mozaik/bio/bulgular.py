@@ -266,6 +266,92 @@ def fear_rows(subs, n_ext=30):
     return rows
 
 
+EMP_LOW = 0.2   # trait value of the "callous" brain in E2-03 (EMPATI slider, KARARLAR #105)
+
+
+def _emp_test(sk, n=3):
+    """Own pain, a pain face and a neutral face, learning off; mean response
+    per region over ``n`` presentations."""
+    sk.net.plasticity = False
+    out = {}
+    for name, kw in (("own", dict(pain=6.0)), ("other", dict(face=0)), ("neutral", dict(face=1))):
+        rs = [T.empathy_trial(sk, **kw) for _ in range(n)]
+        out[name] = {r: float(np.mean([x[r] for x in rs])) for r in T.EMP_REGIONS}
+    sk.net.plasticity = True
+    return out
+
+
+def _emp_learn(sk, n_pair):
+    """Early-life experience: a face showing pain is seen while the brain
+    itself hurts; a neutral face is seen on other occasions, without pain."""
+    for _ in range(n_pair):
+        T.empathy_trial(sk, pain=6.0, face=0)
+        T.empathy_trial(sk, face=1)
+
+
+def empathy_subject(seed, n_pair=20, evre="yetiskin", cinsiyet=None):
+    """E2 (Singer 2004; Decety 2013). The same subject twice: with the typical
+    trait value and with the empathy slider turned low."""
+    sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
+    o = {"pre": _emp_test(sk)}
+    _emp_learn(sk, n_pair)
+    o["post"] = _emp_test(sk)
+    lo = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet, empati=EMP_LOW))
+    _emp_learn(lo, n_pair)
+    o["low"] = _emp_test(lo)
+    return o
+
+
+def _emp_q(subs):
+    """Per-subject key quantities of E2."""
+    g = lambda d, ph, ev, r: d[ph][ev][r]
+    q = {}
+    q["ai_learn"] = [g(d, "post", "other", "AI") - g(d, "post", "neutral", "AI") for d in subs]
+    q["acc_learn"] = [g(d, "post", "other", "ACC") - g(d, "post", "neutral", "ACC") for d in subs]
+    q["ai_pre"] = [g(d, "pre", "other", "AI") - g(d, "pre", "neutral", "AI") for d in subs]
+    q["s1_share"] = [g(d, "post", "other", "S1") / g(d, "post", "own", "S1") if g(d, "post", "own", "S1") > 0 else np.nan
+                     for d in subs]
+    q["own_minus_other"] = [g(d, "post", "own", "AI") - g(d, "post", "other", "AI") for d in subs]
+    lo = [g(d, "low", "other", "AI") - g(d, "low", "neutral", "AI") for d in subs]
+    q["low_cut"] = [1 - l / n if n > 0 else np.nan for l, n in zip(lo, q["ai_learn"])]
+    q["low_own"] = [g(d, "low", "own", "AI") / g(d, "post", "own", "AI") - 1 if g(d, "post", "own", "AI") > 0 else np.nan
+                    for d in subs]
+    return q
+
+
+def empathy_rows(subs):
+    q = {k: float(np.nanmean(v)) for k, v in _emp_q(subs).items()}
+    m = lambda ph, ev, r: float(np.mean([d[ph][ev][r] for d in subs]))
+    ai, acc, pre, s1 = q["ai_learn"], q["acc_learn"], q["ai_pre"], q["s1_share"]
+    ok1 = ai > 2 and acc > 2 and abs(pre) < 1 and s1 < 0.25
+    rows = [dict(id="E2-01", ad="Başkasının ağrısı: ağrılı yüz ön insula ve ön singulatı etkinleştirir, "
+                              "birincil somatosensoriyel korteksi etkinleştirmez (Singer 2004; Lamm 2011)",
+                 sonuc=f"ağrılı yüz − nötr yüz: ön insula {ai:+.1f} Hz, ön singulat {acc:+.1f} Hz "
+                       f"(öğrenmeden önce insula {pre:+.1f} Hz); S1'in ağrılı yüze tepkisi kendi ağrısındakinin "
+                       f"%{int(round(100 * s1))}'i",
+                 olcut="öğrenmeden sonra insula ve singulatta fark 2 Hz'i geçer, öğrenmeden önce 1 Hz'in altında; "
+                       "S1 tepkisi kendi ağrısındakinin dörtte birinin altında",
+                 durum=GECTI if ok1 else (KISMEN if ai > 2 else KALDI))]
+    own, oth, neu = m("post", "own", "AI"), m("post", "other", "AI"), m("post", "neutral", "AI")
+    ok2 = own > oth and oth - neu > 1
+    rows.append(dict(id="E2-02", ad="Ön insulada kendi ağrısının tepkisi başkasının ağrısındakinden büyüktür; "
+                                    "ikisi de nötr yüzün üstündedir (Singer 2004; Lamm 2011)",
+                     sonuc=f"ön insula: kendi ağrısı {own:+.1f} Hz, ağrılı yüz {oth:+.1f} Hz, nötr yüz {neu:+.1f} Hz",
+                     olcut="kendi > başkası ve başkası − nötr 1 Hz'i geçer",
+                     durum=GECTI if ok2 else (KISMEN if own > oth or oth - neu > 1 else KALDI)))
+    cut, lown = q["low_cut"], q["low_own"]
+    ok3 = cut >= 0.5 and abs(lown) < 0.15
+    rows.append(dict(id="E2-03", ad="Duygusuz kişilik ayarı: başkasının ağrısına insula tepkisi azalır, kendi ağrısına "
+                                    "tepki korunur (Decety 2013; Marsh 2013)",
+                     sonuc=f"empati sürgüsü {EMP_LOW:g} (tipik 1): ağrılı yüze öğrenilmiş insula tepkisi %{int(round(100 * cut))} "
+                           f"azaldı; kendi ağrısına tepki %{int(round(100 * lown)):+d} değişti",
+                     olcut="öğrenilmiş tepki en az yarıya iner, kendi ağrısına tepki %15'ten az değişir "
+                           "(sürgü yalnız görülen ağrıyı kendi ağrısına bağlayan öğrenmeyi ayarlar; satır bunun "
+                           "tutarlı çalıştığını sınar, kendiliğinden çıkan bir bulgu değildir)",
+                     durum=GECTI if ok3 else (KISMEN if cut >= 0.3 else KALDI)))
+    return rows
+
+
 def _ssrt(go_rts, stop_by_ssd):
     """Integration method (Verbruggen et al. 2019): for each SSD with
     0 < p(respond) < 1, SSRT = the go RT at the p-th quantile minus the SSD;
@@ -367,6 +453,7 @@ def _measures(by):
     """The key quantity of each finding, one value per subject, so the table
     can show how much it varies between simulated subjects (T1)."""
     P, B, F, S = (_collect(by[k]) for k in ("pavlov", "bandit", "fear", "stop"))
+    E = _emp_q(by["empati"])
     sub = lambda a, b: [x - y for x, y in zip(a, b)]
     frac = [(e - a) / (b - a) if b - a > 0 else np.nan for a, b, e in zip(F["pre_p"], F["post_p"], F["ext_p"])]
     return {
@@ -389,6 +476,9 @@ def _measures(by):
         "V1-21": ("normal − durdurulamayan (ms)", sub(S["go_m"], S["fail_m"])),
         "V1-22": ("SSRT (ms)", S["ss"]),
         "V1-23": ("SSRT artışı (ms)", sub(S["ss_half"], S["ss"])),
+        "E2-01": ("insula: ağrılı − nötr yüz (Hz)", E["ai_learn"]),
+        "E2-02": ("insula: kendi − başkası (Hz)", E["own_minus_other"]),
+        "E2-03": ("duygusuz ayarda öğrenilmiş tepkinin azalan payı", E["low_cut"]),
     }
 
 
@@ -430,6 +520,8 @@ def plan(quick=False, separate=False, n_subj=None):
         ("pavlov", pavlov_subject, [(s + off, dict(n_trials=40 if quick else 100, n_ext=10 if quick else 30)) for s in seeds]),
         ("fear", fear_subject, [(s + off, dict(n_train=4 if quick else 12, n_ext=10 if quick else 30)) for s in seeds]),
         ("prob", probability_subject, [(s + off, dict(n_per=20 if quick else 60)) for s in seeds]),
+        # last, so the job numbers of the older tasks stay the same
+        ("empati", empathy_subject, [(s + off, dict(n_pair=8 if quick else 20)) for s in seeds]),
     ]
 
 
@@ -464,6 +556,7 @@ def aggregate(groups, results, quick=False):
     rows += bandit_rows(by["bandit"])
     rows += fear_rows(by["fear"], n_ext=10 if quick else 30)
     rows += stop_rows(by["stop"])
+    rows += empathy_rows(by["empati"])
     meas = _measures(by)
     for r in rows:
         if r["id"] in meas:

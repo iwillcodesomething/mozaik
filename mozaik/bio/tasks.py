@@ -214,3 +214,29 @@ def stop_trial(sk: Skeleton, ssd=None, stim=0, strength=6.0, theta=None, iti_ms=
         if acc.max() >= theta:
             return t + 1 + MOTOR_DELAY_MS
     return None
+
+
+EMP_REGIONS = ("S1", "AI", "ACC")
+
+
+def empathy_trial(sk: Skeleton, pain=0.0, face=None, face_strength=6.0, iti_ms=1000, dur_ms=1000):
+    """Empathy for pain (Singer et al. 2004): own pain (``pain`` drives the
+    nociceptive thalamus) and/or a face (0 = showing pain, 1 = neutral) for
+    ``dur_ms``. Returns {region: rate during the event minus the last 500 ms
+    before it} for S1, anterior insula and anterior cingulate, in Hz."""
+    base = dict.fromkeys(EMP_REGIONS, 0.0)
+    resp = dict.fromkeys(EMP_REGIONS, 0.0)
+    for t in range(iti_ms):
+        sk.step()
+        if t >= iti_ms - 500:
+            for r in EMP_REGIONS:
+                base[r] += sk.pop(r).spikes.mean() * 1000 / 500
+    for _ in range(dur_ms):
+        if pain:
+            sk.pain(pain)
+        if face is not None:
+            sk.see_face(face, face_strength)
+        sk.step()
+        for r in EMP_REGIONS:
+            resp[r] += sk.pop(r).spikes.mean() * 1000 / dur_ms
+    return {r: float(resp[r] - base[r]) for r in EMP_REGIONS}

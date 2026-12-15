@@ -38,6 +38,10 @@ KURALLAR = {
     "V1-23": (">", 20.0),           # SSRT increase when right IFG -> STN is halved, ms
     "E1-01": (">", 2.0),            # lateral habenula at reward time: omitted minus delivered, Hz
     "E1-02": ("<", -1.0),           # lateral habenula after a reward cue, Hz
+    # E2, written 2026-12-15 before any multi-subject result (KARARLAR #105)
+    "E2-01": (">", 1.0),            # anterior insula: pain face minus neutral face after learning, Hz
+    "E2-02": (">", 0.0),            # anterior insula: own pain minus seen pain, Hz
+    "E2-03": (">", 0.3),            # callous setting: share of the learned pain-face response that is lost
 }
 
 

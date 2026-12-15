@@ -120,6 +120,22 @@ BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
+# Empathy for pain (E2, KARARLAR #105). Own pain reaches S1 (sensory) and the
+# anterior insula / anterior cingulate (affective); a face showing pain reaches
+# the superior temporal sulcus. STS -> AI / ACC synapses start weak and grow by
+# coincidence (Hebbian) when a pain face is seen while the brain itself hurts,
+# as in early life (Keysers & Gazzola 2014). No output to the rest of the brain
+# yet, so every other finding is unchanged.
+EMP_ON = True
+EMP_FACES = 2            # STS face channels: 0 = pain expression, 1 = neutral face (never paired with pain)
+EMP_W0 = 0.01            # STS -> AI / ACC starting weight
+EMP_WMAX = 0.2
+EMP_LR = 2e-5
+EMP_CA_THRESH = 2.0
+EMP_NOC_S1_W = 0.08      # nociceptive thalamus -> S1
+EMP_NOC_AFF_W = 0.06     # nociceptive thalamus -> AI and ACC
+EMPATI = 1.0             # trait slider (KARARLAR #105): scales how strongly seen pain is linked to own pain;
+                         # 1 = typical, near 0 = callous (Decety 2013: reduced insula response to others' pain)
 
 import json
 import os
@@ -209,6 +225,15 @@ def _default_table(s=1.0):
     if EXT_ON:
         t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
         t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
+    if EMP_ON:
+        t["TH_noc"] = ("Talamus (ağrı yolu, VPL / VMpo / MD)", n(30), "TC", -2.0, 2.0)
+        t["S1"] = ("Birincil somatosensoriyel korteks", n(60), "RS", 1.2, 3.0)
+        t["AI"] = ("Ön insula", n(60), "RS", 1.2, 3.0)
+        t["AI_FS"] = ("Ön insula (ara nöronlar)", n(20), "FS", 2.0, 2.0)
+        t["ACC"] = ("Ön singulat / orta singulat (aMCC)", n(60), "RS", 1.2, 3.0)
+        t["ACC_FS"] = ("Ön singulat (ara nöronlar)", n(20), "FS", 2.0, 2.0)
+        for k in range(EMP_FACES):
+            t[f"STS_{k}"] = ("Üst temporal oluk (yüz ifadesi)", n(40), "RS", 0.0, 2.0)
     return t
 
 
@@ -262,6 +287,15 @@ class Skeleton:
         else:
             self.pop("rIFG").ext += strength
 
+    def pain(self, strength=6.0):
+        """Own pain for this step: drives the nociceptive thalamus."""
+        self.pop("TH_noc").ext += strength
+
+    def see_face(self, k, strength=6.0):
+        """A face for this step (0 = showing pain, 1 = neutral): drives one
+        STS channel. Face perception itself is not modelled."""
+        self.pop(f"STS_{k}").ext += strength
+
     def motor_rates(self):
         return np.array([self.pop(f"M1_{a}").rate.mean() for a in range(N_ACT)])
 
@@ -283,7 +317,7 @@ def _chain_masks(n_per, n_bins):
 
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                    lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
-                   evre="yetiskin", cinsiyet=None, tipik=False) -> Skeleton:
+                   evre="yetiskin", cinsiyet=None, tipik=False, empati=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
@@ -526,6 +560,25 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
+
+    if EMP_ON:   # empathy for pain (KARARLAR #105)
+        tr = EMPATI if empati is None else empati
+        C("TH_noc", "S1", p=0.3, w=EMP_NOC_S1_W, delay=3, reference="VPL -> S1: ağrının yeri ve şiddeti (Apkarian 2005)")
+        C("TH_noc", "AI", p=0.2, w=EMP_NOC_AFF_W, delay=5,
+          reference="VMpo -> arka insula -> ön insula: ağrının duygusal yanı (Craig 2002); tek bağlantıya indirildi")
+        C("TH_noc", "ACC", p=0.2, w=EMP_NOC_AFF_W, delay=5, reference="MD talamus -> ön singulat (Vogt 2005)")
+        C("S1", "AI", p=0.1, w=0.05, delay=3, reference="somatosensoriyel korteks -> insula (Augustine 1996)")
+        C("AI", "ACC", p=0.1, w=0.05, delay=3, reference="ön insula <-> ön singulat, belirginlik ağı (Seeley 2007)")
+        C("ACC", "AI", p=0.1, w=0.05, delay=3, reference="ön insula <-> ön singulat, belirginlik ağı (Seeley 2007)")
+        for loc in ("AI", "ACC"):
+            C(loc, f"{loc}_FS", p=0.2, w=0.03, delay=1)
+            C(f"{loc}_FS", loc, p=0.3, w=0.06, syn="gaba_a", delay=1)
+            for k in range(EMP_FACES):
+                C(f"STS_{k}", loc, p=0.3, w=EMP_W0, delay=4, plastic="hebb", elig_rule="coinc",
+                  lr=EMP_LR * tr, w_max=EMP_W0 + (EMP_WMAX - EMP_W0) * tr, soft_bounds=True,
+                  ca_thresh=EMP_CA_THRESH, tau_elig=30.0,
+                  reference="STS -> insula / singulat (Allison 2000; Keysers & Gazzola 2014); başkasının ağrısını "
+                            "görmek kendi ağrısıyla birlikte yaşandıkça güçlenir")
 
     net.finalize()
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
