@@ -61,6 +61,8 @@ TUNED = (
 # They are checked by running mozaik.bio.bulgular with --ayri-grup (seeds
 # shifted by TEST_OFFSET), never used while tuning.
 BIO_TUNED = (
+    Tuned("EMP_LR, EMP_NOC_S1_W, EMP_NOC_AFF_W", "2e-5; 0,08; 0,06 (1e-4; 0,25; 0,15 ve 0,04 denendi; KARARLAR #105)",
+          "bio/skeleton (empati: STS -> insula / singulat öğrenmesi, ağrı yolu)", ("E2-01", "E2-02", "E2-03"), "bio"),
     Tuned("LH_DA_W", "0,15", "bio/skeleton (LH -> VTA_DA)", ("V1-01", "V1-02"), "bio"),
     Tuned("EXP_LR, EXP_W0, EXP_WMAX", "2e-5; 0,004; 0,3 (0,2 idi; KARARLAR #98)", "bio/skeleton (HPC zaman -> VTA_GABA ve EP_hb)",
           ("V1-02", "V1-03", "V1-04"), "bio"),
@@ -80,6 +82,14 @@ BIO_TUNED = (
     Tuned("RESP_THETA", "10 sivri/nöron", "bio/tasks (tepki eşiği)", ("V1-21", "V1-22"), "bio"),
     Tuned("HB_EP_W, HB_LH_EP_W, HB_VS_EP_W, HB_EP_BIAS, HB_LHB_SHIFT", "0,2; 0,15 (GABA-B); 3,2; 20; -4,26",
           "bio/skeleton (değer ve ödül -| EP/GPh -> lateral habenula; KARARLAR #97)", ("E1-01", "E1-02"), "bio"),
+    Tuned("DA_DEADZONE_ACT", "1,5", "bio/skeleton (eylem kanallarının dopamin okuması; KARARLAR #106)",
+          ("V1-09", "V1-10", "V1-12", "V1-13", "V1-20"), "bio"),
+    Tuned("CHAN_HOMEO, CHAN_HOMEO_MS, CHAN_HOMEO_GAIN", "3 tur; 1500 ms; 0,35",
+          "bio/skeleton (eylem kanallarının homeostatik dengesi; KARARLAR #106)",
+          ("V1-09", "V1-10", "V1-12", "V1-13", "V1-20"), "bio"),
+    Tuned("EMP_LHB_W (vicdan bağı), EMP_LHB_SHIFT_PER_W", "0,06; -20",
+          "bio/skeleton (ön singulat -> lateral habenula; KARARLAR #107)",
+          ("E3-01", "E3-02", "E3-03"), "bio"),
     Tuned("FEAR_LHB_W0, FEAR_LHB_WMAX, FEAR_LHB_LR", "0,001; 0,08; 2e-5",
           "bio/skeleton (şoku haber veren ses -> lateral habenula; KARARLAR #108)", ("V4-01a", "V4-01b"), "bio"),
 )

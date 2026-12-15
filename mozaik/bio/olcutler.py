@@ -38,6 +38,16 @@ KURALLAR = {
     "V1-23": (">", 20.0),           # SSRT increase when right IFG -> STN is halved, ms
     "E1-01": (">", 2.0),            # lateral habenula at reward time: omitted minus delivered, Hz
     "E1-02": ("<", -1.0),           # lateral habenula after a reward cue, Hz
+    # E2, written 2026-12-15 before any multi-subject result (KARARLAR #105)
+    "E2-01": (">", 1.0),            # anterior insula: pain face minus neutral face after learning, Hz
+    "E2-02": (">", 0.0),            # anterior insula: own pain minus seen pain, Hz
+    "E2-03": (">", 0.3),
+    # E3, written on 2026-12-15 before any 12-subject result, from
+    # Hernandez-Lallement 2020 and Church 1959 (a rat that has felt the shock
+    # itself shifts away from the lever that hurts a partner).
+    "E3-01": ("<", 0.5),            # harm-lever share in the last 20 trials, conscience link on
+    "E3-02": ("<", 0.0),            # same share, link on minus link off
+    "E3-03": (">", 5.0),            # lateral habenula during the pained face: harm minus safe trials, Hz            # callous setting: share of the learned pain-face response that is lost
 }
 
 

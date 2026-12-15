@@ -151,7 +151,44 @@ EXTN_ITC_W = 0.06      # extinction neurons -> ITC -| CeA (Herry 2008; Amano 201
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
+# Action learning (actor) vs value learning (critic), KARARLAR #106. The
+# cortico-striatal synapses of the action channels carry D1 receptors of low
+# affinity, so only a large burst drives their potentiation (Dreyer 2010;
+# Frank 2005); the value pathway reads smaller changes. With one dead zone for
+# both, a fully predicted reward still taught the action channels, so whichever
+# channel was chosen first kept growing (KARARLAR #95). 0 = the old behaviour.
+DA_DEADZONE_ACT = 1.5
+# Homeostatic balance of the action channels (KARARLAR #106). Each channel is
+# wired alike but drawn separately, so one can rest much louder than the other
+# (seed 3: M1 15.7 Hz against 5.4 Hz); the choice is the loudest motor channel,
+# so such a brain can never pick the quieter side. Real neurons hold their
+# average rate near a set point by changing their own excitability
+# (Turrigiano 2008); here that is done once, while the brain is built: a few
+# rounds of measuring each channel at rest and moving its cells' tonic input
+# toward the channels' mean rate. 0 rounds = off (the earlier behaviour).
+CHAN_HOMEO = 3
+CHAN_HOMEO_MS = 1500      # ms measured per round
+CHAN_HOMEO_GAIN = 0.35    # tonic-input change per Hz of error
+CHAN_HOMEO_POPS = ("M1", "STR_D1", "STR_D2")
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
+# Empathy for pain (E2, KARARLAR #105). Own pain reaches S1 (sensory) and the
+# anterior insula / anterior cingulate (affective); a face showing pain reaches
+# the superior temporal sulcus. STS -> AI / ACC synapses start weak and grow by
+# coincidence (Hebbian) when a pain face is seen while the brain itself hurts,
+# as in early life (Keysers & Gazzola 2014). No output to the rest of the brain
+# yet, so every other finding is unchanged.
+EMP_ON = True
+EMP_FACES = 2            # STS face channels: 0 = pain expression, 1 = neutral face (never paired with pain)
+EMP_W0 = 0.01            # STS -> AI / ACC starting weight
+EMP_WMAX = 0.2
+EMP_LR = 2e-5
+EMP_CA_THRESH = 2.0
+EMP_NOC_S1_W = 0.08      # nociceptive thalamus -> S1
+EMP_NOC_AFF_W = 0.06     # nociceptive thalamus -> AI and ACC
+EMP_LHB_SHIFT_PER_W = -20.0   # LHb tonic input change per unit of EMP_LHB_W (keeps LHb near 22 Hz at rest)
+EMP_LHB_W = 0.0        # E3 trial (off): ACC -> lateral habenula, so seen pain becomes an aversive teaching signal
+EMPATI = 1.0             # trait slider (KARARLAR #105): scales how strongly seen pain is linked to own pain;
+                         # 1 = typical, near 0 = callous (Decety 2013: reduced insula response to others' pain)
 
 import json
 import os
@@ -175,7 +212,7 @@ def _rates_for(s):
     return {**RATE_BIAS, **json.load(open(f))}
 
 
-def _pop_table(s=1.0):
+def _pop_table(s=1.0, vicdan=None):
     """Population table with tonic inputs set by tools/tune_bio_rates.py."""
     t = _default_table(s)
     rb = _rates_for(s)
@@ -185,6 +222,12 @@ def _pop_table(s=1.0):
         out["EP_hb"] = (r, n_, c, rb.get("EP_hb", HB_EP_BIAS), no)
         r, n_, c, b, no = out["LHb"]
         out["LHb"] = (r, n_, c, b + HB_LHB_SHIFT, no)
+    w_vic = EMP_LHB_W if vicdan is None else vicdan
+    if EMP_ON and w_vic > 0:
+        # tonic ACC input would raise LHb's resting rate; lower its tonic
+        # input so it rests where it did (measured: -6 at 0.3, tohum 0-1)
+        r, n_, c, b, no = out["LHb"]
+        out["LHb"] = (r, n_, c, b + EMP_LHB_SHIFT_PER_W * w_vic, no)
     return out
 
 
@@ -243,6 +286,15 @@ def _default_table(s=1.0):
         t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
         if EXT_NEURONS:
             t["BLA_ext"] = ("Amigdala (bazolateral, sönme hücreleri)", n(EXTN_N), "RS", EXTN_BIAS, 3.0)
+    if EMP_ON:
+        t["TH_noc"] = ("Talamus (ağrı yolu, VPL / VMpo / MD)", n(30), "TC", -2.0, 2.0)
+        t["S1"] = ("Birincil somatosensoriyel korteks", n(60), "RS", 1.2, 3.0)
+        t["AI"] = ("Ön insula", n(60), "RS", 1.2, 3.0)
+        t["AI_FS"] = ("Ön insula (ara nöronlar)", n(20), "FS", 2.0, 2.0)
+        t["ACC"] = ("Ön singulat / orta singulat (aMCC)", n(60), "RS", 1.2, 3.0)
+        t["ACC_FS"] = ("Ön singulat (ara nöronlar)", n(20), "FS", 2.0, 2.0)
+        for k in range(EMP_FACES):
+            t[f"STS_{k}"] = ("Üst temporal oluk (yüz ifadesi)", n(40), "RS", 0.0, 2.0)
     return t
 
 
@@ -296,6 +348,15 @@ class Skeleton:
         else:
             self.pop("rIFG").ext += strength
 
+    def pain(self, strength=6.0):
+        """Own pain for this step: drives the nociceptive thalamus."""
+        self.pop("TH_noc").ext += strength
+
+    def see_face(self, k, strength=6.0):
+        """A face for this step (0 = showing pain, 1 = neutral): drives one
+        STS channel. Face perception itself is not modelled."""
+        self.pop(f"STS_{k}").ext += strength
+
     def motor_rates(self):
         return np.array([self.pop(f"M1_{a}").rate.mean() for a in range(N_ACT)])
 
@@ -315,15 +376,63 @@ def _chain_masks(n_per, n_bins):
     return [np.arange(b * n_per, (b + 1) * n_per) for b in range(n_bins)]
 
 
+def _balance_channels(sk):
+    """Move each action channel's tonic input so the channels rest at the same
+    rate (KARARLAR #106). Measured with learning off, before the task."""
+    net = sk.net
+    was, net.plasticity = net.plasticity, False
+    # The rounds advance the network, which would shift every task's starting
+    # point and so move findings that have nothing to do with the action
+    # channels. So the random streams are put back where they were and the
+    # network is reset afterwards; only the tonic inputs keep their new values.
+    arrs = ("v", "u", "g", "buf", "spikes", "ext", "trace", "ca", "rate", "refr",
+            "elig", "_noise_buf", "bias")
+    keep = {k: getattr(net, k).copy() for k in arrs}
+    keep_n = {k: v.bit_generator.state for k, v in net._noise_rng.items()}
+    keep_r = net.rng.bit_generator.state
+    keep_t, keep_i = net.t, net._noise_i
+    keep_h = list(net._pre_hist)
+    keep_m = {k: (m.level, m.level_dip, m.baseline) for k, m in net.modulators.items()}
+    for _ in range(CHAN_HOMEO):
+        rates = {}
+        acc = {f"{nm}_{a}": 0.0 for nm in CHAN_HOMEO_POPS for a in range(N_ACT)}
+        for _t in range(CHAN_HOMEO_MS):
+            net.step()
+            for k in acc:
+                acc[k] += net.pops[k].spikes.mean() * 1000.0 / CHAN_HOMEO_MS
+        for nm in CHAN_HOMEO_POPS:
+            rates[nm] = [acc[f"{nm}_{a}"] for a in range(N_ACT)]
+            target = float(np.mean(rates[nm]))
+            for a in range(N_ACT):
+                p = net.pops[f"{nm}_{a}"]
+                d = CHAN_HOMEO_GAIN * (target - rates[nm][a])
+                p.bias += d
+                net.bias[p.sl] += d      # the built network reads its own copy
+    shift = net.bias - keep["bias"]          # all that the rounds leave behind
+    for k, v in keep.items():
+        getattr(net, k)[...] = v
+    net.bias += shift
+    for k, st in keep_n.items():
+        net._noise_rng[k].bit_generator.state = st
+    net.rng.bit_generator.state = keep_r
+    net.t, net._noise_i = keep_t, keep_i
+    net._pre_hist = keep_h
+    for k, (lv, ld, bs) in keep_m.items():
+        m = net.modulators[k]
+        m.level, m.level_dip, m.baseline = lv, ld, bs
+    net.plasticity = was
+
+
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                    lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
-                   evre="yetiskin", cinsiyet=None, tipik=False) -> Skeleton:
+                   evre="yetiskin", cinsiyet=None, tipik=False, empati=None,
+                   vicdan=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
         lr_expect = EXP_LR
     net = Network(seed=seed, fan_scale=scale)
-    table = _pop_table(scale)
+    table = _pop_table(scale, vicdan)
     for name, (region, n, cell, bias, noise) in table.items():
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
     ov = overrides or {}
@@ -375,9 +484,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         for a in range(N_ACT):
             C(f"CTX_sens_{k}", f"STR_D1_{a}", p=0.25, w=STR_CTX_W, delay=4, nmda_ratio=0.3,
               plastic="d1", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG, tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT,
+              modulator="da_eylem" if DA_DEADZONE_ACT > 0 else "da",
               reference="kortikostriatal, D1 MSN; dopaminle STDP (Shen 2008; Reynolds 2001)")
             C(f"CTX_sens_{k}", f"STR_D2_{a}", p=0.25, w=STR_CTX_W, delay=4, nmda_ratio=0.3,
               plastic="d2", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG, tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT,
+              modulator="da_eylem" if DA_DEADZONE_ACT > 0 else "da",
               reference="kortikostriatal, D2 MSN; dopamin LTD/LTP tersi (Shen 2008)")
         C(f"CTX_sens_{k}", "STR_FSI", p=0.1, w=0.03, delay=4,
           reference="korteks -> striatal FSI (Mallet 2005)")
@@ -578,7 +689,35 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
 
+    if EMP_ON:   # empathy for pain (KARARLAR #105)
+        tr = EMPATI if empati is None else empati
+        C("TH_noc", "S1", p=0.3, w=EMP_NOC_S1_W, delay=3, reference="VPL -> S1: ağrının yeri ve şiddeti (Apkarian 2005)")
+        C("TH_noc", "AI", p=0.2, w=EMP_NOC_AFF_W, delay=5,
+          reference="VMpo -> arka insula -> ön insula: ağrının duygusal yanı (Craig 2002); tek bağlantıya indirildi")
+        C("TH_noc", "ACC", p=0.2, w=EMP_NOC_AFF_W, delay=5, reference="MD talamus -> ön singulat (Vogt 2005)")
+        C("S1", "AI", p=0.1, w=0.05, delay=3, reference="somatosensoriyel korteks -> insula (Augustine 1996)")
+        C("AI", "ACC", p=0.1, w=0.05, delay=3, reference="ön insula <-> ön singulat, belirginlik ağı (Seeley 2007)")
+        C("ACC", "AI", p=0.1, w=0.05, delay=3, reference="ön insula <-> ön singulat, belirginlik ağı (Seeley 2007)")
+        for loc in ("AI", "ACC"):
+            C(loc, f"{loc}_FS", p=0.2, w=0.03, delay=1)
+            C(f"{loc}_FS", loc, p=0.3, w=0.06, syn="gaba_a", delay=1)
+            for k in range(EMP_FACES):
+                C(f"STS_{k}", loc, p=0.3, w=EMP_W0, delay=4, plastic="hebb", elig_rule="coinc",
+                  lr=EMP_LR * tr, w_max=EMP_W0 + (EMP_WMAX - EMP_W0) * tr, soft_bounds=True,
+                  ca_thresh=EMP_CA_THRESH, tau_elig=30.0,
+                  reference="STS -> insula / singulat (Allison 2000; Keysers & Gazzola 2014); başkasının ağrısını "
+                            "görmek kendi ağrısıyla birlikte yaşandıkça güçlenir")
+        w_vic = EMP_LHB_W if vicdan is None else vicdan
+        if w_vic > 0:
+            C("ACC", "LHb", p=0.2, w=w_vic, delay=4,
+              reference="mPFC / ACC -> lateral habenula (Kim ve Lee 2012; Vertes 2004); zarar görmekten kaçınma "
+                        "ACC'ye bağlı (Hernandez-Lallement 2020)")
+
     net.finalize()
+    if DA_DEADZONE_ACT > 0:
+        net.add_modulator("da_eylem", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE_ACT,
+                          deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
+                          dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     # only strong locus coeruleus bursts (as after a shock, not the brief
@@ -592,6 +731,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     sk.evre, sk.cinsiyet = evre, cinsiyet
     from .evreler import evre_yasi
     sk.yas = evre_yasi(evre)
+    if CHAN_HOMEO:
+        _balance_channels(sk)
     for name in lesion:
         for pname, p in net.pops.items():
             if pname == name or pname.startswith(name + "_") or p.region == name:
