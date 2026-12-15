@@ -8,6 +8,7 @@ from typing import List
 
 import numpy as np
 
+from . import skeleton as _S
 from .skeleton import N_ACT, Skeleton
 
 DECIDE_MS = 300     # time from stimulus onset to choice
@@ -176,6 +177,8 @@ def fear_trial(sk: Skeleton, stim=2, cs_ms=1000, shock=0.0, shock_ms=100, iti_ms
     for _ in range(iti_ms):
         sk.step()
     cea = []
+    if _S.EXT_VETO_ON:
+        sk.start_cue(stim)   # the tone drives its hippocampal time-cell sequence
     for t in range(cs_ms):
         sk.stimulus(stim, strength)
         if shock and t >= cs_ms - shock_ms:

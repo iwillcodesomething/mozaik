@@ -130,6 +130,19 @@ FEAR_LHB_ON = True
 FEAR_LHB_W0 = 0.001
 FEAR_LHB_WMAX = 0.08
 FEAR_LHB_LR = 2e-5
+
+# Sönme öğrenmesinin vetosu (KARARLAR #108'in sonraki adımı): ses -> IL bağı
+# sesin kendi uyarılma patlamasıyla koşullanma sırasında da güçleniyordu. Bu
+# düzenekte bağ, ses uygunken sabit bir sürücüyle güçlenir; şokun dopamini
+# çökertmesi (0,3-1,7 Hz, taban ~4,7 Hz) bu güçlenmeyi iptal eder. Yani
+# "şok gelmediyse öğren" kuralı, rahatlama sinyalini beklemeden kurulur.
+EXT_VETO_ON = False
+EXT_VETO_DRIVE = 0.30    # ses uygunken sabit öğrenme sürücüsü
+EXT_VETO_DIP = 0.05      # dopamin çöküşünün ölü bölgesi (tabanın oranı olarak)
+EXT_VETO_TAU_DIP = 200.0 # çöküş ~200 ms'lik bir süzgeçten okunur
+EXT_VETO_BINS = (18, 20)  # şokun beklediği an: 24 kutudan 18. ve 19. (900-1000 ms)
+EXT_VETO_W = 0.004        # zaman hücreleri -> IL başlangıç ağırlığı
+EXT_VETO_LR = 2e-4        # bu bağın öğrenme hızı
 # Extinction neurons in the basolateral amygdala (KARARLAR #108). Herry 2008
 # found two kinds of cell there: "fear neurons", whose tone response grows with
 # conditioning, and "extinction neurons", whose tone response appears only
@@ -569,6 +582,14 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
           reference="ventral hipokampus -> akumbens; dopaminle öğrenme (Britt 2012); "
                     "basitleştirme: uygunluk izi yalnız presinaptik etkinlikten (Frémaux 2013 TD kuralı)")
         C(f"HPC_time_{k}", "BLA", p=0.02, w=0.02, delay=6, reference="ventral CA1 -> BLA")
+        if EXT_ON and EXT_VETO_ON:
+            _late = np.concatenate([masks[b] for b in range(*EXT_VETO_BINS)])
+            C(f"HPC_time_{k}", "IL", p=0.3, w=EXT_VETO_W, delay=6, pre_sel=_late,
+              plastic="d1", elig_rule="pre", modulator="da_sonme", lr=EXT_VETO_LR,
+              w_max=EXT_WMAX, soft_bounds=True, relax_tau=EXT_RELAX,
+              name=f"HPC_time_{k}_gec->IL",
+              reference="şokun beklediği andaki zaman hücreleri -> IL; şok gelmezse "
+                        "güçlenir, gelirse dopamin çöküşü iptal eder (Milad & Quirk 2002)")
         C(f"HPC_time_{k}", "VTA_GABA", p=0.15, w=EXP_W0, delay=EXP_DELAY, plastic="d1", lr=lr_expect,
           w_max=EXP_WMAX, elig_rule=EXP_RULE, tau_elig=EXP_TAU_ELIG, soft_bounds=True,
           reference="ödül beklentisi: VTA GABA hücreleri beklenen ödül anında ateşleyip dopamin "
@@ -669,7 +690,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         for k in range(N_STIM):
             da_rule = EXT_RULE == "da"
             C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="d1" if da_rule else "hebb",
-              elig_rule=EXT_ELIG if da_rule else "coinc", modulator="da",
+              elig_rule=EXT_ELIG if da_rule else "coinc",
+              modulator="da",
               lr=EXT_LR_DA if da_rule else EXT_LR, w_max=EXT_WMAX, soft_bounds=True,
               ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
               reference="ses -> IL; sönme sırasında IL'de ateşlemeyle birlikte güçlenir "
@@ -677,7 +699,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         if EXT_NEURONS:
             for k in range(N_STIM):
                 C(f"CTX_sens_{k}", "BLA_ext", p=0.15, w=EXTN_W0, delay=6, plastic="d1",
-                  elig_rule="pre", modulator="da", lr=EXTN_LR, w_max=EXTN_WMAX,
+                  elig_rule="pre", modulator="da",
+                  lr=EXTN_LR, w_max=EXTN_WMAX,
                   soft_bounds=True, tau_elig=EXTN_TAU_ELIG, relax_tau=EXT_RELAX,
                   reference="ses -> sönme hücreleri; şok gelmeyince gelen rahatlama "
                             "dopaminiyle güçlenir (Herry 2008; Salinas-Hernández 2018)")
@@ -718,6 +741,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         net.add_modulator("da_eylem", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE_ACT,
                           deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                           dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
+    if EXT_ON and EXT_VETO_ON:
+        _mv = net.add_modulator("da_sonme", "VTA_DA", DA_TONIC_HZ, deadzone=1e9,
+                                deadzone_dip=EXT_VETO_DIP, tau_dip=EXT_VETO_TAU_DIP,
+                                cap=DA_CAP, dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
+        _mv.offset = EXT_VETO_DRIVE
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     # only strong locus coeruleus bursts (as after a shock, not the brief
