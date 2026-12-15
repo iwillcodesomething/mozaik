@@ -127,7 +127,7 @@ EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (h
 # own noradrenaline burst, the same teaching signal that already works for the
 # tone -> amygdala fear link.
 FEAR_LHB_ON = True
-FEAR_LHB_W0 = 0.001
+FEAR_LHB_W0 = 0.0     # sıfırdan başlar: şoksuz görevlerde hiç girdi vermesin (KARARLAR #111)
 FEAR_LHB_WMAX = 0.08
 FEAR_LHB_LR = 2e-5
 
