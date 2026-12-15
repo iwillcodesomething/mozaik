@@ -143,6 +143,7 @@ EXT_VETO_TAU_DIP = 200.0 # çöküş ~200 ms'lik bir süzgeçten okunur
 EXT_VETO_BINS = (18, 20)  # şokun beklediği an: 24 kutudan 18. ve 19. (900-1000 ms)
 EXT_VETO_W = 0.004        # zaman hücreleri -> IL başlangıç ağırlığı
 EXT_VETO_LR = 2e-4        # bu bağın öğrenme hızı
+EXT_VETO_TAU_TONIC = 10000.0  # vetonun karşılaştırma tabanının uyum süresi (ms)
 # Extinction neurons in the basolateral amygdala (KARARLAR #108). Herry 2008
 # found two kinds of cell there: "fear neurons", whose tone response grows with
 # conditioning, and "extinction neurons", whose tone response appears only
@@ -742,7 +743,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                           deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                           dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     if EXT_ON and EXT_VETO_ON:
-        _mv = net.add_modulator("da_sonme", "VTA_DA", DA_TONIC_HZ, deadzone=1e9,
+        _mv = net.add_modulator("da_sonme", "VTA_DA", DA_TONIC_HZ, deadzone=1e9, tau_tonic=EXT_VETO_TAU_TONIC,
                                 deadzone_dip=EXT_VETO_DIP, tau_dip=EXT_VETO_TAU_DIP,
                                 cap=DA_CAP, dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
         _mv.offset = EXT_VETO_DRIVE
