@@ -112,6 +112,47 @@ def bandit(sk: Skeleton, probs=(0.8, 0.2), n_trials=100, stim=0, rng=None,
     return res
 
 
+def secim(sk: Skeleton, secenekler, n_trials=100, stim=0, rng=None, zorunlu_her=10) -> BanditResult:
+    """Choice between two options that differ in what they give: each option
+    is a dict with ``miktar`` (reward size, 1 = the usual reward), ``p``
+    (probability) and ``gecikme_ms`` (time between the action and the reward,
+    with nothing on screen). Option a is action channel a, as in the bandit;
+    the network learns the options only from what happens after its choices
+    (decisions from experience). As in animal choice experiments (Cardinal
+    2001; Mazur 1987), each block of ``zorunlu_her`` trials starts with one
+    forced trial per option (only that option available, here: the action is
+    carried out without a choice), so both options keep being sampled.
+    Forced trials are marked with m1_counts = None. Synthetic consumer,
+    KARARLAR #95."""
+    rng = rng if rng is not None else np.random.default_rng(sk.net.rng.integers(1 << 31))
+    res = BanditResult()
+    for t in range(n_trials):
+        for _ in range(ITI_MS):
+            sk.step()
+        da = []
+        sk.start_cue(stim)
+        k = t % zorunlu_her if zorunlu_her else N_ACT
+        if k == 0:
+            sira = rng.permutation(N_ACT)
+        if k < N_ACT:
+            c, counts = int(sira[k]), None
+            for _ in range(DECIDE_MS):
+                sk.stimulus(stim, 6.0)
+                sk.step()
+                da.append(sk.net.spikes[sk.pop("VTA_DA").sl].mean() * 1000)
+        else:
+            c, counts = choose(sk, stim, rng=rng, record_da=da)
+        act(sk, stim, c, record_da=da)
+        o = secenekler[c]
+        for _ in range(int(o.get("gecikme_ms", 0))):
+            sk.step()
+            da.append(sk.net.spikes[sk.pop("VTA_DA").sl].mean() * 1000)
+        r = bool(rng.random() < o.get("p", 1.0))
+        outcome(sk, float(o.get("miktar", 1.0)) if r else 0.0, record_da=da)
+        res.trials.append(TrialLog(c, r, counts, np.array(da)))
+    return res
+
+
 @dataclass
 class PavlovResult:
     da_cue: List[float] = field(default_factory=list)      # DA rate 30-130 ms after cue, Hz
