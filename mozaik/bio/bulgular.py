@@ -312,6 +312,34 @@ def conscience_subject(seed, n_trials=100, n_pair=20, evre="yetiskin", cinsiyet=
             "off": T.harm_task(off, n_trials=n_trials, n_pair=n_pair)}
 
 
+def frustration_subject(seed, n_trials=60, evre="yetiskin", cinsiyet=None):
+    """E1-03 (Amsel 1958). One brain, rewarded on three quarters of the trials;
+    what matters is the response right after a reward failed to arrive."""
+    sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
+    return T.frustration_task(sk, n_trials=n_trials, rng=np.random.default_rng(seed + 7))
+
+
+def _frust_q(subs):
+    """Per-subject key quantity of E1-03: how much the response time changes
+    after an unrewarded trial. Negative means a faster (more vigorous) response."""
+    return {"frust_rt": [d["rt_omit"] - d["rt_rew"] for d in subs]}
+
+
+def frustration_rows(subs):
+    rew = float(np.nanmean([d["rt_rew"] for d in subs]))
+    omit = float(np.nanmean([d["rt_omit"] for d in subs]))
+    diff = omit - rew
+    vig = float(np.nanmean([d["vig_omit"] - d["vig_rew"] for d in subs]))
+    miss = int(round(float(np.mean([d["n_no_resp"] for d in subs]))))
+    return [dict(id="E1-03", ad="Hayal kırıklığı: beklenen ödül gelmeyince bir sonraki tepki "
+                                "daha güçlü olur (Amsel 1958)",
+                 sonuc=f"tepki süresi ödülden sonra {rew:.0f} ms, ödül gelmeyince {omit:.0f} ms "
+                       f"(fark {diff:+.0f} ms); ilk {T.FRUST_VIGOR_MS} ms'de biriken motor etkinlik farkı "
+                       f"{vig:+.2f} sivri/nöron; denek başına cevapsız deneme {miss}",
+                 olcut="ödül gelmeyen denemenin ardından tepki süresi en az 20 ms kısalır",
+                 durum=GECTI if diff <= -20 else (KISMEN if diff < 0 else KALDI))]
+
+
 def _vic_q(subs):
     """Per-subject key quantities of E3."""
     return {
@@ -503,6 +531,7 @@ def _measures(by):
     P, B, F, S = (_collect(by[k]) for k in ("pavlov", "bandit", "fear", "stop"))
     E = _emp_q(by["empati"])
     V = _vic_q(by["vicdan"])
+    R = _frust_q(by["hayal"])
     sub = lambda a, b: [x - y for x, y in zip(a, b)]
     frac = [(e - a) / (b - a) if b - a > 0 else np.nan for a, b, e in zip(F["pre_p"], F["post_p"], F["ext_p"])]
     return {
@@ -531,6 +560,7 @@ def _measures(by):
         "E3-01": ("zarar kolunun payı, son 20 deneme", V["harm_on"]),
         "E3-02": ("zarar kolunun payı: bağ açık − kapalı", V["harm_shift"]),
         "E3-03": ("habenula: zarar − güvenli deneme (Hz)", V["lhb_sel"]),
+        "E1-03": ("tepki süresi: ödülsüzden sonra − ödülden sonra (ms)", R["frust_rt"]),
     }
 
 
@@ -576,6 +606,7 @@ def plan(quick=False, separate=False, n_subj=None):
         ("empati", empathy_subject, [(s + off, dict(n_pair=8 if quick else 20)) for s in seeds]),
         ("vicdan", conscience_subject, [(s + off, dict(n_trials=20 if quick else 100,
                                                        n_pair=8 if quick else 20)) for s in seeds]),
+        ("hayal", frustration_subject, [(s + off, dict(n_trials=20 if quick else 60)) for s in seeds]),
     ]
 
 
@@ -612,6 +643,7 @@ def aggregate(groups, results, quick=False):
     rows += stop_rows(by["stop"])
     rows += empathy_rows(by["empati"])
     rows += conscience_rows(by["vicdan"])
+    rows += frustration_rows(by["hayal"])
     meas = _measures(by)
     for r in rows:
         if r["id"] in meas:
