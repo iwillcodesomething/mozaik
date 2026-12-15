@@ -47,7 +47,8 @@ def test_interval_rules_cover_every_bio_finding():
     from mozaik.bio.olcutler import KURALLAR, holds
     ids = {"V1-01", "V1-02", "V1-03", "V1-04", "V1-07", "V1-05", "V1-09", "V1-11", "V1-12",
            "V1-10", "V1-13", "V4-01a", "V4-01b", "V1-20", "V1-21", "V1-22", "V1-23", "E1-01", "E1-02",
-           "E2-01", "E2-02", "E2-03", "E3-01", "E3-02", "E3-03"}
+           "E2-01", "E2-02", "E2-03", "E3-01", "E3-02", "E3-03",
+           "E1-03"}
     assert set(KURALLAR) == ids
     assert holds((">", 0.0), 0.1, 0.5) and not holds((">", 0.0), -0.1, 0.5)
     assert holds(("aralik", 150, 300), 160, 290) and not holds(("aralik", 150, 300), 140, 290)

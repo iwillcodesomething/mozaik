@@ -232,15 +232,16 @@ Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum a�
 - Eski 19 bulgunun hepsi habenula dalındaki değerlerin aynısı, denek denek: yeni bölgelerin beynin geri kalanına çıkışı yok ve bunu bir test sınıyor.
 - Başkasının ağrısının seçime etkisi (vicdan) ayrı bir bölümde, aşağıda: 105. kararda seçim ilk ödüllere kilitli kaldığı için başarısızdı, 106. karar bu kilidi açtı.
 
-### Duygu hattı E3: ortağa zarar veren seçimden kaçınma (taslak PR #24, 15 Aralık)
+### Duygu hattı E3: ortağa zarar veren seçimden kaçınma (main'e girdi, 15 Aralık)
 
-Üç yeni bulguyla tablo 25 bulgu. Ön singulattan lateral habenulaya giden bağ (105. kararda eklenmiş, kapalı) açıldı; kilit açılınca ceza sinyali seçimi değiştirebiliyor (KARARLAR #107): **ayar grubu 14/22 → 14/25, ayrı grup 11/22 → 15/25.** Tablolar `onizleme-vicdan` sürümünde.
+Üç yeni bulguyla tablo 25 bulgu. Ön singulattan lateral habenulaya giden bağ (105. kararda eklenmiş, kapalı) açıldı; kilit açılınca ceza sinyali seçimi değiştirebiliyor (KARARLAR #107): **ayar grubu 14/22 → 15/25, ayrı grup 11/22 → 14/25.** Bu sayılar main'in kendi koşusundan (`5ac8a21`); tablolar her koşuda dalın önizleme sürümüne yükleniyor.
 
 - Görev: iki kol da 0,8 olasılıkla ödül veriyor, ama 0. kol seçilince ortağın acı çeken yüzü gösteriliyor. Ödül bakımından iki kol eşit, yani kaçınma yalnız başkasının ağrısından gelebilir.
 - İki grupta geçen: E3-03 (yüz gösterilirken lateral habenula zarar denemelerinde 26 Hz, güvenli denemelerde 15 ve 14 Hz).
-- E3-01 (zarar veren kolun payı yarıdan az) ayrı grupta geçti (%43 → %37), ayar grubunda kısmen kaldı (%38 → %44).
-- E3-02 (bağ açıkken payın kapalıya göre düşmesi) iki grupta da kısmen: fark 4 ve 6 puan, yönü doğru, güven aralığını aşacak kadar büyük değil.
-- Dürüst okuma: vicdanın sinyal tarafı kuruldu ve seçiciliği güçlü, davranış tarafı zayıf. Kaçınma 60–100 deneme sürüyor ve her denekte çıkmıyor; ağırlık izinde zarar veren kanalın "dur" yolu güvenliden dört kat hızlı güçleniyor, yani mekanizma doğru yönde ama yavaş.
+- E3-01 (zarar veren kolun payı yarıdan az) ayar grubunda kısmen (%34 → %47), ayrı grupta kaldı (%47 → %51).
+- E3-02 (bağ açıkken payın kapalıya göre düşmesi) **iki grupta da kaldı**: pay bağ açıkken düşmüyor, 5 ve 9 puan yükseliyor (ayar %47'ye karşı %42, ayrı %51'e karşı %42). Yani dört deneklik ön ölçümdeki kaçınma 12 denekte tekrar üretilemedi; o ölçümdeki %59 → %41 farkı denek yayılımıydı.
+- Tablonun geri kalanı (main `5ac8a21`): korku koşullanması V4-01a iki grupta da geçiyor, yani 106. kararda görülen korku kaybı gerçekten durum artığıydı. Korku sönmesi V4-01b iki grupta da kısmen (öğrenmeyle gelen artışın %60 ve %56'sı kalıyor; eşik beşte bir). Keşif azalması V1-13 iki grupta da tutmuyor.
+- Dürüst okuma: vicdanın yalnız sinyal tarafı kuruldu. Lateral habenula zarar veren seçimi güvenliden ayırt ediyor ve bu iki grupta da güçlü, ama bu sinyal davranışı değiştirmiyor. Ağırlık izinde zarar veren kanalın "dur" yolu güvenliden dört kat hızlı güçleniyor, yani yön doğru; etkinin seçime geçmesi için ceza sinyalinin ya daha güçlü olması ya da daha çok denemeye yayılması gerekiyor. E3-01 ve E3-02 şimdilik tutmayan bulgular olarak duruyor.
 
 **Biyolojik katman, ayar grubu: 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
 
@@ -285,3 +286,26 @@ Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum a�
 | V1-21 | Durdurulamayan tepkiler normal tepkilerden hızlı | durdurulamayan 486 ms, normal 527 ms | durdurulamayan tepki süresi < normal tepki süresi | normal − durdurulamayan (ms): 41 [20, 63], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | evet | ✅ GEÇTİ |
 | V1-22 | Durdurma süresi (SSRT) yaklaşık 200 ms | SSRT = 154 ms (denekler: 145, 147, 190, 101, 146, 164, 149, 124, 228, 147, 83, 223) | sağlıklı yetişkinlerde ~150-300 ms | SSRT (ms): 154 [126, 182], n=12; kural (güven aralığının tamamı 150–300 içinde): tutmuyor | evet | 🟡 KISMEN |
 | V1-23 | Sağ alt frontal korteks zayıflayınca durdurma yavaşlar | SSRT 154 → 163 ms (sağ IFG → STN yolu yarıya indirilince, aynı beyinde) | rIFG gücü azalınca SSRT en az 20 ms uzar | SSRT artışı (ms): 13 [-32, 58], n=12; kural (güven aralığının tamamı 20 üstünde): tutmuyor | hayır | 🟡 KISMEN |
+
+### Duygu hattı E1-03: hayal kırıklığı (taslak PR #28, 15 Aralık)
+
+Amsel 1958'in bulgusu: beklenen ödül gelmeyince hemen sonraki tepki daha güçlü
+olur. On iki denekli iki gruplu tabloda **iki grupta da kaldı, üstelik ters
+yönde**:
+
+- Ayar grubu: tepki süresi ödülden sonra 922 ms, ödül gelmeyince 930 ms. Fark
+  +9 ms (güven aralığı [-11, +29]); kural en az 20 ms *kısalma* istiyor.
+- Ayrı grup (ayarda hiç kullanılmamış tohumlar): 933 ms ve 946 ms, fark +14 ms
+  ([-8, +35]).
+- Yan ölçü olan ilk 300 ms'deki motor etkinlik de düz: iki grupta -0,03 ve
+  -0,04 sivri/nöron.
+
+Üç deneklik ön ölçümde iki denekte 89 ve 72 ms hızlanma görülmüştü (109. karar);
+on iki denekte bu tekrarlanmadı. 109. kararda yazılan uyarı doğru çıktı: kural o
+ön ölçümden sonra yazılmıştı, ve bulgunun gerçek sınavı tablonun kendisiydi.
+
+Ölçünün kendi sıkıntısı da duruyor: tepki süreleri 1000 ms'lik pencerenin
+tavanına yakın (920-950 ms) ve 60 denemenin 8-10'unda hiç tepki çıkmıyor.
+
+Bu bulgu için hiçbir parametre ayarlanmadı, `holdout.py`'a satır eklenmedi.
+Tablo 25 bulgudan 26'ya çıktı, geçen sayılar değişmedi: ayar 15/26, ayrı 14/26.

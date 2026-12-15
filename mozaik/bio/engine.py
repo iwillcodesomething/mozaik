@@ -278,9 +278,18 @@ class Network:
             kw["w_max"] = (kw.get("w_max") or 3.0 * w) / f
             kw["w"] = w / f
             kw["lr"] = kw.get("lr", 0.0) / f
+        # ``pre_sel`` keeps only the synapses whose presynaptic cell is in the
+        # given set, so one projection can leave a population's other cells
+        # alone (used for the time-cell bins of the shock-due moment). The
+        # sample is drawn as always and then filtered, so no other
+        # projection's wiring changes.
+        pre_sel = kw.pop("pre_sel", None)
         pr = Projection(self.pops[pre], self.pops[post], name=kw.pop("name", f"{pre}->{post}"), **kw)
         pr.net = self
         rows, cols, vals = pr.sample(self.stream("proj", pr.name))
+        if pre_sel is not None:
+            keep = np.isin(cols, np.asarray(pre_sel))
+            rows, cols, vals = rows[keep], cols[keep], vals[keep]
         if het > 0 and len(rows):
             # With k random inputs a neuron's summed input differs from its
             # neighbours' by about 1/sqrt(k) (which inputs it happened to get);
