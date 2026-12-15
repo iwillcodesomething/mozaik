@@ -220,6 +220,7 @@ Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum a�
 - Yeni geçen, iki grupta: E1-01 (beklenen ödül gelmeyince habenula ateşlenir, gelince susar), E1-02 (ödülü haber veren ipucu habenulayı susturur). Ayar grubunda V1-10.
 - V1-03 (beklenen ödüle dopamin kaybolur) iki grupta kısmen: +0,7 / +1,0 Hz (yalnız EP açılınca +3,0 / +3,4 Hz idi).
 - Kaybedilen: V1-12 iki grupta geçtiden kısmene (kaybedince değiştirme %44 → %37–38). Ayrı grupta V1-10 kısmen, V1-23 kaldı (ikisi de geniş güven aralıklı). Korku sönmesi zayıfladı (V4-01b kısmen; kalan pay %57 ve %46).
+- Uyarı (KARARLAR #101, 15 Aralık): deneme deneme ölçümde ses → IL ağırlıkları sönme boyunca neredeyse değişmiyor ve amigdala yalnız ilk bir iki denemede düşüyor. V4-01b'nin "kısmen" sonucu bu modelde gerçek bir sönme öğrenmesini göstermiyor olabilir; sönme yolunun yeniden tasarımı bekliyor.
 - Evreler ve cinsiyet: ayar 2/5 → 1/5, ayrı 1/5 → 1/5. Evre bulgularının kimlikleri duygu hattıyla karışmasın diye E1-01..03'ten Y1-01..03'e (yaşam evresi) çevrildi; eski KARARLAR maddelerinde eski adlarıyla geçer.
 - Bilinen yanlış: şoku haber veren ses habenulayı düşürüyor (gerçekte artırır). Striozom ayrımı denendi, yetmedi; önce sönme öğrenmesinin rahatlama sinyaline dayanacak şekilde yeniden kurulması (PR #11'deki devre bunu henüz başaramadı), sonra EP'nin ceza ipucunu öğrenmesi gerekiyor (KARARLAR #99).
 
