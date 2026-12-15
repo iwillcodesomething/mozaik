@@ -46,12 +46,15 @@ STG → A1 sinapsları öğrenir (zamanlamaya bağlı plastisite, yumuşak sın�
 
 Dil ağı büyük beynin parçası (KARARLAR #96): `DIL_A1`, `DIL_STG`, `DIL_STG_FS`; STG hipokampus CA3 ve PFC'ye zayıf bağlarla, işitsel talamus dil A1'ine bağlı. Aynı D1 deneyleri `python -m mozaik.bio.dil_bulgular --beyin` ile bütün beyinde çalışıyor; CI iki yeri de, iki tohum grubunda ölçüyor (önizleme sürümünde `dil-tek-*.md` ve `dil-beyin-*.md`).
 
-## Canlı sayfada: Konuş sekmesi (PR #8)
+## Canlı sayfada: Konuş sekmesi
 
-- Yazdığınız cümleyi beyin harf harf duyar ve öğrenir (Öğrenme düğmesiyle kapatılabilir). Altında kelimeleri nerede böldüğü gösterilir.
+Sekme büyük beynin kendi dil ağını çalıştırır (KARARLAR #100); ödül ve korku görevlerini yapan beyin aynıdır.
+
+- Yazdığınız cümleyi beyin harf harf duyar ve öğrenir (Öğrenme düğmesi yalnız dil sinapslarının öğrenmesini kapatır). Altında kelimeleri nerede böldüğü gösterilir.
+- Duyarken üst temporal girusun, hipokampusun (CA3) ve PFC'nin ateşlemesi, sessizlikteki değerleriyle birlikte yazılır.
 - "Örnek dinlet" seçilen dilden çocuğa söylenen cümleler okutur.
-- "Bebek mırıldansın" ağın en çok beklediği harfleri art arda söyletir; öğrendikçe mırıldanma dile benzemeye başlar.
-- Sekme açıldığında beyin üç dilde kısa bir eğitim almış hâldedir; "Beyni sıfırla" hiç duymamış bir bebekle başlatır.
+- "Mırıldansın" ağın en çok beklediği harfleri art arda söyletir; öğrendikçe mırıldanma dile benzemeye başlar.
+- Sayfa açıldığında dil ağı üç dilde kısa bir eğitim almış hâldedir; "Hiç duymamış bebek" yalnız dil sinapslarını sıfırlar.
 
 ## Veri
 

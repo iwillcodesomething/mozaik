@@ -117,8 +117,40 @@ def settings(seed=0, scale=None):
     return out
 
 
+DIL_GECIS = 3   # times the page's language network has heard each corpus sentence
+
+
+def export_dil(nets, seed=0, passes=DIL_GECIS) -> dict:
+    """The brain's language network after listening to the project's three
+    corpora (Turkish, English, the artificial language). A twin of the
+    network with the same synapses listens alone (the rest of the brain would
+    only slow this down); its learned weights then go into the exported
+    brain, and the unlearned ones stay in the page so it can start a baby
+    that has heard nothing. The page also gets what it needs to play sounds
+    the same way as mozaik/bio/dil.py."""
+    from .. import dil
+    tw = dil.twin(seed)
+    w0 = {}
+    for p in tw.projs:
+        if p.plastic:
+            w0[p.name] = tw.sw[p.idx].astype("<f4").copy()
+    n = dil.listen_corpora(tw, passes=passes, seed=seed)
+    for net in nets:                       # the full and the light brain hold the same synapses
+        names = dil.copy_learned(tw, net)
+    a, s, _ = net.dil_names
+    enc = lambda x: base64.b64encode(gzip.compress(x.astype("<f4").tobytes(), 9)).decode("ascii")
+    return dict(a=a, s=s, q={k: v for k, v in tw.q.items()},
+                gain_s=[round(float(x), 4) for x in tw.gain_s], heard=tw.heard,
+                samples={lang: [" ".join(u) for u in dil.corpus(lang)[:12]] for lang in ("tr", "en", "yapay")},
+                trained=f"{passes} kez, {n} cümle",
+                learned={nm: enc(net.sw[next(p for p in net.projs if p.name == nm).idx]) for nm in names},
+                unlearned={nm: enc(w0[nm]) for nm in names})
+
+
 def build(out: pathlib.Path):
     data = export(0)
+    if S.DIL_ON:
+        data["dil"] = export_dil([build_skeleton(seed=0, scale=sc).net for sc in (OLCEK, 1.0)], 0)
     data["ayarlar"] = settings(0)
     # light version for slow phones: the earlier 3,650-neuron network
     hafif = export(0, scale=1.0)

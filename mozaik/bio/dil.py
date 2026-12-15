@@ -294,3 +294,45 @@ def segmentation(lang, seed, passes=3, beyin=False, **kw):
         rs.append(prf(rand)[2])
     A, T_ = np.concatenate(preds), np.concatenate(trues)
     return dict(P=P_, R=R_, F1=F, F1_rand=float(np.mean(rs)), at_b=float(A[T_].mean()), inside=float(A[~T_].mean()))
+
+
+def twin(seed=0, **kw):
+    """The language network on its own, wired exactly as inside the whole
+    brain built with the same seed: same population and projection names, so
+    the same random streams draw the same synapses and ear gains. Used to let
+    the brain's language network listen to the corpora without running the
+    rest of the brain (the live page starts from that experience)."""
+    q = {**P, **kw}
+    net = Network(seed=seed)
+    add_pops(net, q, prefix="DIL_")
+    add_connections(net, q)
+    net.finalize()
+    net.reset()
+    add_ears(net, q, net.stream("gain", "DIL_STG"))
+    return net
+
+
+def listen_corpora(net, passes=3, seed=0, langs=("tr", "en", "yapay")):
+    """Play every corpus sentence ``passes`` times in a shuffled order."""
+    rng = np.random.default_rng(seed)
+    utts = ["".join(u) for lang in langs for u in corpus(lang)]
+    for _ in range(passes):
+        for i in rng.permutation(len(utts)):
+            hear(net, utts[i])
+            silence(net)
+    return len(utts)
+
+
+def copy_learned(src, dst):
+    """Copy the plastic language weights of ``src`` (a twin) into ``dst`` (the
+    whole brain). The synapses must be the same ones, in the same order."""
+    names = [p.name for p in src.projs if p.plastic]
+    for name in names:
+        a = next(p for p in src.projs if p.name == name)
+        b = next(p for p in dst.projs if p.name == name)
+        ia, ib = a.idx, b.idx
+        assert len(ia) == len(ib)
+        assert np.array_equal(src.spre[ia] - a.pre.offset, dst.spre[ib] - b.pre.offset)
+        assert np.array_equal(src.spost[ia] - a.post.offset, dst.spost[ib] - b.post.offset)
+        dst.sw[ib] = src.sw[ia]
+    return names
