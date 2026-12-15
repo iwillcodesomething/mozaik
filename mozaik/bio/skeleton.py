@@ -1,0 +1,689 @@
+"""Whole-brain skeleton: every major region as a small population of
+spiking neurons, wired along known anatomical pathways.
+
+Breadth before depth (docs/GERCEKCILIK.md section 5). Each model neuron
+stands for millions of real ones; population sizes keep rough proportions
+only where that matters for the circuit. Every projection carries the
+anatomical source it is based on; strengths are hand-set in this first
+version and will be replaced by atlas-derived values (docs/VERI.md).
+
+Loops that work end to end in this version
+  * sensory thalamus -> sensory cortex -> PFC / striatum
+  * cortico-basal ganglia-thalamo-cortical action selection with direct,
+    indirect and hyperdirect pathways, one channel per action
+  * reward -> lateral hypothalamus -> VTA dopamine; ventral striatum value
+    -> dopamine through a fast disinhibitory route (ventral pallidum) and
+    a slow inhibitory route (striosomal GABA-B), so dopamine follows the
+    temporal difference of value plus reward
+  * hippocampal time cells after each cue (cue-specific sequences)
+  * dopamine-modulated STDP at corticostriatal and hippocampo-striatal
+    synapses (D1 with dopamine, D2 against it)
+
+Wired and active but not yet learning: amygdala, cerebellum, hypothalamic
+stress output, locus coeruleus, raphe, pedunculopontine nucleus, basal
+forebrain.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Dict, List
+
+import numpy as np
+
+from .engine import Network, Population
+
+N_ACT = 2         # action channels
+N_STIM = 4        # stimulus channels
+N_BINS = 24       # time-cell bins per stimulus (50 ms each)
+BIN_MS = 50
+RELAX_MS = 120_000.0  # corticostriatal weights drift back over ~2 minutes (synaptic homeostasis)
+DA_DEADZONE = 0.5   # low-affinity D1 receptors: only clear bursts count (Dreyer et al. 2010)
+DA_DEADZONE_DIP = 0.3   # high-affinity D2 receptors: smaller dips count too
+DA_TAU_DIP = 300.0      # ...but only when they last (slow D2 unbinding)
+DA_CAP = 5.0
+DA_DIP_GAIN = 3.0
+DA_TAU_LEVEL = 100.0   # striatal reuptake ~100 ms (Garris et al. 1994)
+# lateral habenula pathway (negative prediction error)
+LHB_VP_W = 0.03
+LHB_RMTG_W = 0.03
+LHB_DELAY = 50
+# corticostriatal eligibility: "stdp" (pre-post minus post-pre) or "coinc"
+# (pre-before-post coincidence only; dopamine alone sets the sign, as in
+# Yagishita 2014 / Shindou 2019)
+STR_ELIG = "coinc"
+# striatal eligibility lasts ~0.3-2 s (Yagishita et al. 2014); a long trace
+# carries credit over into the next trial
+STR_TAU_ELIG = 500.0
+STR_SOFT = True
+# sensory input alone keeps MSNs below threshold; with the motor efference
+# copy of the chosen action (Fee 2012) only that channel fires, so only it
+# gets credit for the outcome
+STR_CTX_W = 0.02
+# learned reward expectation in VTA GABA neurons
+INPUT_SPREAD = 0.0   # 0.6 weakened and scattered the first reward burst; kept as an option
+EXP_W0 = 0.004
+# reward drive to dopamine cells: unexpected reward should raise the
+# population from ~4 Hz to ~15-20 Hz for ~100 ms (Schultz 1998)
+LH_DA_W = 0.15
+EXP_WMAX = 0.3   # 0.2 until KARARLAR #98: with the habenula pallidum on, the expectation saturated and left +2-4 Hz dopamine at the expected reward
+EXP_LR = 2e-5
+EXP_RULE = "pre"
+EXP_DELAY = 100
+EXP_TAU_ELIG = 50.0
+EFF_GAIN = 1.0   # stronger loop gain made one channel stay on at rest (bistable)
+NE_TONIC_HZ = 2.0   # locus coeruleus tonic firing (Aston-Jones & Bloom 1981)
+# Noradrenaline is cleared more slowly than striatal dopamine, so the level read
+# by amygdala synapses is a smoothed rate; brief synchronous LC volleys at rest
+# and the orienting response to a tone stay below the dead zone, the strong
+# burst after a foot shock does not (Johansen 2014). Tuned (see holdout.py).
+NE_TAU_LEVEL = 200.0
+NE_DEADZONE = 6.0
+# a foot shock drives the locus coeruleus strongly (Aston-Jones & Cohen 2005)
+SHOCK_LC = 1.5
+# Fear extinction (KARARLAR #78). Extinction is new learning that inhibits fear
+# rather than erasing it (Bouton 2004; Milad & Quirk 2002): tone -> IL synapses
+# strengthen Hebbian-style when the tone drives IL hard, which happens when the
+# tone drives the basolateral amygdala (a feared tone). IL -> ITC -| CeA.
+EXT_ON = True
+# Stopping (KARARLAR #79): STN pauses all actions; arkypallidal GPe cells then
+# cancel the started go process in striatum (pause-then-cancel, Schmidt 2013).
+ARKY_ON = True
+STOP_W = 0.2           # rIFG -> STN weight (tuned for the stop task)
+STOP_STRENGTH = 6.0    # drive to the auditory thalamus while the stop tone is on
+HB_EP_ON = True        # habenula-projecting pallidum (EP / GPh): value cues silence it, reward silences it, omission lets it rebound (KARARLAR #97)
+HB_EP_W = 0.2          # EP -> LHb (tuned for E1-01/02, KARARLAR #97)
+HB_LH_EP_W = 0.15      # reward (LH) -| EP, slow GABA-B so the pause outlasts the 100 ms reward (tuned, KARARLAR #97)
+HB_LH_EP_SYN = "gaba_b"
+HB_EP_EXPECT = True    # EP learns the expected reward time from hippocampal time cells (same rule as VTA GABA)
+HB_VS_EP_W = 3.2       # value (striosome / VS) -| EP: reward cues silence EP (Hong & Hikosaka 2008; tuned, KARARLAR #97)
+HB_VP_LHB = True       # ventral pallidum -| LHb (disinhibition route, KARARLAR #87)
+HB_EP_BIAS = 20.0      # EP tonic input: EP / GPh habenula cells fire tonically (Hong & Hikosaka 2008); about 6 Hz at rest here
+HB_LHB_SHIFT = -4.26   # LHb tonic input lowered by this much with EP on, so LHb rests near 20 Hz again
+AUD_STOP_ON = True     # stop signal is a tone: MGN -> A1 -> right IFG
+AUD_IFG_W = 0.1        # A1 -> rIFG weight (tuned for the stop task)
+ARKY_IN_W = 0.03
+ARKY_OUT_W = 0.1
+ARKY_BIAS = -4.0   # quiet at rest (Mallet 2016: few Hz), recruited by the STN stop burst
+EXT_W0 = 0.003
+EXT_WMAX = 0.15
+EXT_LR = 3e-5
+EXT_CA_THRESH = 2.0
+# KARARLAR #88: extinction learning is gated by dopamine (Luo 2018: blocking
+# VTA dopamine during extinction blocks it). "hebb" keeps the old coincidence rule.
+EXT_RULE = "da"
+EXT_LR_DA = 1e-4     # tone -> IL, three-factor (tuned on the tuning seeds, scale 3)
+EXT_ELIG = "pre"
+SHOCK_LHB = 3.0   # shock drive to lateral habenula: aversive events pause most dopamine
+                  # cells (Ungless 2004; Brischoux 2009); at 0,5 the shock did not dip dopamine at all
+EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (heterosynaptic balance)
+BLA_IL_W = 0.02
+IL_ITC_W = 0.05
+ITC_CEA_W = 0.06
+# Action learning (actor) vs value learning (critic), KARARLAR #106. The
+# cortico-striatal synapses of the action channels carry D1 receptors of low
+# affinity, so only a large burst drives their potentiation (Dreyer 2010;
+# Frank 2005); the value pathway reads smaller changes. With one dead zone for
+# both, a fully predicted reward still taught the action channels, so whichever
+# channel was chosen first kept growing (KARARLAR #95). 0 = the old behaviour.
+DA_DEADZONE_ACT = 1.5
+# Homeostatic balance of the action channels (KARARLAR #106). Each channel is
+# wired alike but drawn separately, so one can rest much louder than the other
+# (seed 3: M1 15.7 Hz against 5.4 Hz); the choice is the loudest motor channel,
+# so such a brain can never pick the quieter side. Real neurons hold their
+# average rate near a set point by changing their own excitability
+# (Turrigiano 2008); here that is done once, while the brain is built: a few
+# rounds of measuring each channel at rest and moving its cells' tonic input
+# toward the channels' mean rate. 0 rounds = off (the earlier behaviour).
+CHAN_HOMEO = 3
+CHAN_HOMEO_MS = 1500      # ms measured per round
+CHAN_HOMEO_GAIN = 0.35    # tonic-input change per Hz of error
+CHAN_HOMEO_POPS = ("M1", "STR_D1", "STR_D2")
+DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
+# Empathy for pain (E2, KARARLAR #105). Own pain reaches S1 (sensory) and the
+# anterior insula / anterior cingulate (affective); a face showing pain reaches
+# the superior temporal sulcus. STS -> AI / ACC synapses start weak and grow by
+# coincidence (Hebbian) when a pain face is seen while the brain itself hurts,
+# as in early life (Keysers & Gazzola 2014). No output to the rest of the brain
+# yet, so every other finding is unchanged.
+EMP_ON = True
+EMP_FACES = 2            # STS face channels: 0 = pain expression, 1 = neutral face (never paired with pain)
+EMP_W0 = 0.01            # STS -> AI / ACC starting weight
+EMP_WMAX = 0.2
+EMP_LR = 2e-5
+EMP_CA_THRESH = 2.0
+EMP_NOC_S1_W = 0.08      # nociceptive thalamus -> S1
+EMP_NOC_AFF_W = 0.06     # nociceptive thalamus -> AI and ACC
+EMP_LHB_SHIFT_PER_W = -20.0   # LHb tonic input change per unit of EMP_LHB_W (keeps LHb near 22 Hz at rest)
+EMP_LHB_W = 0.0        # E3 trial (off): ACC -> lateral habenula, so seen pain becomes an aversive teaching signal
+EMPATI = 1.0             # trait slider (KARARLAR #105): scales how strongly seen pain is linked to own pain;
+                         # 1 = typical, near 0 = callous (Decety 2013: reduced insula response to others' pain)
+
+import json
+import os
+
+_RATES_FILE = os.path.join(os.path.dirname(__file__), "rates.json")
+RATE_BIAS: Dict[str, float] = {}
+if os.path.exists(_RATES_FILE):
+    RATE_BIAS.update(json.load(open(_RATES_FILE)))
+
+
+def _rates_for(s):
+    """Tonic inputs for network scale ``s``. A larger network gives each neuron
+    more, weaker inputs, so input fluctuations shrink and the tonic input that
+    keeps resting rates unchanged differs: tools/tune_bio_rates.py --scale
+    writes one file per scale (rates_s3.json etc.)."""
+    if s == 1.0:
+        return RATE_BIAS
+    f = os.path.join(os.path.dirname(__file__), f"rates_s{s:g}.json")
+    if not os.path.exists(f):
+        return RATE_BIAS
+    return {**RATE_BIAS, **json.load(open(f))}
+
+
+def _pop_table(s=1.0, vicdan=None):
+    """Population table with tonic inputs set by tools/tune_bio_rates.py."""
+    t = _default_table(s)
+    rb = _rates_for(s)
+    out = {k: (r, n, c, rb.get(k, b), rb.get(k + "@noise", no)) for k, (r, n, c, b, no) in t.items()}
+    if HB_EP_ON:   # set by hand, not by tools/tune_bio_rates.py (KARARLAR #97)
+        r, n_, c, b, no = out["EP_hb"]
+        out["EP_hb"] = (r, n_, c, rb.get("EP_hb", HB_EP_BIAS), no)
+        r, n_, c, b, no = out["LHb"]
+        out["LHb"] = (r, n_, c, b + HB_LHB_SHIFT, no)
+    w_vic = EMP_LHB_W if vicdan is None else vicdan
+    if EMP_ON and w_vic > 0:
+        # tonic ACC input would raise LHb's resting rate; lower its tonic
+        # input so it rests where it did (measured: -6 at 0.3, tohum 0-1)
+        r, n_, c, b, no = out["LHb"]
+        out["LHb"] = (r, n_, c, b + EMP_LHB_SHIFT_PER_W * w_vic, no)
+    return out
+
+
+# population name -> (region, n, cell, bias, noise)
+def _default_table(s=1.0):
+    def n(x):
+        return max(4, int(round(x * s)))
+    t = {}
+    for k in range(N_STIM):
+        t[f"TH_sens_{k}"] = ("Talamus (duyusal röle)", n(30), "TC", -2.0, 2.0)
+        t[f"CTX_sens_{k}"] = ("Duyu korteksi", n(60), "RS", 1.2, 3.0)
+    t["CTX_sens_FS"] = ("Duyu korteksi", n(60), "FS", 2.0, 2.0)
+    t["PFC"] = ("Prefrontal korteks", n(240), "RS", 1.2, 3.0)
+    t["PFC_FS"] = ("Prefrontal korteks", n(60), "FS", 2.0, 2.0)
+    t["rIFG"] = ("Sağ alt frontal korteks", n(40), "RS", 0.8, 3.0)
+    for a in range(N_ACT):
+        t[f"M1_{a}"] = ("Motor korteks", n(60), "RS", 1.0, 3.0)
+        t[f"STR_D1_{a}"] = ("Striatum (D1, doğrudan yol)", n(80), "MSN", -1.0, 3.0)
+        t[f"STR_D2_{a}"] = ("Striatum (D2, dolaylı yol)", n(80), "MSN", -1.0, 3.0)
+        t[f"GPe_{a}"] = ("Globus pallidus dış", n(30), "PACE", 6.5, 2.0)
+        t[f"STN_{a}"] = ("Subtalamik çekirdek", n(20), "RS", 6.0, 2.0)
+        t[f"GPi_{a}"] = ("Globus pallidus iç / SNr", n(30), "PACE", 7.0, 2.0)
+        t[f"TH_mot_{a}"] = ("Talamus (motor, VA/VL)", n(30), "TC", -1.0, 2.0)
+    t["M1_FS"] = ("Motor korteks", n(40), "FS", 2.0, 2.0)
+    t["STR_FSI"] = ("Striatum (hızlı ateşleyen ara nöron)", n(30), "FS", 1.0, 2.0)
+    t["VS"] = ("Ventral striatum (akumbens)", n(120), "MSN", -0.5, 3.0)
+    t["VP"] = ("Ventral pallidum", n(40), "PACE", 6.0, 2.0)
+    t["VTA_DA"] = ("VTA / SNc dopamin", n(60), "DA", 1.6, 2.0)
+    t["VTA_GABA"] = ("VTA GABA", n(30), "FS", 1.5, 2.0)
+    t["LH"] = ("Lateral hipotalamus", n(40), "RS", 0.5, 2.0)
+    t["LHb"] = ("Lateral habenula", n(40), "RS", 2.0, 2.0)
+    t["RMTg"] = ("RMTg (VTA kuyruğu, GABA)", n(30), "FS", 1.0, 2.0)
+    if HB_EP_ON:
+        t["EP_hb"] = ("Habenulaya yansıyan pallidum (EP / GPh)", n(30), "RS", 2.0, 2.0)
+    t["PVN"] = ("Hipotalamus (PVN, stres)", n(30), "RS", 0.5, 2.0)
+    for k in range(N_STIM):
+        t[f"HPC_time_{k}"] = ("Hipokampus (zaman hücreleri, CA1)", n(10) * N_BINS, "RS", 0.0, 1.0)
+    t["HPC_CA3"] = ("Hipokampus (CA3)", n(100), "RS", 0.8, 3.0)
+    t["BLA"] = ("Amigdala (bazolateral)", n(80), "RS", 0.8, 3.0)
+    t["CeA"] = ("Amigdala (merkezi, GABA)", n(40), "MSN", 0.0, 3.0)
+    t["CB_GrC"] = ("Beyincik (granül hücreleri)", n(200), "RS", 0.5, 3.0)
+    t["CB_PC"] = ("Beyincik (Purkinje)", n(30), "PC", 1.5, 2.0)
+    t["CB_DCN"] = ("Beyincik (derin çekirdekler)", n(30), "RS", 5.0, 2.0)
+    t["IO"] = ("Alt zeytin çekirdeği", n(20), "RS", 0.0, 2.0)
+    t["LC"] = ("Locus coeruleus (noradrenalin)", n(30), "RS", 1.0, 2.0)
+    t["DRN"] = ("Dorsal raphe (serotonin)", n(30), "RS", 1.0, 2.0)
+    t["PPN"] = ("Pedunkulopontin çekirdek", n(30), "RS", 1.0, 2.0)
+    t["BF"] = ("Bazal önbeyin (asetilkolin)", n(30), "RS", 1.0, 2.0)
+    if ARKY_ON:
+        t["GPe_A"] = ("Globus pallidus dış (arkipallidal hücreler)", n(30), "FS", ARKY_BIAS, 2.0)
+    if AUD_STOP_ON:
+        t["MGN"] = ("Talamus (işitsel, medial genikulat)", n(30), "TC", -2.0, 2.0)
+        t["A1"] = ("İşitsel korteks", n(60), "RS", 1.2, 3.0)
+    if EXT_ON:
+        t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
+        t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
+    if EMP_ON:
+        t["TH_noc"] = ("Talamus (ağrı yolu, VPL / VMpo / MD)", n(30), "TC", -2.0, 2.0)
+        t["S1"] = ("Birincil somatosensoriyel korteks", n(60), "RS", 1.2, 3.0)
+        t["AI"] = ("Ön insula", n(60), "RS", 1.2, 3.0)
+        t["AI_FS"] = ("Ön insula (ara nöronlar)", n(20), "FS", 2.0, 2.0)
+        t["ACC"] = ("Ön singulat / orta singulat (aMCC)", n(60), "RS", 1.2, 3.0)
+        t["ACC_FS"] = ("Ön singulat (ara nöronlar)", n(20), "FS", 2.0, 2.0)
+        for k in range(EMP_FACES):
+            t[f"STS_{k}"] = ("Üst temporal oluk (yüz ifadesi)", n(40), "RS", 0.0, 2.0)
+    return t
+
+
+@dataclass
+class Skeleton:
+    net: Network
+    scale: float
+    time_chains: Dict[int, List[np.ndarray]] = field(default_factory=dict)
+    # how strongly each cell takes an external input: real inputs reach
+    # cells unevenly, and a perfectly even step makes a whole population
+    # fire in lockstep volleys
+    in_gain: Dict[str, np.ndarray] = field(default_factory=dict)
+
+    def _g(self, name):
+        return self.in_gain.get(name, 1.0)
+
+    # ------------------------------------------------------------------
+    def pop(self, name) -> Population:
+        return self.net.pops[name]
+
+    def regions(self):
+        out = {}
+        for p in self.net.pops.values():
+            out.setdefault(p.region, []).append(p.name)
+        return out
+
+    # --- task interface -------------------------------------------------
+    def stimulus(self, k, strength=6.0):
+        """Drive the sensory thalamus channel of stimulus k for this step."""
+        self.pop(f"TH_sens_{k}").ext += strength * self._g(f"TH_sens_{k}")
+
+    def start_cue(self, k, strength=25.0):
+        """Kick the first bin of the cue's hippocampal time-cell chain."""
+        first = self.time_chains[k][0]
+        self.pop(f"HPC_time_{k}").ext[first] += strength
+
+    def reward(self, amount=1.0, strength=5.0):
+        self.pop("LH").ext += strength * amount * self._g("LH")
+
+    def shock(self, strength=10.0):
+        self.pop("BLA").ext += strength
+        self.pop("PVN").ext += strength * 0.5
+        self.pop("LC").ext += strength * SHOCK_LC
+        self.pop("LHb").ext += strength * SHOCK_LHB
+
+    def stop_signal(self, strength=None):
+        strength = STOP_STRENGTH if strength is None else strength
+        if AUD_STOP_ON:
+            # the stop signal is a tone: it has to be heard first
+            self.pop("MGN").ext += strength * self._g("MGN")
+        else:
+            self.pop("rIFG").ext += strength
+
+    def pain(self, strength=6.0):
+        """Own pain for this step: drives the nociceptive thalamus."""
+        self.pop("TH_noc").ext += strength
+
+    def see_face(self, k, strength=6.0):
+        """A face for this step (0 = showing pain, 1 = neutral): drives one
+        STS channel. Face perception itself is not modelled."""
+        self.pop(f"STS_{k}").ext += strength
+
+    def motor_rates(self):
+        return np.array([self.pop(f"M1_{a}").rate.mean() for a in range(N_ACT)])
+
+    def dopamine_rate(self):
+        return float(self.net.da_level)
+
+    def freezing(self):
+        """Fear readout: central amygdala output (drives PAG freezing)."""
+        return float(self.pop("CeA").rate.mean())
+
+    def step(self, ms=1):
+        for _ in range(ms):
+            self.net.step()
+
+
+def _chain_masks(n_per, n_bins):
+    return [np.arange(b * n_per, (b + 1) * n_per) for b in range(n_bins)]
+
+
+def _balance_channels(sk):
+    """Move each action channel's tonic input so the channels rest at the same
+    rate (KARARLAR #106). Measured with learning off, before the task."""
+    net = sk.net
+    was, net.plasticity = net.plasticity, False
+    # The rounds advance the network, which would shift every task's starting
+    # point and so move findings that have nothing to do with the action
+    # channels. So the random streams are put back where they were and the
+    # network is reset afterwards; only the tonic inputs keep their new values.
+    arrs = ("v", "u", "g", "buf", "spikes", "ext", "trace", "ca", "rate", "refr",
+            "elig", "_noise_buf", "bias")
+    keep = {k: getattr(net, k).copy() for k in arrs}
+    keep_n = {k: v.bit_generator.state for k, v in net._noise_rng.items()}
+    keep_r = net.rng.bit_generator.state
+    keep_t, keep_i = net.t, net._noise_i
+    keep_h = list(net._pre_hist)
+    keep_m = {k: (m.level, m.level_dip, m.baseline) for k, m in net.modulators.items()}
+    for _ in range(CHAN_HOMEO):
+        rates = {}
+        acc = {f"{nm}_{a}": 0.0 for nm in CHAN_HOMEO_POPS for a in range(N_ACT)}
+        for _t in range(CHAN_HOMEO_MS):
+            net.step()
+            for k in acc:
+                acc[k] += net.pops[k].spikes.mean() * 1000.0 / CHAN_HOMEO_MS
+        for nm in CHAN_HOMEO_POPS:
+            rates[nm] = [acc[f"{nm}_{a}"] for a in range(N_ACT)]
+            target = float(np.mean(rates[nm]))
+            for a in range(N_ACT):
+                p = net.pops[f"{nm}_{a}"]
+                d = CHAN_HOMEO_GAIN * (target - rates[nm][a])
+                p.bias += d
+                net.bias[p.sl] += d      # the built network reads its own copy
+    shift = net.bias - keep["bias"]          # all that the rounds leave behind
+    for k, v in keep.items():
+        getattr(net, k)[...] = v
+    net.bias += shift
+    for k, st in keep_n.items():
+        net._noise_rng[k].bit_generator.state = st
+    net.rng.bit_generator.state = keep_r
+    net.t, net._noise_i = keep_t, keep_i
+    net._pre_hist = keep_h
+    for k, (lv, ld, bs) in keep_m.items():
+        m = net.modulators[k]
+        m.level, m.level_dip, m.baseline = lv, ld, bs
+    net.plasticity = was
+
+
+def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
+                   lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
+                   evre="yetiskin", cinsiyet=None, tipik=False, empati=None,
+                   vicdan=None) -> Skeleton:
+    """Build the whole-brain skeleton. ``overrides`` maps a projection name
+    ("pre->post") to keyword changes, for drugs, lesions and tuning."""
+    if lr_expect is None:
+        lr_expect = EXP_LR
+    net = Network(seed=seed, fan_scale=scale)
+    table = _pop_table(scale, vicdan)
+    for name, (region, n, cell, bias, noise) in table.items():
+        net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
+    ov = overrides or {}
+
+    from .evreler import EVRELER, uygula, evre_al
+    from . import cinsiyet as CS
+    # a measured subject of a sex is one person drawn from that group's
+    # distribution (KARARLAR #87); tipik=True gives the group's mean person
+    cs = (CS.CINSIYETLER[cinsiyet] if tipik else CS.birey(cinsiyet, seed)) if cinsiyet else None
+    ev = CS.evre_icin(evre, cs) if cs is not None else evre_al(evre)
+
+    def C(pre, post, **kw):
+        kw = uygula(ev, pre, post, kw)   # life stage (H3); adult = unchanged
+        if cs is not None:
+            kw = CS.uygula(cs, pre, post, kw)   # sex (H4); None = unchanged
+        kw.update(ov.get(f"{pre}->{post}", {}))
+        if kw.pop("off", False):
+            return None
+        return net.connect(pre, post, **kw)
+
+    # --- sensory thalamus -> sensory cortex (topographic per stimulus) ---
+    for k in range(N_STIM):
+        C(f"TH_sens_{k}", f"CTX_sens_{k}", p=0.3, w=0.25, delay=3,
+          reference="LGN/MGN -> katman 4 (Sherman & Guillery 2006)")
+        C(f"TH_sens_{k}", "CTX_sens_FS", p=0.2, w=0.03, delay=3,
+          reference="talamokortikal ileri besleme inhibisyonu (Gabernet 2005)")
+        C("CTX_sens_FS", f"CTX_sens_{k}", p=0.3, w=0.06, syn="gaba_a", delay=1,
+          reference="yerel PV inhibisyonu")
+        C(f"CTX_sens_{k}", "CTX_sens_FS", p=0.2, w=0.03, delay=1, reference="yerel")
+        C(f"CTX_sens_{k}", f"TH_sens_{k}", p=0.1, w=0.01, delay=6,
+          reference="katman 6 kortikotalamik geri bildirim")
+        C(f"CTX_sens_{k}", "PFC", p=0.06, w=0.05, delay=5,
+          reference="duyu -> asosiyasyon -> prefrontal (Felleman & Van Essen 1991)")
+        C(f"CTX_sens_{k}", "BLA", p=0.1, w=0.01, delay=8, plastic="d1", modulator="ne",
+          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0,
+          reference="duyu korteksi -> lateral amigdala; şokla gelen noradrenalin öğrenmeyi açar "
+                    "(LeDoux 2000; Johansen 2014)")
+        C(f"TH_sens_{k}", "BLA", p=0.1, w=0.01, delay=4, plastic="d1", modulator="ne",
+          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0,
+          reference="talamus -> lateral amigdala, kısa yol (LeDoux 2000; Johansen 2014)")
+        C(f"CTX_sens_{k}", "CB_GrC", p=0.03, w=0.04, delay=6,
+          reference="korteks -> pons -> yosunsu lif -> granül (Schmahmann 1997)")
+        for a in range(N_ACT):
+            C(f"CTX_sens_{k}", f"STR_D1_{a}", p=0.25, w=STR_CTX_W, delay=4, nmda_ratio=0.3,
+              plastic="d1", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG, tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT,
+              modulator="da_eylem" if DA_DEADZONE_ACT > 0 else "da",
+              reference="kortikostriatal, D1 MSN; dopaminle STDP (Shen 2008; Reynolds 2001)")
+            C(f"CTX_sens_{k}", f"STR_D2_{a}", p=0.25, w=STR_CTX_W, delay=4, nmda_ratio=0.3,
+              plastic="d2", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG, tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT,
+              modulator="da_eylem" if DA_DEADZONE_ACT > 0 else "da",
+              reference="kortikostriatal, D2 MSN; dopamin LTD/LTP tersi (Shen 2008)")
+        C(f"CTX_sens_{k}", "STR_FSI", p=0.1, w=0.03, delay=4,
+          reference="korteks -> striatal FSI (Mallet 2005)")
+
+    # --- prefrontal ---
+    C("PFC", "PFC", p=0.03, w=0.02, delay=2, nmda_ratio=0.5,
+      reference="yinelemeli katman 2/3 bağlantıları")
+    C("PFC", "PFC_FS", p=0.1, w=0.03, delay=1, reference="yerel")
+    C("PFC_FS", "PFC", p=0.3, w=0.06, syn="gaba_a", delay=1, reference="yerel PV")
+    C("PFC", "VS", p=0.05, w=0.01, delay=4, reference="mPFC/OFC -> akumbens (Haber 2003)")
+    C("PFC", "rIFG", p=0.05, w=0.02, delay=3, reference="prefrontal içi")
+    C("PFC", "BLA", p=0.03, w=0.02, delay=6, reference="mPFC -> BLA")
+    C("PFC", "LC", p=0.02, w=0.02, delay=8, reference="mPFC/ACC -> LC (Aston-Jones & Cohen 2005)")
+    C("PFC", "DRN", p=0.02, w=0.02, delay=8, reference="mPFC -> DRN (Warden 2012)")
+    for a in range(N_ACT):
+        C("PFC", f"STR_D1_{a}", p=0.05, w=0.02, delay=4, reference="PFC -> kaudat")
+        C("PFC", f"STR_D2_{a}", p=0.05, w=0.02, delay=4, reference="PFC -> kaudat")
+        C("PFC", f"M1_{a}", p=0.03, w=0.02, delay=4, reference="premotor -> M1")
+
+    # --- right inferior frontal -> STN (hyperdirect stop pathway) ---
+    for a in range(N_ACT):
+        C("rIFG", f"STN_{a}", p=0.3, w=STOP_W, delay=4,
+          reference="sağ IFG -> STN, hiperdirekt yol (Aron & Poldrack 2006)")
+
+    # --- basal ganglia, one channel per action ---
+    for a in range(N_ACT):
+        C(f"STR_D1_{a}", f"GPi_{a}", p=0.3, w=0.12, syn="gaba_a", delay=4,
+          reference="doğrudan yol D1 -> GPi/SNr (Albin 1989; Gerfen 1990)")
+        C(f"STR_D2_{a}", f"GPe_{a}", p=0.3, w=0.12, syn="gaba_a", delay=4,
+          reference="dolaylı yol D2 -> GPe")
+        C(f"GPe_{a}", f"STN_{a}", p=0.3, w=0.05, syn="gaba_a", delay=3, reference="GPe -> STN")
+        C(f"GPe_{a}", f"GPi_{a}", p=0.2, w=0.03, syn="gaba_a", delay=3, reference="GPe -> GPi")
+        C(f"STN_{a}", f"GPe_{a}", p=0.2, w=0.02, delay=2, reference="STN -> GPe")
+        for b in range(N_ACT):
+            C(f"STN_{a}", f"GPi_{b}", p=0.3, w=0.035, delay=2,
+              reference="STN -> GPi, yaygın (Parent & Hazrati 1995; Mink 1996)")
+        C(f"GPi_{a}", f"TH_mot_{a}", p=0.4, w=0.10, syn="gaba_a", delay=3,
+          reference="GPi -> VA/VL talamus (Alexander, DeLong & Strick 1986)")
+        C(f"TH_mot_{a}", f"M1_{a}", p=0.3, w=0.10, delay=3, reference="VA/VL -> motor korteks")
+        C(f"M1_{a}", f"TH_mot_{a}", p=0.2, w=0.012, delay=4, reference="M1 -> talamus geri bildirim")
+        C(f"M1_{a}", f"M1_{a}", p=0.1, w=0.012, delay=2, reference="yerel yineleme")
+        C(f"M1_{a}", "M1_FS", p=0.2, w=0.04, delay=1, reference="yerel")
+        C("M1_FS", f"M1_{a}", p=0.4, w=0.08, syn="gaba_a", delay=1, reference="yerel PV, kanallar arası rekabet")
+        C(f"M1_{a}", f"STR_D1_{a}", p=0.2, w=0.03 * EFF_GAIN, delay=4,
+          reference="M1 -> putamen, somatotopik; hareket kopyası (Alexander 1986; Kincaid 1998)")
+        C(f"M1_{a}", f"STR_D2_{a}", p=0.2, w=0.03 * EFF_GAIN, delay=4, reference="M1 -> putamen (D2 MSN'lere de)")
+        C(f"TH_mot_{a}", "M1_FS", p=0.2, w=0.03, delay=3, reference="talamus -> korteks ileri besleme inhibisyonu")
+        C(f"TH_mot_{a}", f"STR_D1_{a}", p=0.2, w=0.02 * EFF_GAIN, delay=3,
+          reference="talamostriatal (CM/Pf -> striatum; Smith 2004)")
+        C(f"TH_mot_{a}", f"STR_D2_{a}", p=0.2, w=0.02 * EFF_GAIN, delay=3, reference="talamostriatal")
+        C(f"M1_{a}", f"STN_{a}", p=0.1, w=0.02, delay=3, reference="M1 -> STN")
+        C(f"M1_{a}", "CB_GrC", p=0.03, w=0.03, delay=6, reference="korteks -> pons -> beyincik")
+        C("STR_FSI", f"STR_D1_{a}", p=0.3, w=0.05, syn="gaba_a", delay=1, reference="FSI -> MSN (Koós & Tepper 1999)")
+        C("STR_FSI", f"STR_D2_{a}", p=0.3, w=0.05, syn="gaba_a", delay=1, reference="FSI -> MSN")
+        for b in range(N_ACT):
+            if a != b:
+                C(f"STR_D1_{a}", f"STR_D1_{b}", p=0.1, w=0.02, syn="gaba_a", delay=1,
+                  reference="MSN yan inhibisyonu (Tunstall 2002)")
+        C(f"CB_DCN", f"TH_mot_{a}", p=0.1, w=0.02, delay=4, reference="derin çekirdekler -> VL talamus")
+        C(f"PPN", f"TH_mot_{a}", p=0.05, w=0.01, delay=4, reference="PPN -> talamus")
+        C(f"GPi_{a}", "PPN", p=0.05, w=0.02, syn="gaba_a", delay=4, reference="GPi -> PPN")
+
+    # --- hippocampal time cells (cue-specific sequences) ---
+    chains = {}
+    for k in range(N_STIM):
+        pk = net.pops[f"HPC_time_{k}"]
+        n_per = pk.n // N_BINS
+        masks = _chain_masks(n_per, N_BINS)
+        chains[k] = masks
+        topo = np.zeros((pk.n, pk.n), dtype=bool)
+        for b in range(N_BINS - 1):
+            topo[np.ix_(masks[b + 1], masks[b])] = True
+        C(f"HPC_time_{k}", f"HPC_time_{k}", p=1.0, w=0.09, delay=BIN_MS, topographic=topo,
+          reference="hipokampal zaman hücreleri dizisi (MacDonald ve ark. 2011)")
+        C(f"CTX_sens_{k}", "HPC_CA3", p=0.03, w=0.03, delay=8, reference="korteks -> entorinal -> CA3")
+        C(f"HPC_time_{k}", "VS", p=0.15, w=0.008, delay=4, nmda_ratio=0.3, plastic="d1", lr=lr_value, w_max=0.025,
+          elig_rule="pre", tau_elig=300.0,
+          reference="ventral hipokampus -> akumbens; dopaminle öğrenme (Britt 2012); "
+                    "basitleştirme: uygunluk izi yalnız presinaptik etkinlikten (Frémaux 2013 TD kuralı)")
+        C(f"HPC_time_{k}", "BLA", p=0.02, w=0.02, delay=6, reference="ventral CA1 -> BLA")
+        C(f"HPC_time_{k}", "VTA_GABA", p=0.15, w=EXP_W0, delay=EXP_DELAY, plastic="d1", lr=lr_expect,
+          w_max=EXP_WMAX, elig_rule=EXP_RULE, tau_elig=EXP_TAU_ELIG, soft_bounds=True,
+          reference="ödül beklentisi: VTA GABA hücreleri beklenen ödül anında ateşleyip dopamin "
+                    "patlamasını çıkarır (Cohen 2012; Eshel 2015); girdi burada zaman hücrelerinden")
+    C("HPC_CA3", "HPC_CA3", p=0.05, w=0.02, delay=3, reference="CA3 yinelemeli")
+    C("HPC_CA3", "VS", p=0.03, w=0.008, delay=5, reference="hipokampus -> akumbens")
+    C("HPC_CA3", "PFC", p=0.02, w=0.02, delay=6, reference="hipokampus -> mPFC")
+    C("BF", "HPC_CA3", p=0.05, w=0.01, delay=5, reference="medial septum -> hipokampus")
+
+    # --- value -> dopamine: TD-like difference via fast and slow routes ---
+    C("VS", "VP", p=0.3, w=0.10, syn="gaba_a", delay=3,
+      reference="akumbens -> ventral pallidum (Zahm 1989)")
+    C("VP", "VTA_DA", p=0.3, w=0.035, syn="gaba_a", delay=2,
+      reference="ventral pallidum -> VTA, tonik inhibisyon (Floresco 2003)")
+    C("VS", "VTA_DA", p=0.3, w=0.0045, syn="gaba_b", delay=60,
+      reference="striozomal MSN -> dopamin nöronu, yavaş GABA-B; 60 ms gecikme GABA-B yanıtının yavaş yükselişini temsil eder (Fujiyama 2011; Joel, Niv & Ruppin 2002)")
+    C("LH", "VTA_DA", p=0.3, w=LH_DA_W, delay=3,
+      reference="lateral hipotalamus -> VTA, ödül (Nieh 2016)")
+    C("PPN", "VTA_DA", p=0.1, w=0.02, delay=3, reference="PPN -> VTA (Okada 2009)")
+    # --- negative prediction error: lateral habenula -> RMTg -> dopamine ---
+    # LHb fires more when an expected reward is omitted (Matsumoto & Hikosaka
+    # 2007). Expectation reaches LHb by disinhibition: value in VS silences
+    # VP and lifts VP's tonic inhibition of LHb. The route is slower than the
+    # direct VP -> VTA route, so dopamine follows the change in value (the
+    # TD difference V(t+1) - V(t)) and an expected reward is partly cancelled.
+    if HB_VP_LHB:
+      C("VP", "LHb", p=0.3, w=LHB_VP_W, syn="gaba_a", delay=LHB_DELAY,
+      reference="ventral pallidum -> lateral habenula (Knowland 2017; Faget 2018); gecikme: iki ek sinaps ve habenula entegrasyonu")
+    if HB_EP_ON:
+        # Habenula-projecting pallidal neurons (entopeduncular nucleus in
+        # rodents, GPb/GPh in primates) fire at the time an expected reward
+        # should come and are silenced by reward; they excite LHb, so LHb
+        # bursts when an expected reward is omitted and pauses when reward
+        # comes (Hong & Hikosaka 2008; Stephenson-Jones 2016). Expectation is
+        # learned from hippocampal time cells with the same rule and values
+        # as the VTA GABA expectation (no new tuned value).
+        for k in range(N_STIM if HB_EP_EXPECT else 0):
+            C(f"HPC_time_{k}", "EP_hb", p=0.15, w=EXP_W0, delay=EXP_DELAY, plastic="d1", lr=lr_expect,
+              w_max=EXP_WMAX, elig_rule=EXP_RULE, tau_elig=EXP_TAU_ELIG, soft_bounds=True,
+              reference="beklenen ödül anı -> habenulaya yansıyan pallidum (Stephenson-Jones 2016; Hong & Hikosaka 2008); "
+                        "öğrenme kuralı VTA GABA beklentisiyle aynı")
+        if HB_VS_EP_W > 0:
+            C("VS", "EP_hb", p=0.3, w=HB_VS_EP_W, syn="gaba_a", delay=3,
+              reference="striozom / ventral striatum -> habenulaya yansıyan pallidum, GABA (Rajakumar 1993; "
+                        "Stephenson-Jones 2016); ödül ipucu EP'yi susturur (Hong & Hikosaka 2008)")
+        C("LH", "EP_hb", p=0.3, w=HB_LH_EP_W, syn=HB_LH_EP_SYN, delay=3,
+          reference="ödül EP/GPh habenula hücrelerini susturur (Hong & Hikosaka 2008; Stephenson-Jones 2016); "
+                    "basitleştirme: ödül sinyali burada LH'den")
+        C("EP_hb", "LHb", p=0.3, w=HB_EP_W, delay=3,
+          reference="EP/GPh -> lateral habenula, uyarıcı (Shabel 2012; Hong & Hikosaka 2008)")
+    C("LHb", "RMTg", p=0.3, w=0.05, delay=3,
+      reference="lateral habenula -> RMTg (Jhou 2009; Hong 2011)")
+    C("RMTg", "VTA_DA", p=0.3, w=LHB_RMTG_W, syn="gaba_a", delay=2,
+      reference="RMTg -> dopamin nöronları, güçlü GABA (Jhou 2009; Bourdy & Barrot 2012)")
+    C("VTA_GABA", "VTA_DA", p=0.3, w=0.2, syn="gaba_a", delay=1,
+      reference="VTA GABA -> DA, beklentiyi ödül tepkisinden çıkarır (Eshel 2015)")
+    C("LH", "VTA_GABA", p=0.1, w=0.005, delay=3, reference="LH -> VTA GABA (zayıf)")
+    C("CeA", "VTA_DA", p=0.05, w=0.01, syn="gaba_a", delay=4, reference="CeA -> VTA")
+    C("VTA_DA", "PFC", p=0.05, w=0.005, delay=10, reference="mezokortikal dopamin (iletim)")
+    C("DRN", "VTA_DA", p=0.05, w=0.01, delay=5, reference="DRN -> VTA")
+
+    # --- amygdala, hypothalamus, brainstem ---
+    C("BLA", "CeA", p=0.2, w=0.05, delay=3, reference="BLA -> CeA (Pare 2004)")
+    C("BLA", "VS", p=0.05, w=0.01, delay=4, reference="BLA -> akumbens (Ambroggi 2008)")
+    C("BLA", "PFC", p=0.02, w=0.02, delay=6, reference="BLA -> mPFC")
+    C("CeA", "LC", p=0.2, w=0.04, syn="ampa", delay=5, reference="CeA -> LC, CRF (Valentino 2008)")
+    C("CeA", "PVN", p=0.2, w=0.04, delay=5, reference="CeA -> BNST -> PVN (Herman 2005)")
+    C("CeA", "PPN", p=0.05, w=0.02, syn="gaba_a", delay=4, reference="CeA -> beyin sapı")
+    C("LC", "PFC", p=0.05, w=0.005, delay=10, reference="LC -> korteks (iletim)")
+    C("BF", "PFC", p=0.05, w=0.005, delay=6, reference="bazal önbeyin -> korteks")
+    C("DRN", "PFC", p=0.03, w=0.005, delay=8, reference="raphe -> korteks")
+    C("PFC", "BF", p=0.02, w=0.02, delay=6, reference="PFC -> bazal önbeyin")
+
+    # --- cerebellum ---
+    C("CB_GrC", "CB_PC", p=0.3, w=0.01, delay=2, reference="paralel lifler -> Purkinje")
+    C("IO", "CB_PC", p=0.3, w=0.3, delay=2, reference="tırmanıcı lif -> Purkinje (Ito 2001)")
+    C("CB_PC", "CB_DCN", p=0.4, w=0.06, syn="gaba_a", delay=2, reference="Purkinje -> derin çekirdekler")
+    C("CB_DCN", "IO", p=0.2, w=0.03, syn="gaba_a", delay=4, reference="DCN -> alt zeytin (nükleoolivar)")
+
+    # --- stopping: pause (STN) then cancel (arkypallidal GPe -> striatum) ---
+    if AUD_STOP_ON:
+        C("MGN", "A1", p=0.3, w=0.25, delay=3, reference="MGN -> A1 (işitsel röle)")
+        C("A1", "rIFG", p=0.2, w=AUD_IFG_W, delay=5,
+          reference="işitsel korteks -> ventral dikkat ağı / sağ IFG (Aron 2014; Corbetta 2008)")
+    if ARKY_ON:
+        for a in range(N_ACT):
+            C(f"STN_{a}", "GPe_A", p=0.3, w=ARKY_IN_W, delay=2,
+              reference="STN -> GPe; arkipallidal hücreler dur sinyaline yanıt verir (Mallet 2016)")
+            C("GPe_A", f"STR_D1_{a}", p=0.3, w=ARKY_OUT_W, syn="gaba_a", delay=3,
+              reference="arkipallidal GPe -> striatum: başlamış 'git' sürecini iptal eder (Mallet 2016; Schmidt 2013)")
+            C("GPe_A", f"STR_D2_{a}", p=0.3, w=ARKY_OUT_W, syn="gaba_a", delay=3,
+              reference="arkipallidal GPe -> striatum (Mallet 2016)")
+
+    # --- fear extinction: tone -> infralimbic -> intercalated cells -| CeA ---
+    if EXT_ON:
+        C("BLA", "IL", p=0.2, w=BLA_IL_W, delay=6,
+          reference="BLA -> infralimbik korteks (Senn 2014; Likhtik 2005)")
+        for k in range(N_STIM):
+            da_rule = EXT_RULE == "da"
+            C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="d1" if da_rule else "hebb",
+              elig_rule=EXT_ELIG if da_rule else "coinc", modulator="da",
+              lr=EXT_LR_DA if da_rule else EXT_LR, w_max=EXT_WMAX, soft_bounds=True,
+              ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
+              reference="ses -> IL; sönme sırasında IL'de ateşlemeyle birlikte güçlenir "
+                        "(Milad & Quirk 2002; Burgos-Robles 2007)")
+        C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
+        C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
+          reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
+
+    if EMP_ON:   # empathy for pain (KARARLAR #105)
+        tr = EMPATI if empati is None else empati
+        C("TH_noc", "S1", p=0.3, w=EMP_NOC_S1_W, delay=3, reference="VPL -> S1: ağrının yeri ve şiddeti (Apkarian 2005)")
+        C("TH_noc", "AI", p=0.2, w=EMP_NOC_AFF_W, delay=5,
+          reference="VMpo -> arka insula -> ön insula: ağrının duygusal yanı (Craig 2002); tek bağlantıya indirildi")
+        C("TH_noc", "ACC", p=0.2, w=EMP_NOC_AFF_W, delay=5, reference="MD talamus -> ön singulat (Vogt 2005)")
+        C("S1", "AI", p=0.1, w=0.05, delay=3, reference="somatosensoriyel korteks -> insula (Augustine 1996)")
+        C("AI", "ACC", p=0.1, w=0.05, delay=3, reference="ön insula <-> ön singulat, belirginlik ağı (Seeley 2007)")
+        C("ACC", "AI", p=0.1, w=0.05, delay=3, reference="ön insula <-> ön singulat, belirginlik ağı (Seeley 2007)")
+        for loc in ("AI", "ACC"):
+            C(loc, f"{loc}_FS", p=0.2, w=0.03, delay=1)
+            C(f"{loc}_FS", loc, p=0.3, w=0.06, syn="gaba_a", delay=1)
+            for k in range(EMP_FACES):
+                C(f"STS_{k}", loc, p=0.3, w=EMP_W0, delay=4, plastic="hebb", elig_rule="coinc",
+                  lr=EMP_LR * tr, w_max=EMP_W0 + (EMP_WMAX - EMP_W0) * tr, soft_bounds=True,
+                  ca_thresh=EMP_CA_THRESH, tau_elig=30.0,
+                  reference="STS -> insula / singulat (Allison 2000; Keysers & Gazzola 2014); başkasının ağrısını "
+                            "görmek kendi ağrısıyla birlikte yaşandıkça güçlenir")
+        w_vic = EMP_LHB_W if vicdan is None else vicdan
+        if w_vic > 0:
+            C("ACC", "LHb", p=0.2, w=w_vic, delay=4,
+              reference="mPFC / ACC -> lateral habenula (Kim ve Lee 2012; Vertes 2004); zarar görmekten kaçınma "
+                        "ACC'ye bağlı (Hernandez-Lallement 2020)")
+
+    net.finalize()
+    if DA_DEADZONE_ACT > 0:
+        net.add_modulator("da_eylem", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE_ACT,
+                          deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
+                          dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
+    net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
+                      dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
+    # only strong locus coeruleus bursts (as after a shock, not the brief
+    # orienting response to any new tone) open amygdala plasticity
+    net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=NE_DEADZONE, tau_level=NE_TAU_LEVEL)
+    net.da_gain = da_gain
+    net.reset()
+    gains = {name: net.stream("gain", name).uniform(1 - INPUT_SPREAD, 1 + INPUT_SPREAD, net.pops[name].n)
+             for name in ["LH"] + [f"TH_sens_{k}" for k in range(N_STIM)]}
+    sk = Skeleton(net, scale, chains, gains)
+    sk.evre, sk.cinsiyet = evre, cinsiyet
+    from .evreler import evre_yasi
+    sk.yas = evre_yasi(evre)
+    if CHAN_HOMEO:
+        _balance_channels(sk)
+    for name in lesion:
+        for pname, p in net.pops.items():
+            if pname == name or pname.startswith(name + "_") or p.region == name:
+                p.lesioned = True
+    return sk

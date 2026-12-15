@@ -9,7 +9,51 @@ on:
 permissions:
   contents: read
 
+# NumPy's AVX-512 code (e.g. for exp) rounds the last bits differently from
+# its AVX2 code, and runners have different CPUs. Spiking networks turn such
+# differences into different results for the same seed, so every job uses
+# the AVX2 path (all runners have it). Result files record the path and the
+# merge refuses mixed paths (mozaik/bio/ortam.py, KARARLAR #90).
+env:
+  NPY_DISABLE_CPU_FEATURES: "X86_V4,AVX512_ICL,AVX512_SPR"
+
+# A newer push to the same branch cancels the older, still-running run, so
+# minutes are not spent on results nobody will read.
+concurrency:
+  group: mozaik-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  kapsam:
+    name: Hangi işler gerekli
+    runs-on: ubuntu-latest
+    outputs:
+      formul: ${{ steps.k.outputs.formul }}
+      bio: ${{ steps.k.outputs.bio }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # On main pushes and manual runs everything runs. In a pull request the
+      # 50-minute formula-model job runs only when formula code changed, and
+      # the biological job only when the biological layer changed.
+      - id: k
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "formul=true" >> "$GITHUB_OUTPUT"; echo "bio=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only "$BASE" HEAD)
+          echo "$files"
+          f=false; b=false
+          # holdout.py also holds the biological tuned list, so it alone does
+          # not trigger the formula job; main pushes still run everything.
+          echo "$files" | grep -v '^mozaik/validation/holdout\.py$' | grep -Eq '^mozaik/(core|regions|circuits|tasks|validation)/|^requirements\.txt$' && f=true
+          echo "$files" | grep -Eq '^mozaik/bio/|^mozaik/validation/holdout\.py$|^requirements\.txt$' && b=true
+          echo "formul=$f" >> "$GITHUB_OUTPUT"; echo "bio=$b" >> "$GITHUB_OUTPUT"
+
   testler:
     name: Birim testleri
     runs-on: ubuntu-latest
@@ -24,6 +68,8 @@ jobs:
 
   dogruluk:
     name: Doğruluk (bilinen bulgular)
+    needs: kapsam
+    if: needs.kapsam.outputs.formul == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -72,12 +118,16 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Deneyleri önceden çalıştır, tek dosyalık sayfayı yap
         run: python -m mozaik.demo --out out/deneme
+      - name: Canlı beyin sayfasını yap (biyolojik katman, tarayıcıda çalışır)
+        run: python -m mozaik.bio.canli --out out/deneme
       - name: Sayfayı yükle (Actions çıktısı)
         continue-on-error: true   # storage quota; the release link does not use Actions storage
         uses: actions/upload-artifact@v4
         with:
           name: mozaik-deneme-sayfasi
-          path: out/deneme/mozaik.html
+          path: |
+            out/deneme/mozaik.html
+            out/deneme/mozaik-canli.html
           retention-days: 14
       - name: main'de sayfayı sabit bağlantıya koy (GitHub Release)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -89,4 +139,173 @@ jobs:
               --title "Mozaik deneme sayfası" \
               --notes "Telefonda açılan, internetsiz çalışan deneme sayfası. main'e her gönderimde yeniden yapılır; sayfanın altında hangi sürümden yapıldığı yazar."
           fi
-          gh release upload deneme-sayfasi out/deneme/mozaik.html --clobber
+          gh release upload deneme-sayfasi out/deneme/mozaik.html out/deneme/mozaik-canli.html --clobber
+      - name: Taslak PR'da canlı sayfanın önizlemesini koy (birleştirmeden önce telefonda denemek için)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          tag="onizleme-${BRANCH//[^a-zA-Z0-9-]/-}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_HEAD_REF" --prerelease \
+              --title "Önizleme: $BRANCH" \
+              --notes "Bu daldaki taslak PR'ın sayfaları. Birleştirilmedi; her gönderimde yenilenir."
+          fi
+          gh release upload "$tag" out/deneme/mozaik.html out/deneme/mozaik-canli.html --clobber
+
+  biyolojik:
+    name: Biyolojik bulgular (parça ${{ matrix.parca }}, ${{ matrix.grup }})
+    needs: kapsam
+    if: needs.kapsam.outputs.bio == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        grup: [ayar, ayri]
+        parca: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      DENEK: "12"            # subjects per task (T1); every finding gets a confidence interval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # The (task, subject) jobs are spread over 18 runners (9 per seed group).
+      # The network is the 10,950-neuron one (scale 3, KARARLAR #83), about
+      # four times slower per subject than the 3,650-neuron one.
+      - name: İşlerin bu parçasını çalıştır
+        env:
+          GRUP: ${{ matrix.grup }}
+          PARCA: ${{ matrix.parca }}
+        run: |
+          extra=""; [ "$GRUP" = "ayri" ] && extra="--ayri-grup"
+          python -m mozaik.bio.bulgular $extra --denek "$DENEK" --parca "$PARCA/9" --out "out/parca-$GRUP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bio-parca-${{ matrix.grup }}-${{ matrix.parca }}
+          path: out/parca-${{ matrix.grup }}
+          retention-days: 1
+
+  evreler:
+    name: Evreler ve cinsiyet (parça ${{ matrix.parca }}, ${{ matrix.grup }})
+    needs: kapsam
+    if: needs.kapsam.outputs.bio == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        grup: [ayar, ayri]
+        parca: [0, 1, 2, 3, 4, 5]
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      DENEK: "12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # H3, H4: the same subjects in two settings (KARARLAR #84, #85)
+      - name: İşlerin bu parçasını çalıştır
+        env:
+          GRUP: ${{ matrix.grup }}
+          PARCA: ${{ matrix.parca }}
+        run: |
+          extra=""; [ "$GRUP" = "ayri" ] && extra="--ayri-grup"
+          python -m mozaik.bio.evre_bulgular $extra --denek "$DENEK" --parca "$PARCA/6" --out "out/evre-$GRUP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evre-parca-${{ matrix.grup }}-${{ matrix.parca }}
+          path: out/evre-${{ matrix.grup }}
+          retention-days: 1
+
+  evreler-tablo:
+    name: Evreler ve cinsiyet (tablolar)
+    needs: [kapsam, evreler]
+    if: needs.kapsam.outputs.bio == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      DENEK: "12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: evre-parca-*
+          path: parcalar
+      - name: Parçaları birleştir
+        run: |
+          python -m mozaik.bio.evre_bulgular --denek "$DENEK" --out out/evre --birlestir parcalar/evre-parca-ayar-*/*.pkl
+          python -m mozaik.bio.evre_bulgular --ayri-grup --denek "$DENEK" --out out/evre --birlestir parcalar/evre-parca-ayri-*/*.pkl
+      - name: Tabloları önizleme sürümüne ekle
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          tag="onizleme-${BRANCH//[^a-zA-Z0-9-]/-}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_HEAD_REF" --prerelease \
+            --title "Önizleme: $BRANCH" --notes "Bu daldaki taslak PR'ın sayfaları. Birleştirilmedi; her gönderimde yenilenir."
+          gh release upload "$tag" out/evre/evre-ayar.md out/evre/evre-ayar.json out/evre/evre-ayri.md out/evre/evre-ayri.json --clobber
+
+  biyolojik-tablo:
+    name: Biyolojik katman bulguları (tablolar)
+    needs: [kapsam, biyolojik]
+    if: needs.kapsam.outputs.bio == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write          # only to attach the tables to the branch's preview release
+    env:
+      DENEK: "12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bio-parca-*
+          path: parcalar
+      - name: Parçaları birleştir; ayar grubu ve ayarda hiç kullanılmamış ayrı grup (tablolar çalışmanın özetinde)
+        run: |
+          python -m mozaik.bio.bulgular --denek "$DENEK" --out out/bio --birlestir parcalar/bio-parca-ayar-*/*.pkl
+          python -m mozaik.bio.bulgular --ayri-grup --denek "$DENEK" --out out/bio/ayri-grup --birlestir parcalar/bio-parca-ayri-*/*.pkl
+      - name: Sonuçları yükle
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: mozaik-biyolojik
+          path: out/bio
+          retention-days: 14
+      - name: Tabloları önizleme sürümüne ekle (dosya olarak okunabilsin)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          tag="onizleme-${BRANCH//[^a-zA-Z0-9-]/-}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_HEAD_REF" --prerelease \
+            --title "Önizleme: $BRANCH" --notes "Bu daldaki taslak PR'ın sayfaları. Birleştirilmedi; her gönderimde yenilenir."
+          cp out/bio/biyolojik.md biyolojik-ayar.md; cp out/bio/biyolojik.json biyolojik-ayar.json
+          cp out/bio/ayri-grup/biyolojik.md biyolojik-ayri.md; cp out/bio/ayri-grup/biyolojik.json biyolojik-ayri.json
+          gh release upload "$tag" biyolojik-ayar.md biyolojik-ayar.json biyolojik-ayri.md biyolojik-ayri.json --clobber

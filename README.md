@@ -6,12 +6,14 @@ Mozaik, beyni tarama ya da beyin aktarımı olmadan, yalnızca yayımlanmış si
 
 Araştırma aracıdır; tıbbi ya da psikolojik bir iddia taşımaz.
 
+**Çalışıyor mu?** Henüz değil, ve bunun ölçüsü yazılı: [docs/DOGRULUK.md](docs/DOGRULUK.md) başındaki beş maddelik karne (tek beyin, bulgu başına 12+ denek ve güven aralığı, ayarsız grupta tutma, Python ve telefon motorunun aynı sonucu vermesi, telefonda gerçek zaman). Bugün biri tutuyor, ikisi kısmen.
+
 ## Dürüst sınırlar
 
 Ayrıntısı [docs/GERCEKCILIK.md](docs/GERCEKCILIK.md) belgesinde. Kısaca:
 
 - **Bu bir insan beyni kopyası değildir.** İnsan beyninde yaklaşık 86 milyar nöron vardır ve hücre düzeyinde bir bağlantı haritası yoktur. Bugün nöron düzeyinde bütün beyni simüle edilen tek hayvan sirke sineğidir (yaklaşık 140 bin nöron).
-- **İki model var.** `main` dalındaki model, her bölgeyi birkaç denklemle anlatan bir formül modelidir; nöron içermez. Ateşleyen nöronlardan oluşan **biyolojik katman** ayrı bir dalda geliştiriliyor (birkaç bin nöron, yaklaşık 37 bölge) ve henüz `main`'e alınmadı.
+- **İki model var.** `main` dalındaki model, her bölgeyi birkaç denklemle anlatan bir formül modelidir; nöron içermez. Ateşleyen nöronlardan oluşan **biyolojik katman** ayrı dallarda geliştiriliyor (37 bölge; 3.650 nöronluk sürüm ve 10.950 nöron, 1,19 milyon sinapslık büyük sürüm) ve henüz `main`'e alınmadı.
 - **Ayarlanmış değerler var.** Bazı bulguları tutturmak için seçilen değerler [mozaik/validation/holdout.py](mozaik/validation/holdout.py) içinde listelenir ve ayarda hiç kullanılmamış ayrı bir sanal denek grubunda yeniden sınanır. Ayarlı değer sayısı bulgu sayısına yakın olduğu sürece "geçti" sonucu sınırlı bir kanıttır.
 - **Duygu, vicdan ya da bilinç iddiası yoktur.** Modellenen şey bu durumların ölçülebilir karşılıklarıdır (amigdala tepkisi, korkunun sönmesi, ödül beklentisi gibi). Ağın bir şey hissettiği söylenemez.
 - **Dil:** dil hattının ilk aşaması, bebeklerin duydukları ses akışından sözcük sınırı bulmasını taklit eder; anlam ve konuşma yoktur.

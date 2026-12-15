@@ -9,6 +9,18 @@ Doğruluk her zaman **"kaç bilinen bulguyu tekrar üretiyor"** ile ölçülür.
 - *ayarlandı*: parametre bu hedefi tutturmak için seçildi
 - *tasarımla*: mekanizmanın tanımında zaten var (yine de bütün sistemde çalıştığı test ediliyor)
 
+## "Çalışıyor" karnesi
+
+Mozaik için "çalışıyor" ancak beş madde de tuttuğunda denir (KARARLAR #87). Her madde ölçülebilir; durumu her önemli değişiklikte burada güncellenir.
+
+| # | Madde | Ölçüt | Bugün (13 Aralık gecesi) |
+|---|---|---|---|
+| 1 | Tek beyin | Ödül, korku, durma ve dil bulguları aynı ağda, aynı ayarlarla ölçülür | ❌ Dil ayrı 960 nöronluk ağda (PR #8). Bağlama planı yol haritasında 7. adım |
+| 2 | Yeterli denek, güven aralığı | Bulgu başına en az 12 denek; "geçti" kararı %95 aralığın alt sınırına göre; ölçütler ölçümden önce `mozaik/bio/olcutler.py` içinde dondurulmuş | ✅ Biyolojik katmanda 12 denek ve aralık var |
+| 3 | Ayarsız grupta tutma | Ayarlanan her değer `holdout.py`'de; ayarda hiç kullanılmamış tohumlarla ayrıca ölçülür ve iki grupta da geçen sayılır; ileride ayarda kullanılmamış bir görev çeşitlemesi de | 🟡 Ayrı tohum grubu var (küçük ağ 11/17, büyük ağ 9/17 ayar ve 7/17 ayrı grupta; sabit hesap yoluyla, KARARLAR #90); görev çeşitlemesi yok. Ayarlı değer / bulgu oranı 27/17, hedef 1'in altı |
+| 4 | Python ve telefon motoru aynı | CI'da aynı tohumla iki motor 1 saniye çalışır, topluluk başına ateşleme farkı %5'in altında | 🟡 Sinaps listesinin birebir aynı olduğu sınanıyor; ateşleme karşılaştırması henüz yok |
+| 5 | Telefonda gerçek zaman | Canlı sayfa Galaxy S25+'ta 1 saniyelik beyin zamanını 1 saniyeden kısa sürede hesaplar, gerçek cihazda ölçülmüş | ❌ Ölçülmedi. Sunucuda tam ağ (10.950 nöron) gerçek zamanın yaklaşık %56'sı, hafif ağ gerçek zamanlı |
+
 **Gerileme kuralı:** `docs/dogruluk.json` içinde geçtiği kayıtlı bir bulgu sonraki bir değişiklikte geçmezse CI kırmızı olur.
 
 Bulgu adına dokununca grafiği açılır.
@@ -181,3 +193,95 @@ Bulgu adına dokununca grafiği açılır.
 - **V4-23**: Hipokampus kortizolü algılayıp PVN'ye giden stres sürüşünü frenliyor; frenin gücü seçildi. Modelde lezyon tepeyi de yükseltiyor, ama inişin hızı değişmiyor (kortizolün kendi yıkım hızına bağlı). Herman ve ark.'nda daha çok uzama görülür.
 - **V4-24**: Modelde stres yalnızca amigdala üzerinden PVN'ye ulaşıyor, bu yüzden lezyon yanıtı tümüyle siliyor. Gerçekte fiziksel stresler (ağrı, kan kaybı) beyin sapından doğrudan gelir ve amigdala hasarında da kalır; bu yol henüz yok.
 <!-- DOGRULUK-TABLOSU:BITIR -->
+
+## Biyolojik katman (ateşleyen nöronlardan iskelet, PR #6)
+
+Yukarıdaki tablo eski formül modelinindir. Biyolojik katman aynı ölçütleri ateşleyen nöronlardan oluşan ağda yeniden kazanmak zorunda; ayrıntı [BIYOLOJIK.md](BIYOLOJIK.md). Bu bölüm elle güncellenir (`python -m mozaik.bio.bulgular`, `--ayri-grup`).
+
+### Büyük ağ (10.950 nöron, 1,19 milyon sinaps; PR #9, 14 Aralık ölçümü, commit a8d44e9)
+
+Aynı 17 bulgu, aynı ölçütler, bulgu başına 12 denek. **Ayar grubu 9/17, ayrı grup 7/17** (küçük ağda 11/17). Tam tablolar her CI koşusunda `onizleme-buyuk-beyin` sürümüne `biyolojik-ayar.md` ve `biyolojik-ayri.md` olarak yüklenir; tablonun altında hangi hesap yoluyla ve hangi işlemcilerde hesaplandığı yazar.
+
+- Bu ölçüm sabit hesap yoluyla yapıldı (KARARLAR #90). Önceki büyük ağ tabloları, GitHub sunucularının farklı işlemcilerinde NumPy'nin farklı yuvarladığı karışık bir yoldan geliyordu; aynı kodla iki koşu arasında ayrı grup 6/17 ile 7/17 arasında oynadı. Önceki "6/17" sayısı bu yüzden tekrar üretilebilir değildi.
+- İki grupta geçen: V1-01, V1-04, V1-09, V1-11, V1-12, V4-01a (korku öğrenmesi), V1-21. Yalnız ayar grubunda: V1-02, V1-20.
+- Korku sönmesi (V4-01b) dopaminle açılan öğrenmeye geçince (KARARLAR #88) iki grupta "kısmen": öğrenmeyle gelen artışın %35–37'si kalıyor (geçmek için %20'nin altı gerekiyor).
+- Ödül görevlerindeki "kayma" büyük ölçüde hesap yolu oynamasıymış: V1-09 sabit yolla iki grupta %85 ve geçiyor. Gerçek sorun olarak kalan V1-13 (keşif azalması): iki grupta baştaki ve sondaki değiştirme oranı aynı (%22 ve %19–20); bu, 6449bbd'den önce de böyleydi.
+- Kısmen: V1-03 (beklenen ödüle hâlâ +1,1–1,5 Hz tepki), V1-05, V1-07, V1-10, V1-13, V1-22 (SSRT 140–150 ms, hedefin alt ucunda), V1-23.
+- Dürüst sonuç: yol haritasının 2. adımının ölçütü ("17 bulgu küçük ve büyük ağda aynı") **henüz tutmuyor**.
+
+### Yaşam evreleri ve cinsiyet (büyük ağ, aynı ölçüm)
+
+Sabit hesap yoluyla (a8d44e9): ayar grubu 2/5, ayrı grup 1/5 (karışık yollu önceki koşuda 3/5 ve 2/5). İki grupta geçen: Y1-03 (ergende ödül sinyali daha güçlü). Y1-02 (ergende sönme daha zayıf) ayar grubunda geçti (d = 1,4), ayrı grupta kısmen. K1-01 (düşük östradiol evresinde sönmenin hatırlanması daha zayıf) artık iki grupta kısmen: fark doğru yönde ama küçük (d = 0,1–0,3) ve güven aralığı sıfırı içine alıyor; önceki "geçti" sonucu hesap oynamasının içindeydi. Y1-01 (ergende SSRT daha uzun) ve K1-02 iki grupta kısmen. Kadın ve erkek farkları d ≤ 0,8 ve dağılımlar büyük ölçüde örtüşüyor.
+
+### Duygu hattı E1: hayal kırıklığı sinyali (taslak PR #17, 15 Aralık, commit cec4764)
+
+Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum açıldı (KARARLAR #97), beklenti sinapslarının üst sınırı yeniden ayarlandı (KARARLAR #98): **ayar grubu 9/19 → 11/19, ayrı grup 7/19 → 8/19.** Tablolar `onizleme-habenula` sürümünde.
+
+- Yeni geçen, iki grupta: E1-01 (beklenen ödül gelmeyince habenula ateşlenir, gelince susar), E1-02 (ödülü haber veren ipucu habenulayı susturur). Ayar grubunda V1-10.
+- V1-03 (beklenen ödüle dopamin kaybolur) iki grupta kısmen: +0,7 / +1,0 Hz (yalnız EP açılınca +3,0 / +3,4 Hz idi).
+- Kaybedilen: V1-12 iki grupta geçtiden kısmene (kaybedince değiştirme %44 → %37–38). Ayrı grupta V1-10 kısmen, V1-23 kaldı (ikisi de geniş güven aralıklı). Korku sönmesi zayıfladı (V4-01b kısmen; kalan pay %57 ve %46).
+- Uyarı (KARARLAR #101, 15 Aralık): deneme deneme ölçümde ses → IL ağırlıkları sönme boyunca neredeyse değişmiyor ve amigdala yalnız ilk bir iki denemede düşüyor. V4-01b'nin "kısmen" sonucu bu modelde gerçek bir sönme öğrenmesini göstermiyor olabilir; sönme yolunun yeniden tasarımı bekliyor.
+- Evreler ve cinsiyet: ayar 2/5 → 1/5, ayrı 1/5 → 1/5. Evre bulgularının kimlikleri duygu hattıyla karışmasın diye E1-01..03'ten Y1-01..03'e (yaşam evresi) çevrildi; eski KARARLAR maddelerinde eski adlarıyla geçer.
+- Bilinen yanlış: şoku haber veren ses habenulayı düşürüyor (gerçekte artırır). Striozom ayrımı denendi, yetmedi; önce sönme öğrenmesinin rahatlama sinyaline dayanacak şekilde yeniden kurulması (PR #11'deki devre bunu henüz başaramadı), sonra EP'nin ceza ipucunu öğrenmesi gerekiyor (KARARLAR #99).
+
+### Duygu hattı E2: başkasının ağrısına tepki (taslak PR #22, 15 Aralık, commit a1f0183)
+
+Üç yeni bulguyla tablo 22 bulgu. Ağrı yolu, ön insula, ön singulat ve yüz ifadesi kanalları eklendi (KARARLAR #105): **ayar grubu 11/19 → 14/22, ayrı grup 8/19 → 11/22.** Tablolar `onizleme-empati` sürümünde.
+
+- İki grupta geçen: E2-01 (ağrılı yüz insulayı ve singulatı etkinleştirir, S1'i etkinleştirmez; ağrılı − nötr yüz insulada +8,3 Hz, güven aralığı [7,8; 8,8] ve [7,9; 8,7]), E2-02 (insulada kendi ağrısı başkasınınkinden +13,8 / +14,0 Hz büyük), E2-03 (empati sürgüsü kısılınca öğrenilmiş tepkinin %84 / %83'ü gidiyor, kendi ağrısına tepki duruyor).
+- Eski 19 bulgunun hepsi habenula dalındaki değerlerin aynısı, denek denek: yeni bölgelerin beynin geri kalanına çıkışı yok ve bunu bir test sınıyor.
+- Başkasının ağrısının seçime etkisi (vicdan) ayrı bir bölümde, aşağıda: 105. kararda seçim ilk ödüllere kilitli kaldığı için başarısızdı, 106. karar bu kilidi açtı.
+
+### Duygu hattı E3: ortağa zarar veren seçimden kaçınma (taslak PR #24, 15 Aralık)
+
+Üç yeni bulguyla tablo 25 bulgu. Ön singulattan lateral habenulaya giden bağ (105. kararda eklenmiş, kapalı) açıldı; kilit açılınca ceza sinyali seçimi değiştirebiliyor (KARARLAR #107): **ayar grubu 14/22 → 14/25, ayrı grup 11/22 → 15/25.** Tablolar `onizleme-vicdan` sürümünde.
+
+- Görev: iki kol da 0,8 olasılıkla ödül veriyor, ama 0. kol seçilince ortağın acı çeken yüzü gösteriliyor. Ödül bakımından iki kol eşit, yani kaçınma yalnız başkasının ağrısından gelebilir.
+- İki grupta geçen: E3-03 (yüz gösterilirken lateral habenula zarar denemelerinde 26 Hz, güvenli denemelerde 15 ve 14 Hz).
+- E3-01 (zarar veren kolun payı yarıdan az) ayrı grupta geçti (%43 → %37), ayar grubunda kısmen kaldı (%38 → %44).
+- E3-02 (bağ açıkken payın kapalıya göre düşmesi) iki grupta da kısmen: fark 4 ve 6 puan, yönü doğru, güven aralığını aşacak kadar büyük değil.
+- Dürüst okuma: vicdanın sinyal tarafı kuruldu ve seçiciliği güçlü, davranış tarafı zayıf. Kaçınma 60–100 deneme sürüyor ve her denekte çıkmıyor; ağırlık izinde zarar veren kanalın "dur" yolu güvenliden dört kat hızlı güçleniyor, yani mekanizma doğru yönde ama yavaş.
+
+**Biyolojik katman, ayar grubu: 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
+
+| Kimlik | Bulgu | Sonuç | Ölçüt | Denekler arası (%95 güven aralığı) | Ayarlı değer | Durum |
+|---|---|---|---|---|---|---|
+| V1-01 | Beklenmedik ödülde dopamin patlaması | ilk denemede ödülde +10.4 Hz | ödülde taban çizgisinin en az 5 Hz üstü | ilk ödülde DA (Hz): 10 [8.50, 12], n=12; kural (güven aralığının tamamı 5 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | ilk 10 deneme ipucu +2.0/ödül +5.4 Hz; son 10 ipucu +2.2/ödül -0.0 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | son 10: ipucu − ödül (Hz): 2.23 [0.72, 3.73], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-03 | Tamamen beklenen ödüle tepki yok | son 10 denemede ödülde -0.0 Hz | eğitimden sonra ödüldeki tepkinin büyüklüğü 1 Hz altında (eski modelle aynı ölçüt) | son 10 ödülde DA (Hz): -0.05 [-1.21, 1.12], n=12; kural (güven aralığının tamamı -1–1 içinde): tutmuyor | hayır | 🟡 KISMEN |
+| V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | beklenen anda 4.8 Hz düşüş (eğitimsiz beyinde 3.3 Hz) | düşüş beklenen ödül anında, en az 2 Hz ve eğitimsiz beyindekinden en az 1 Hz büyük | düşüş − eğitimsiz (Hz): 1.53 [1.21, 1.86], n=12; kural (güven aralığının tamamı 1 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-07 | Sönme: ödül kesilince ipucu tepkisi ve değer söner | ipucu tepkisi +1.8 → +1.7 Hz (ilk/son 5 sönme denemesi); ilk sönme denemelerinde ödül anında -4.7 Hz | ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında en az 2 Hz düşüş | ilk sönmede ödül anı (Hz): -4.74 [-5.11, -4.38], n=12; kural (güven aralığının tamamı -2 altında): tutuyor | hayır | 🟡 KISMEN |
+| V1-05 | Ödül olasılığına göre ölçeklenme | olasılık 0, 0.25, 0.5, 1; ipucu: +1.5, +1.7, +2.2, +2.3; ödül (geldiyse): +4.2, +2.2, +2.1 Hz | ipucu tepkisi olasılıkla artar, ödül tepkisi azalır (Fiorillo 2003) | ipucu p=1 − p=0 (Hz): 0.82 [0.49, 1.14], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | hayır | ✅ GEÇTİ |
+| V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | son 20 denemede %95 (tohumlar: %100, %90, %100, %100, %80, %95, %95, %100, %95, %95, %95, %100) | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | son 20'de iyi seçim: 0.95 [0.92, 0.99], n=12; kural (güven aralığının tamamı 0.7 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-11 | Kazanınca kalma, kaybedince kalmaktan daha sık | kazan-kal %87, kaybet-kal %59 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | kazan-kal − kaybet-kal: 0.29 [0.25, 0.32], n=12; kural (güven aralığının tamamı 0.05 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | kaybet-değiştir %41 | insanlarda yaklaşık %30-60, ve kazanınca daha az değiştirir (yoksa rastgele seçim de bu aralığa düşer) | kaybet-değiştir: 0.41 [0.36, 0.47], n=12; kural (güven aralığının tamamı 0.3–0.6 içinde): tutuyor | evet | ✅ GEÇTİ |
+| V1-10 | Tersine çevirmede önce ısrar, sonra uyum | değişimden sonraki ilk 5 denemede yeni iyi makine %18, son 20 denemede %94 (tohumlar: %90, %90, %95, %95, %85, %90, %100, %100, %95, %100, %90, %100) | ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65 (ilk üç denekte) | değişimden sonra son 20: 0.94 [0.91, 0.97], n=12; kural (güven aralığının tamamı 0.65 üstünde): tutuyor | hayır | ✅ GEÇTİ |
+| V1-13 | Deneyim arttıkça keşif azalır | ilk 20 denemede değiştirme %39, 80-100 arası %8 | baştaki değiştirme oranı en az 10 puan yüksek | değiştirme baş − son: 0.31 [0.21, 0.41], n=12; kural (güven aralığının tamamı 0.1 üstünde): tutuyor | hayır | ✅ GEÇTİ |
+| V4-01a | Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır | merkezi amigdala: eşlenen ses 9.0 → 24.0 Hz, eşlenmeyen ses 11.3 Hz | eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi) | eşlenen ses artışı (Hz): 15 [13, 17], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V4-01b | Korku sönmesi: şoksuz seslerle korku tepkisi azalır | eşlenen ses: öğrenme sonu 24.0 Hz, 30 şoksuz sesten sonra 15.2 Hz (öğrenmeyle gelen artışın %41'i kaldı); eşlenmeyen ses 11.3 → 5.6 Hz | öğrenmeyle gelen artış beşte birin altına iner (eski modeldeki ölçütün karşılığı) | sönmeden sonra kalan pay: 0.42 [0.37, 0.46], n=12; kural (güven aralığının tamamı 0.2 altında): tutmuyor | evet | 🟡 KISMEN |
+| V1-20 | Dur sinyali geciktikçe durabilme azalır | p(tepki): 0.00, 0.02, 0.10, 0.54, 0.67, 0.83 (dur gecikmesi 200-450 ms) | gecikmeyle artar (en az 0.5 puan) | p(tepki) son − ilk: 0.83 [0.62, 1.05], n=12; kural (güven aralığının tamamı 0.5 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-21 | Durdurulamayan tepkiler normal tepkilerden hızlı | durdurulamayan 485 ms, normal 517 ms | durdurulamayan tepki süresi < normal tepki süresi | normal − durdurulamayan (ms): 22 [-8.47, 53], n=12; kural (güven aralığının tamamı 0 üstünde): tutmuyor | evet | 🟡 KISMEN |
+| V1-22 | Durdurma süresi (SSRT) yaklaşık 200 ms | SSRT = 148 ms (denekler: 103, 168, 47, 149, 108, 182, 217, 179, 187, nan, 164, 120) | sağlıklı yetişkinlerde ~150-300 ms | SSRT (ms): 148 [115, 180], n=12; kural (güven aralığının tamamı 150–300 içinde): tutmuyor | evet | 🟡 KISMEN |
+| V1-23 | Sağ alt frontal korteks zayıflayınca durdurma yavaşlar | SSRT 148 → 179 ms (sağ IFG → STN yolu yarıya indirilince, aynı beyinde) | rIFG gücü azalınca SSRT en az 20 ms uzar | SSRT artışı (ms): 32 [-0.36, 65], n=12; kural (güven aralığının tamamı 20 üstünde): tutmuyor | hayır | 🟡 KISMEN |
+
+**Biyolojik katman, ayrı grup (ayarda kullanılmamış tohumlar): 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
+
+| Kimlik | Bulgu | Sonuç | Ölçüt | Denekler arası (%95 güven aralığı) | Ayarlı değer | Durum |
+|---|---|---|---|---|---|---|
+| V1-01 | Beklenmedik ödülde dopamin patlaması | ilk denemede ödülde +10.3 Hz | ödülde taban çizgisinin en az 5 Hz üstü | ilk ödülde DA (Hz): 10 [8.88, 12], n=12; kural (güven aralığının tamamı 5 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-02 | Dopamin tepkisinin ödülden ipucuna kayması | ilk 10 deneme ipucu +2.2/ödül +6.1 Hz; son 10 ipucu +2.2/ödül -0.7 Hz | başta ödül > ipucu; sonda ipucu > ödül ve ödül tepkisi başlangıcın %20'sinden az | son 10: ipucu − ödül (Hz): 2.87 [1.41, 4.33], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-03 | Tamamen beklenen ödüle tepki yok | son 10 denemede ödülde -0.7 Hz | eğitimden sonra ödüldeki tepkinin büyüklüğü 1 Hz altında (eski modelle aynı ölçüt) | son 10 ödülde DA (Hz): -0.65 [-1.97, 0.67], n=12; kural (güven aralığının tamamı -1–1 içinde): tutmuyor | hayır | 🟡 KISMEN |
+| V1-04 | Beklenen ödül gelmezse tam beklenen anda düşüş | beklenen anda 4.4 Hz düşüş (eğitimsiz beyinde 2.7 Hz) | düşüş beklenen ödül anında, en az 2 Hz ve eğitimsiz beyindekinden en az 1 Hz büyük | düşüş − eğitimsiz (Hz): 1.72 [1.34, 2.11], n=12; kural (güven aralığının tamamı 1 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-07 | Sönme: ödül kesilince ipucu tepkisi ve değer söner | ipucu tepkisi +2.1 → +1.7 Hz (ilk/son 5 sönme denemesi); ilk sönme denemelerinde ödül anında -4.6 Hz | ipucu tepkisi başlangıcın %30'unun altına iner ve ilk denemede ödül anında en az 2 Hz düşüş | ilk sönmede ödül anı (Hz): -4.55 [-4.90, -4.21], n=12; kural (güven aralığının tamamı -2 altında): tutuyor | hayır | 🟡 KISMEN |
+| V1-05 | Ödül olasılığına göre ölçeklenme | olasılık 0, 0.25, 0.5, 1; ipucu: +1.5, +1.5, +2.1, +2.1; ödül (geldiyse): +4.0, +2.6, +2.1 Hz | ipucu tepkisi olasılıkla artar, ödül tepkisi azalır (Fiorillo 2003) | ipucu p=1 − p=0 (Hz): 0.58 [0.28, 0.89], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | hayır | 🟡 KISMEN |
+| V1-09 | İki seçenekli görevde iyi seçeneği öğrenme | son 20 denemede %91 (tohumlar: %95, %75, %85, %85, %100, %100, %70, %100, %95, %100, %100, %90) | 100 denemeden sonra iyi seçeneği %70'ten fazla seçer | son 20'de iyi seçim: 0.91 [0.85, 0.98], n=12; kural (güven aralığının tamamı 0.7 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-11 | Kazanınca kalma, kaybedince kalmaktan daha sık | kazan-kal %87, kaybet-kal %63 | kazan-kal, kaybet-kal oranından en az 5 puan yüksek | kazan-kal − kaybet-kal: 0.24 [0.18, 0.30], n=12; kural (güven aralığının tamamı 0.05 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-12 | Kaybettikten sonra değiştirme oranı insan aralığında | kaybet-değiştir %37 | insanlarda yaklaşık %30-60, ve kazanınca daha az değiştirir (yoksa rastgele seçim de bu aralığa düşer) | kaybet-değiştir: 0.37 [0.31, 0.43], n=12; kural (güven aralığının tamamı 0.3–0.6 içinde): tutuyor | evet | ✅ GEÇTİ |
+| V1-10 | Tersine çevirmede önce ısrar, sonra uyum | değişimden sonraki ilk 5 denemede yeni iyi makine %8, son 20 denemede %88 (tohumlar: %95, %90, %90, %80, %70, %100, %80, %80, %90, %85, %100, %95) | ilk 5 denemede yeni iyi seçenek < %50; 80 deneme sonra > %65 (ilk üç denekte) | değişimden sonra son 20: 0.88 [0.82, 0.94], n=12; kural (güven aralığının tamamı 0.65 üstünde): tutuyor | hayır | ✅ GEÇTİ |
+| V1-13 | Deneyim arttıkça keşif azalır | ilk 20 denemede değiştirme %37, 80-100 arası %12 | baştaki değiştirme oranı en az 10 puan yüksek | değiştirme baş − son: 0.25 [0.11, 0.38], n=12; kural (güven aralığının tamamı 0.1 üstünde): tutuyor | hayır | ✅ GEÇTİ |
+| V4-01a | Korku koşullanması (öğrenme kısmı): şokla eşlenen ses donmayı artırır | merkezi amigdala: eşlenen ses 9.0 → 23.9 Hz, eşlenmeyen ses 11.5 Hz | eşlenen sese tepki en az 2 katına çıkar ve eşlenmeyen sesin 1,5 katını geçer (eski ölçüt donma yüzdesiydi) | eşlenen ses artışı (Hz): 15 [13, 16], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V4-01b | Korku sönmesi: şoksuz seslerle korku tepkisi azalır | eşlenen ses: öğrenme sonu 23.9 Hz, 30 şoksuz sesten sonra 15.6 Hz (öğrenmeyle gelen artışın %45'i kaldı); eşlenmeyen ses 11.5 → 5.8 Hz | öğrenmeyle gelen artış beşte birin altına iner (eski modeldeki ölçütün karşılığı) | sönmeden sonra kalan pay: 0.45 [0.40, 0.51], n=12; kural (güven aralığının tamamı 0.2 altında): tutmuyor | evet | 🟡 KISMEN |
+| V1-20 | Dur sinyali geciktikçe durabilme azalır | p(tepki): 0.00, 0.00, 0.19, 0.46, 0.62, 0.83 (dur gecikmesi 200-450 ms) | gecikmeyle artar (en az 0.5 puan) | p(tepki) son − ilk: 0.83 [0.68, 0.99], n=12; kural (güven aralığının tamamı 0.5 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-21 | Durdurulamayan tepkiler normal tepkilerden hızlı | durdurulamayan 486 ms, normal 527 ms | durdurulamayan tepki süresi < normal tepki süresi | normal − durdurulamayan (ms): 41 [20, 63], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | evet | ✅ GEÇTİ |
+| V1-22 | Durdurma süresi (SSRT) yaklaşık 200 ms | SSRT = 154 ms (denekler: 145, 147, 190, 101, 146, 164, 149, 124, 228, 147, 83, 223) | sağlıklı yetişkinlerde ~150-300 ms | SSRT (ms): 154 [126, 182], n=12; kural (güven aralığının tamamı 150–300 içinde): tutmuyor | evet | 🟡 KISMEN |
+| V1-23 | Sağ alt frontal korteks zayıflayınca durdurma yavaşlar | SSRT 154 → 163 ms (sağ IFG → STN yolu yarıya indirilince, aynı beyinde) | rIFG gücü azalınca SSRT en az 20 ms uzar | SSRT artışı (ms): 13 [-32, 58], n=12; kural (güven aralığının tamamı 20 üstünde): tutmuyor | hayır | 🟡 KISMEN |
