@@ -224,6 +224,14 @@ Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum a�
 - Evreler ve cinsiyet: ayar 2/5 → 1/5, ayrı 1/5 → 1/5. Evre bulgularının kimlikleri duygu hattıyla karışmasın diye E1-01..03'ten Y1-01..03'e (yaşam evresi) çevrildi; eski KARARLAR maddelerinde eski adlarıyla geçer.
 - Bilinen yanlış: şoku haber veren ses habenulayı düşürüyor (gerçekte artırır). Striozom ayrımı denendi, yetmedi; önce sönme öğrenmesinin rahatlama sinyaline dayanacak şekilde yeniden kurulması (PR #11'deki devre bunu henüz başaramadı), sonra EP'nin ceza ipucunu öğrenmesi gerekiyor (KARARLAR #99).
 
+### Duygu hattı E2: başkasının ağrısına tepki (taslak PR #22, 15 Aralık, commit a1f0183)
+
+Üç yeni bulguyla tablo 22 bulgu. Ağrı yolu, ön insula, ön singulat ve yüz ifadesi kanalları eklendi (KARARLAR #105): **ayar grubu 11/19 → 14/22, ayrı grup 8/19 → 11/22.** Tablolar `onizleme-empati` sürümünde.
+
+- İki grupta geçen: E2-01 (ağrılı yüz insulayı ve singulatı etkinleştirir, S1'i etkinleştirmez; ağrılı − nötr yüz insulada +8,3 Hz, güven aralığı [7,8; 8,8] ve [7,9; 8,7]), E2-02 (insulada kendi ağrısı başkasınınkinden +13,8 / +14,0 Hz büyük), E2-03 (empati sürgüsü kısılınca öğrenilmiş tepkinin %84 / %83'ü gidiyor, kendi ağrısına tepki duruyor).
+- Eski 19 bulgunun hepsi habenula dalındaki değerlerin aynısı, denek denek: yeni bölgelerin beynin geri kalanına çıkışı yok ve bunu bir test sınıyor.
+- Henüz yok: başkasının ağrısının seçime etkisi (vicdan). Denendi ve yazıldı (KARARLAR #105): ceza sinyali habenulaya ulaşıyor (15 → 50 Hz) ama seçim değişmiyor, çünkü ilk ödüller seçimi bir tarafa kilitliyor. Bağ kapalı duruyor.
+
 **Biyolojik katman, ayar grubu: 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
 
 | Kimlik | Bulgu | Sonuç | Ölçüt | Denekler arası (%95 güven aralığı) | Ayarlı değer | Durum |
