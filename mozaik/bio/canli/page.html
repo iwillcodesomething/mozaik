@@ -42,6 +42,7 @@
     <button data-m="bandit" class="on">İki makine</button>
     <button data-m="fear">Korku koşullanması</button>
     <button data-m="free">Serbest</button>
+    <button data-m="konus" id="konustab">Konuş (dil)</button>
   </div>
   <div class="card" id="taskcard"></div>
   <div class="card">
@@ -99,7 +100,30 @@ async function unpack() {
   for (let k = 0; k < S; k++) { const pr = D.projs[pj[k]]; PROJ[k] = pj[k]; DEL[k] = pr.delay;
     W[k] = pr.w * (0.75 + 0.5 * q[k] / 255); }
   W0all = new Float32Array(W);
+  if (D.dil) await loadDil();
 }
+// ---------------------------------------------------------------- language (mirror of mozaik/bio/dil.py)
+// The brain's own language network (DIL_A1, DIL_STG) starts with what it
+// learned from listening to the project's corpora; the unlearned weights are
+// kept for "a baby that has heard nothing".
+let DILK = [], DILW = null, DILW0 = null, learnOn = true, PLDIL;
+async function gunzipF32(b64) { const b = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  return new Float32Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
+async function loadDil() {
+  const L = D.dil; DILK = []; const ws = [], w0s = [];
+  for (const name of Object.keys(L.learned)) {
+    const pj = D.projs.findIndex(p => p.name === name); if (pj < 0) continue;
+    for (let k = 0; k < S; k++) if (PROJ[k] === pj) DILK.push(k);
+    ws.push(await gunzipF32(L.learned[name])); w0s.push(await gunzipF32(L.unlearned[name])); }
+  const cat = xs => { const o = new Float32Array(xs.reduce((a, x) => a + x.length, 0)); let i = 0; for (const x of xs) { o.set(x, i); i += x.length; } return o; };
+  DILW = cat(ws); DILW0 = cat(w0s);
+  if (DILW.length !== DILK.length) throw new Error("dil ağırlıkları uymuyor");
+  for (let j = 0; j < DILK.length; j++) { W[DILK[j]] = DILW[j]; W0all[DILK[j]] = DILW[j]; }
+}
+// a baby that has heard nothing: only the language synapses start over
+function dilFresh() { for (let j = 0; j < DILK.length; j++) { const k = DILK[j]; W[k] = DILW0[j]; W0all[k] = DILW0[j]; }
+  if (W0adult) for (let j = 0; j < DILK.length; j++) W0adult[DILK[j]] = DILW0[j];
+  for (let j = 0; j < PL.length; j++) if (PLDIL[j]) PLW0[j] = W[PL[j]]; }
 function setup() {
   V = new Float64Array(N); U = new Float64Array(N); A = new Float64Array(N); B = new Float64Array(N);
   C = new Float64Array(N); Dd = new Float64Array(N); BIAS = new Float64Array(N); NOISE = new Float64Array(N);
@@ -129,6 +153,8 @@ function setup() {
     PLWMAX[j] = p.wmax; PLSOFT[j] = p.soft ? 1 : 0; PLPRE[j] = p.rule === "pre" ? 1 : (p.rule === "coinc" ? 2 : 0); PLDEC[j] = Math.exp(-D.every / p.tau_e);
     PLMOD[j] = Math.max(0, modNames.indexOf(p.mod)); PLCATH[j] = p.cath || 0; PLRELAX[j] = p.relax ? D.every / p.relax : 0; PLW0[j] = W[k];
     PLPOST[j] = POST[k]; PLPREIDX[j] = preOf[k]; }
+  const dilPj = new Set(D.dil ? Object.keys(D.dil.learned).map(n => D.projs.findIndex(p => p.name === n)) : []);
+  PLDIL = new Uint8Array(L); for (let j = 0; j < L; j++) PLDIL[j] = dilPj.has(PROJ[PL[j]]) ? 1 : 0;
   PLPREPTR = new Int32Array(N + 1); for (let j = 0; j < L; j++) PLPREPTR[PLPREIDX[j] + 1]++;
   for (let i = 0; i < N; i++) PLPREPTR[i + 1] += PLPREPTR[i];
   PLBYPOST = Int32Array.from([...Array(L).keys()].sort((x, y) => PLPOST[x] - PLPOST[y] || x - y));
@@ -225,7 +251,7 @@ function step() {
     const ev = D.every;
     for (let j = 0, L = PL.length; j < L; j++) { const mod = PLHEBB[j] ? 1 : sig[PLMOD[j]];
       // no learning signal and no drift back: only the eligibility fades
-      if (mod === 0 && PLRELAX[j] === 0) { ELIG[j] *= PLDEC[j]; continue; }
+      if ((mod === 0 && PLRELAX[j] === 0) || (PLDIL[j] && !learnOn)) { ELIG[j] *= PLDEC[j]; continue; }
       const k = PL[j];
       let dw = PLLR[j] * mod * ELIG[j] * ev;
       if (PLSOFT[j]) dw *= dw > 0 ? (PLWMAX[j] - W[k]) / PLWMAX[j] : W[k] / PLWMAX[j];
@@ -250,7 +276,78 @@ const task = {
   bandit: { phase: "iti", left: 400, probs: [0.8, 0.2], counts: [0, 0], choice: -1, win: false, hist: [], swapEvery: 0 },
   fear: { phase: "iti", left: 1500, pair: true, cea: 0, n: 0, log: [] },
   free: { stim: -1, left: 0, rew: 0, shk: 0, stop: 0 },
+  konus: { queue: [], cur: null, ts: 0, p1: " ", p2: " ", acc: null, utt: [], log: [], heard: null,
+           learn: true, babble: 0, gap: 0, lang: "tr", si: 0, fresh: false, last: "", wasBabble: false,
+           on: { n: 0, ca3: 0, pfc: 0, stg: 0 }, off: { n: 0, ca3: 0, pfc: 0, stg: 0 } },
 };
+const EARS = [new Map(), new Map(), new Map()];
+function earCode(str, salt, n, k) {
+  const m = EARS[salt], key = n + ":" + str; if (m.has(key)) return m.get(key);
+  let h = (2166136261 ^ Number((BigInt(salt) * 2654435761n) & 0xFFFFFFFFn)) >>> 0;
+  for (const b of new TextEncoder().encode(str)) { h = (h ^ b) >>> 0; h = Math.imul(h, 16777619) >>> 0; }
+  let x = h || 1; const got = [];
+  while (got.length < k) { x = (x ^ (x << 13)) >>> 0; x = (x ^ (x >>> 17)) >>> 0; x = (x ^ (x << 5)) >>> 0; const i = x % n; if (!got.includes(i)) got.push(i); }
+  got.sort((a, b) => a - b); m.set(key, got); return got;
+}
+const norm = txt => [...txt.toLowerCase()].filter(ch => /\p{L}/u.test(ch)).join("");
+function konusHeard() { const s = task.konus; if (!s.heard) s.heard = s.fresh ? [] : [...D.dil.heard]; return s.heard; }
+const SYM_MS = 30;
+function konusStep() {
+  const s = task.konus, L = D.dil, q = L.q;
+  if (!s.cur) {
+    if (s.gap > 0) { s.gap--; return; }
+    if (!s.queue.length) return;
+    const ch = s.queue.shift(), A1 = pop[L.a], ST = pop[L.s];
+    const ca = earCode(ch, 0, q.n_a, q.k).map(i => A1.offset + i);
+    const c2 = earCode(s.p1 + ch, 1, q.n_s, q.k), c3 = earCode(s.p2 + s.p1 + ch, 2, q.n_s, q.k);
+    s.cur = { ch, ca, cs: [...c2.map(i => [ST.offset + i, q.drive_s * L.gain_s[i]]), ...c3.map(i => [ST.offset + i, q.drive_s * q.tri_g * L.gain_s[i]])] };
+    s.ts = 0; s.acc = new Float64Array(q.n_a);
+    const hd = konusHeard(); if (!hd.includes(ch)) hd.push(ch);
+  }
+  const c = s.cur;
+  if (s.ts < q.onset_ms) for (const i of c.ca) EXT[i] += q.drive;
+  if (s.ts >= q.s_from) for (const [i, g] of c.cs) EXT[i] += g;
+}
+function konusAfter() {
+  const s = task.konus, L = D.dil, q = L.q, c = s.cur;
+  // how the rest of the brain answers: hippocampus and prefrontal cortex
+  // while sounds play, against the silence between sentences
+  const b = c ? s.on : s.off; b.n++; b.ca3 += count("HPC_CA3") / pop.HPC_CA3.n * 1000; b.pfc += count("PFC") / pop.PFC.n * 1000; b.stg += count(L.s) / pop[L.s].n * 1000;
+  if (!c) return;
+  if (s.ts >= SYM_MS - 10) { const o = pop[L.a].offset; for (let j = 0; j < q.n_a; j++) s.acc[j] += V[o + j]; }
+  if (++s.ts < SYM_MS) return;
+  // how strongly each known sound is expected next
+  const sc = {}; for (const h of konusHeard()) { let v = 0; for (const i of earCode(h, 0, q.n_a, q.k)) v += s.acc[i]; sc[h] = v / (q.k * 10); }
+  if (s.utt.length) { const prev = s.utt[s.utt.length - 1]; const o = Object.keys(prev.sc).filter(h => h !== c.ch);
+    prev.pred = (prev.sc[c.ch] ?? 0) - (o.length ? o.reduce((a, h) => a + prev.sc[h], 0) / o.length : 0); }
+  s.utt.push({ ch: c.ch, sc, pred: null });
+  s.p2 = s.p1; s.p1 = c.ch; s.cur = null;
+  if (s.babble > 0) { s.babble--; const top = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const e = top.map(([, v]) => Math.exp(v / 1.5)), z = e.reduce((a, b) => a + b, 0); let r = rnd() * z, k = 0; while (k < top.length - 1 && (r -= e[k]) > 0) k++;
+    if (top.length) s.queue.push(top[k][0]); }
+  if (!s.queue.length) endUtterance();
+  renderKonus();
+}
+function endUtterance() {
+  const s = task.konus, u = s.utt; if (!u.length) return;
+  const pr = u.slice(0, -1).map(x => x.pred ?? 0); let out = "";
+  for (let j = 0; j < u.length; j++) { out += u[j].ch;
+    if (j < pr.length && pr[j] < (j > 0 ? pr[j - 1] : Infinity) && pr[j] < (j + 1 < pr.length ? pr[j + 1] : Infinity)) out += "·"; }
+  s.log.unshift({ seg: out, truth: s.last, babble: s.wasBabble }); s.log = s.log.slice(0, 8);
+  s.utt = []; s.p1 = s.p2 = " "; s.gap = 300; s.wasBabble = false; if (mode === "konus") renderTask();
+}
+function konusSay(text) {
+  const s = task.konus, t2 = norm(text); if (!t2) return;
+  s.last = text.trim().toLowerCase(); s.queue.push(...t2); s.babble = 0; s.wasBabble = false;
+}
+function renderKonus() {
+  const el = $("kpred"); if (!el) return; const s = task.konus, u = s.utt;
+  const r = (b, k) => b.n ? (b[k] / b.n).toFixed(1) : "-";
+  const resp = `Duyarken: üst temporal girus ${r(s.on, "stg")} Hz, hipokampus (CA3) ${r(s.on, "ca3")} Hz, prefrontal ${r(s.on, "pfc")} Hz · sessizlikte: ${r(s.off, "stg")}, ${r(s.off, "ca3")}, ${r(s.off, "pfc")} Hz`;
+  if (!u.length) { el.innerHTML = resp; return; }
+  const top = Object.entries(u[u.length - 1].sc).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h]) => h);
+  el.innerHTML = `duyduğu: <b>${u.map(x => x.ch).join("")}</b> · beklediği sonraki ses: <b>${top.join(", ")}</b><br>${resp}`;
+}
 function taskStep() {
   if (mode === "bandit") {
     const s = task.bandit;
@@ -267,6 +364,8 @@ function taskStep() {
     if (s.left > 0) { s.left--; if (s.stim >= 0) stimulus(s.stim); }
     if (s.rew > 0) { s.rew--; reward(1); } if (s.shk > 0) { s.shk--; shock(10); } if (s.stop > 0) { s.stop--; drive("MGN", 6); }
   }
+  // the language network keeps hearing what was said, whichever tab is open
+  if (D.dil) konusStep();
 }
 function taskAfter() {
   if (mode === "bandit") {
@@ -284,6 +383,7 @@ function taskAfter() {
     else if (s.phase === "tone") { if (s.left > 100) { s.cea += count("CeA") / pop.CeA.n * 1000; s.n++; }
       if (--s.left <= 0) { s.log.push({ pair: s.pair, cea: s.cea / Math.max(s.n, 1) }); s.phase = "iti"; s.left = 1500; renderTask(); } }
   }
+  if (D.dil) konusAfter();
 }
 // ---------------------------------------------------------------- ui
 const $ = id => document.getElementById(id);
@@ -309,6 +409,24 @@ function renderTask() {
       <div>Son sesler (amigdala Hz): ${s.log.slice(-12).map(x => `<b style="color:${x.pair ? "var(--hot)" : "var(--fg)"}">${x.cea.toFixed(1)}</b>`).join(" · ") || "-"}</div>
       <div class="muted">Kırmızı: şoklu deneme. Söndürme (sesin zamanla korkutmaması) henüz bu iskelette yok.</div>`;
     $("fp").onclick = () => { s.pair = true; renderTask(); }; $("fa").onclick = () => { s.pair = false; renderTask(); };
+  } else if (mode === "konus") {
+    const s = task.konus, L = { tr: "Türkçe", en: "İngilizce", yapay: "Yapay dil" };
+    el.innerHTML = `<div class="big">Konuş: dil öğrenen beyin</div>
+      <div class="muted">Yazdığın her harf beynin işitsel korteksine bir ses olarak çalınır (boşluklar silinir, sözcükleri beyin kendisi bulmalı). Dil ağı aynı beynin parçası: hangi sesin hangisini izlediğini sinaps değişimiyle öğrenir, bir sonraki sesi en az beklediği yerlere sözcük sınırı (·) koyar, üst temporal girustan hipokampusa ve prefrontal kortekse sinyal gönderir. Hiçbir dile özel kural, alfabe ya da sözlük yok. ${s.fresh ? "Dil ağı şu an hiçbir şey duymamış bir bebek." : `Dil ağı şu an Türkçe, İngilizce ve yapay dilden ${D.dil.trained} dinlemiş durumda.`}</div>
+      <div class="row" style="margin-top:6px"><input id="ktext" placeholder="bir şey yaz…" style="flex:1;min-width:60%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)"><button id="ksay" class="act">Söyle</button></div>
+      <div class="row" style="margin-top:6px"><button id="klisten">Örnek dinlet</button><select id="klang">${Object.entries(L).map(([k, v]) => `<option value="${k}" ${k === s.lang ? "selected" : ""}>${v}</option>`).join("")}</select>
+        <button id="kbab">Mırıldansın</button><button id="klearn">${s.learn ? "Öğrenme: açık" : "Öğrenme: kapalı"}</button><button id="kfresh">Hiç duymamış bebek</button></div>
+      <div class="muted" style="margin-top:6px" id="kpred">-</div>
+      <div style="margin-top:6px">${s.log.map(x => `<div><span style="font-family:monospace;font-size:16px">${x.seg}</span>${x.babble ? ' <span class="muted">(mırıldandı)</span>' : (x.truth ? ` <span class="muted">← ${x.truth}</span>` : "")}</div>`).join("") || '<span class="muted">Henüz bir şey duymadı.</span>'}</div>
+      <div class="muted" style="margin-top:6px">Dürüst not: beyin henüz anlamıyor ve gerçek ses duymuyor; harfler sesin yerine geçiyor. Bu aşamada (D1) yalnızca ses dizilerinin istatistiğini öğreniyor. Hipokampus ve prefrontal korteks sesi alıyor ama sözcüğü bir anlama ya da nesneye bağlamıyor; bu sonraki aşama (docs/DIL.md). "Hiç duymamış bebek" yalnız dil sinapslarını sıfırlar; beynin geri kalanının öğrendikleri kalır.</div>`;
+    const say = () => { konusSay($("ktext").value); $("ktext").value = ""; };
+    $("ksay").onclick = say; $("ktext").onkeydown = e => { if (e.key === "Enter") say(); };
+    $("klang").onchange = e => { s.lang = e.target.value; s.si = 0; };
+    $("klisten").onclick = () => { const xs = D.dil.samples[s.lang]; konusSay(xs[s.si++ % xs.length]); };
+    $("kbab").onclick = () => { const h = konusHeard(); if (!h.length) return; s.last = ""; s.queue.push(h[Math.floor(rnd() * h.length)]); s.babble = 14; s.wasBabble = true; };
+    $("klearn").onclick = () => { s.learn = !s.learn; learnOn = s.learn; renderTask(); };
+    $("kfresh").onclick = () => { dilFresh(); s.fresh = true; s.heard = []; s.log = []; s.utt = []; s.queue = []; s.cur = null; renderTask(); };
+    renderKonus();
   } else {
     const s = task.free;
     el.innerHTML = `<div class="big">Serbest</div><div class="muted">Beyne kendin bir şey ver ve ağın nasıl yanıt verdiğini izle.</div>
@@ -374,7 +492,8 @@ async function main() {
   $("lesion").onchange = e => { LES.fill(0); const r = e.target.value; if (r) for (const p of D.pops) if (p.region.split(" (")[0] === r) LES.fill(1, p.offset, p.offset + p.n); };
   const TAM = { N: D.N, S: D.S, pops: D.pops, projs: D.projs, mods: D.mods, blob: D.blob, ayarlar: D.ayarlar };
   $("boyut").onchange = async e => { running = false; $("loading").style.display = ""; $("app").style.display = "none";
-    Object.assign(D, e.target.value === "hafif" ? D.hafif : TAM); DEL0 = null;
+    Object.assign(D, e.target.value === "hafif" ? D.hafif : TAM); DEL0 = null; W0adult = null;
+    Object.assign(task.konus, { fresh: false, heard: null, utt: [], queue: [], cur: null });
     await unpack(); setup(); setupRaster(); $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR");
     AY = D.ayarlar || []; mains = AY.filter(a => !a.ad.includes("düşük östradiol")); pick();
     rasterPts = []; $("loading").style.display = "none"; $("app").style.display = ""; running = true; $("play").textContent = "Durdur"; };
@@ -397,6 +516,7 @@ async function main() {
   $("play").onclick = () => { running = !running; $("play").textContent = running ? "Durdur" : "Devam"; };
   $("speed").onchange = e => speed = +e.target.value;
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on")); b.classList.add("on"); mode = b.dataset.m; renderTask(); });
+  if (!D.dil) $("konustab").style.display = "none";
   renderTask(); $("loading").style.display = "none"; $("app").style.display = "";
   for (let i = 0; i < 300; i++) step();
   requestAnimationFrame(frame);

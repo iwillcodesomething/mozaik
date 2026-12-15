@@ -42,3 +42,19 @@ def test_hearing_in_the_brain_reaches_hippocampus_and_pfc():
     a, s, _ = net.dil_names
     assert any(p.pre is net.pops[s] and p.post is net.pops["HPC_CA3"] for p in net.projs)
     assert any(p.pre is net.pops[s] and p.post is net.pops["PFC"] for p in net.projs)
+
+
+def test_twin_holds_the_brains_language_synapses():
+    """The live page lets a twin of the language network listen to the
+    corpora and copies what it learned into the whole brain: the twin must
+    draw the very same synapses and ear gains, at every brain scale."""
+    tw = dil.twin(0)
+    for scale in (1, 3):
+        net = S.build_skeleton(seed=0, scale=scale).net
+        assert np.array_equal(tw.gain_s, net.gain_s)
+        tw.sw[:] = np.arange(len(tw.sw)) * 1e-6
+        names = dil.copy_learned(tw, net)
+        assert names == ["DIL_STG->DIL_A1"]
+        a = next(p for p in tw.projs if p.name == names[0])
+        b = next(p for p in net.projs if p.name == names[0])
+        assert np.array_equal(net.sw[b.idx], tw.sw[a.idx])
