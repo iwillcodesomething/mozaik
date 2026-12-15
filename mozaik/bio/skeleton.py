@@ -154,6 +154,9 @@ REL_RMTG_W = 0.05      # RMTg -| rahatlama: şokun GABA patlaması hücreleri su
 REL_DA_W = 0.03        # rahatlama -> dopamin hücreleri
 REL_LHB_W = 0.0        # LHb -> rahatlama; kapı olarak denendi, işe yaramadı (KARARLAR #113)
 REL_TONIC_HZ = 1.0     # "rahatlama" modülatörünün karşılaştırma tabanı
+REL_DEADZONE = 3.0     # ölü bölge: koşullanmadaki 1 Hz sızıntı sinyal saymasın (KARARLAR #114)
+EXTN_REL_MOD = False   # ses -> sönme hücresi bağı dopamin yerine rahatlamayı okusun
+EXTN_PER_CUE = False   # her ipucu için ayrı sönme hücresi kümesi (Herry 2008 seçiciliği)
 EXT_REL_MOD = False    # ses -> IL öğrenmesi dopamin yerine rahatlama hücrelerini okusun
 EXT_REL_LR = 2e-4      # o bağın öğrenme hızı
 # Extinction neurons in the basolateral amygdala (KARARLAR #108). Herry 2008
@@ -313,7 +316,12 @@ def _default_table(s=1.0):
         t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
         t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
         if EXT_NEURONS:
-            t["BLA_ext"] = ("Amigdala (bazolateral, sönme hücreleri)", n(EXTN_N), "RS", EXTN_BIAS, 3.0)
+            if EXTN_PER_CUE:
+                for _k in range(N_STIM):
+                    t[f"BLA_ext_{_k}"] = (f"Amigdala (bazolateral, {_k}. ipucunun sönme hücreleri)",
+                                          n(EXTN_N), "RS", EXTN_BIAS, 3.0)
+            else:
+                t["BLA_ext"] = ("Amigdala (bazolateral, sönme hücreleri)", n(EXTN_N), "RS", EXTN_BIAS, 3.0)
     if EMP_ON:
         t["TH_noc"] = ("Talamus (ağrı yolu, VPL / VMpo / MD)", n(30), "TC", -2.0, 2.0)
         t["S1"] = ("Birincil somatosensoriyel korteks", n(60), "RS", 1.2, 3.0)
@@ -735,16 +743,18 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                         "(Milad & Quirk 2002; Burgos-Robles 2007)")
         if EXT_NEURONS:
             for k in range(N_STIM):
-                C(f"CTX_sens_{k}", "BLA_ext", p=0.15, w=EXTN_W0, delay=6, plastic="d1",
-                  elig_rule="pre", modulator="da",
+                _ext = f"BLA_ext_{k}" if EXTN_PER_CUE else "BLA_ext"
+                C(f"CTX_sens_{k}", _ext, p=0.15, w=EXTN_W0, delay=6, plastic="d1",
+                  elig_rule="pre", modulator=("rahatlama" if EXTN_REL_MOD else "da"),
                   lr=EXTN_LR, w_max=EXTN_WMAX,
                   soft_bounds=True, tau_elig=EXTN_TAU_ELIG, relax_tau=EXT_RELAX,
                   reference="ses -> sönme hücreleri; şok gelmeyince gelen rahatlama "
                             "dopaminiyle güçlenir (Herry 2008; Salinas-Hernández 2018)")
-            C("IL", "BLA_ext", p=0.3, w=EXTN_IL_W, delay=4,
-              reference="infralimbik korteks -> sönme hücreleri (Senn 2014; Herry 2008)")
-            C("BLA_ext", "ITC", p=0.3, w=EXTN_ITC_W, delay=3,
-              reference="sönme hücreleri -> ITC (Herry 2008; Amano 2010)")
+            for _ext in ([f"BLA_ext_{k}" for k in range(N_STIM)] if EXTN_PER_CUE else ["BLA_ext"]):
+                C("IL", _ext, p=0.3, w=EXTN_IL_W, delay=4,
+                  reference="infralimbik korteks -> sönme hücreleri (Senn 2014; Herry 2008)")
+                C(_ext, "ITC", p=0.3, w=EXTN_ITC_W, delay=3,
+                  reference="sönme hücreleri -> ITC (Herry 2008; Amano 2010)")
         C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
@@ -784,7 +794,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                                 cap=DA_CAP, dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
         _mv.offset = EXT_VETO_DRIVE
     if REL_ON:
-        net.add_modulator("rahatlama", "Rahatlama", REL_TONIC_HZ, deadzone=DA_DEADZONE,
+        net.add_modulator("rahatlama", "Rahatlama", REL_TONIC_HZ, deadzone=REL_DEADZONE,
                           cap=DA_CAP, tau_level=DA_TAU_LEVEL)
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
