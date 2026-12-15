@@ -219,6 +219,64 @@ def stop_trial(sk: Skeleton, ssd=None, stim=0, strength=6.0, theta=None, iti_ms=
     return None
 
 
+FRUST_VIGOR_MS = 300   # window over which the vigour of a response is accumulated
+
+
+def _go_with_vigour(sk: Skeleton, stim=0, strength=6.0, theta=None, iti_ms=700,
+                    vigour_ms=FRUST_VIGOR_MS):
+    """A go trial of the stop task that also reports how much motor cortex
+    activity the first ``vigour_ms`` of the trial collected. Kept separate from
+    ``stop_trial`` so the stop-signal findings are measured by the same code as
+    before."""
+    theta = RESP_THETA if theta is None else theta
+    for _ in range(iti_ms):
+        sk.step()
+    sk.start_cue(stim)
+    acc = np.zeros(N_ACT)
+    sizes = np.array([sk.pop(f"M1_{a}").n for a in range(N_ACT)], float)
+    vigour = 0.0
+    for t in range(GO_MAX_MS):
+        sk.stimulus(stim, strength)
+        sk.step()
+        acc += np.array([sk.pop(f"M1_{a}").spikes.sum() for a in range(N_ACT)]) / sizes
+        if t < vigour_ms:
+            vigour = float(acc.max())
+        if acc.max() >= theta:
+            return t + 1 + MOTOR_DELAY_MS, vigour
+    return None, vigour
+
+
+def frustration_task(sk: Skeleton, n_trials=60, p_reward=0.75, stim=0, reward=1.0, rng=None):
+    """Amsel 1958: a response made right after an expected reward fails to
+    arrive is more vigorous than one made after a reward. Every trial is the
+    same go trial, then an outcome window where the reward comes with
+    probability ``p_reward``; nothing about the trial says which it will be, so
+    only the previous outcome can change the response."""
+    rng = np.random.default_rng(0) if rng is None else rng
+    rts, vig, got = [], [], []
+    for _ in range(n_trials):
+        t, v = _go_with_vigour(sk, stim=stim)
+        r = bool(rng.random() < p_reward)
+        for _ in range(OUTCOME_MS):
+            if r:
+                sk.reward(reward)
+            sk.step()
+        for _ in range(AFTER_MS):
+            sk.step()
+        rts.append(np.nan if t is None else float(t))
+        vig.append(v)
+        got.append(r)
+    rts, g = np.array(rts, float), np.array(got)
+    after_r = [i for i in range(1, n_trials) if g[i - 1]]
+    after_o = [i for i in range(1, n_trials) if not g[i - 1]]
+    mean = lambda xs: float(np.nanmean(xs)) if len(xs) else float("nan")
+    return {
+        "rt_rew": mean(rts[after_r]), "rt_omit": mean(rts[after_o]),
+        "vig_rew": mean([vig[i] for i in after_r]), "vig_omit": mean([vig[i] for i in after_o]),
+        "n_omit": len(after_o), "n_no_resp": int(np.isnan(rts).sum()),
+    }
+
+
 EMP_REGIONS = ("S1", "AI", "ACC")
 
 HARM_FACE_MS = 300   # how long the partner's pained face is shown after a choice

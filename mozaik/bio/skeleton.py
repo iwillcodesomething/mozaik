@@ -613,11 +613,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
               name=f"HPC_time_{k}_gec->IL",
               reference="şokun beklediği andaki zaman hücreleri -> IL; şok gelmezse "
                         "güçlenir, gelirse dopamin çöküşü iptal eder (Milad & Quirk 2002)")
-            if REL_ON:
-                C(f"HPC_time_{k}", "Rahatlama", p=0.3, w=REL_TIME_W, delay=4,
-                  pre_sel=np.concatenate([masks[b] for b in range(*EXT_VETO_BINS)]),
-                  name=f"HPC_time_{k}_gec->Rahatlama",
-                  reference="şokun beklendiği andaki zaman hücreleri -> rahatlama hücreleri")
+        if REL_ON:
+            C(f"HPC_time_{k}", "Rahatlama", p=0.3, w=REL_TIME_W, delay=4,
+              pre_sel=np.concatenate([masks[b] for b in range(*EXT_VETO_BINS)]),
+              name=f"HPC_time_{k}_gec->Rahatlama",
+              reference="şokun beklendiği andaki zaman hücreleri -> rahatlama hücreleri")
         C(f"HPC_time_{k}", "VTA_GABA", p=0.15, w=EXP_W0, delay=EXP_DELAY, plastic="d1", lr=lr_expect,
           w_max=EXP_WMAX, elig_rule=EXP_RULE, tau_elig=EXP_TAU_ELIG, soft_bounds=True,
           reference="ödül beklentisi: VTA GABA hücreleri beklenen ödül anında ateşleyip dopamin "
