@@ -61,6 +61,7 @@ TUNED = (
 # They are checked by running mozaik.bio.bulgular with --ayri-grup (seeds
 # shifted by TEST_OFFSET), never used while tuning.
 BIO_TUNED = (
+    Tuned("CHAN_NOISE", "3 (0, 3, 6 denendi; KARARLAR #104)", "bio/skeleton (eylem kanalı başına ortak yavaş girdi)", ("V1-09", "V1-13"), "bio"),
     Tuned("LH_DA_W", "0,15", "bio/skeleton (LH -> VTA_DA)", ("V1-01", "V1-02"), "bio"),
     Tuned("EXP_LR, EXP_W0, EXP_WMAX", "2e-5; 0,004; 0,3 (0,2 idi; KARARLAR #98)", "bio/skeleton (HPC zaman -> VTA_GABA ve EP_hb)",
           ("V1-02", "V1-03", "V1-04"), "bio"),
