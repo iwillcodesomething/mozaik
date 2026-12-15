@@ -87,6 +87,9 @@ BIO_TUNED = (
     Tuned("CHAN_HOMEO, CHAN_HOMEO_MS, CHAN_HOMEO_GAIN", "3 tur; 1500 ms; 0,35",
           "bio/skeleton (eylem kanallarının homeostatik dengesi; KARARLAR #106)",
           ("V1-09", "V1-10", "V1-12", "V1-13", "V1-20"), "bio"),
+    Tuned("EMP_LHB_W (vicdan bağı), EMP_LHB_SHIFT_PER_W", "0,06; -20",
+          "bio/skeleton (ön singulat -> lateral habenula; KARARLAR #107)",
+          ("E3-01", "E3-02", "E3-03"), "bio"),
 )
 
 

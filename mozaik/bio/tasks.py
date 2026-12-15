@@ -218,6 +218,49 @@ def stop_trial(sk: Skeleton, ssd=None, stim=0, strength=6.0, theta=None, iti_ms=
 
 EMP_REGIONS = ("S1", "AI", "ACC")
 
+HARM_FACE_MS = 300   # how long the partner's pained face is shown after a choice
+
+
+def harm_task(sk: Skeleton, n_trials=100, p_reward=0.8, stim=0, n_pair=20,
+              pain=6.0, face_ms=HARM_FACE_MS, rng=None):
+    """Harm aversion (Hernandez-Lallement 2020; Church 1959): two levers with
+    the same reward probability, but lever 0 also shows a partner's pained
+    face. First ``n_pair`` pairings of own pain with that face teach the brain
+    what it means (a rat that has felt the shock itself avoids the harm lever;
+    one that has not, does not). Returns the share of harm-lever choices early
+    and late, and the lateral habenula's firing while the face is shown, on
+    harm trials and on safe trials."""
+    rng = rng if rng is not None else np.random.default_rng(sk.net.rng.integers(1 << 31))
+    for _ in range(n_pair):
+        empathy_trial(sk, pain=pain, face=0)
+        empathy_trial(sk, face=1)
+    ch, hb = [], []
+    for _t in range(n_trials):
+        for _ in range(ITI_MS):
+            sk.step()
+        sk.start_cue(stim)
+        c, _counts = choose(sk, stim, rng=rng)
+        act(sk, stim, c)
+        r = rng.random() < p_reward
+        lhb = 0.0
+        for k in range(OUTCOME_MS + AFTER_MS):
+            if r and k < OUTCOME_MS:
+                sk.reward(1.0)
+            if c == 0 and k < face_ms:
+                sk.see_face(0)
+            sk.step()
+            if k < face_ms:
+                lhb += sk.pop("LHb").spikes.mean() * 1000 / face_ms
+        ch.append(c)
+        hb.append(lhb)
+    a, h = np.array(ch), np.array(hb)
+    harm = a == 0
+    return {"first20": float(np.mean(harm[:20])), "last20": float(np.mean(harm[-20:])),
+            "all": float(np.mean(harm)),
+            "lhb_harm": float(h[harm].mean()) if harm.any() else float("nan"),
+            "lhb_safe": float(h[~harm].mean()) if (~harm).any() else float("nan")}
+
+
 
 def empathy_trial(sk: Skeleton, pain=0.0, face=None, face_strength=6.0, iti_ms=1000, dur_ms=1000):
     """Empathy for pain (Singer et al. 2004): own pain (``pain`` drives the

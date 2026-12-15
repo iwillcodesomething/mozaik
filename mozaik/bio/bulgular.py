@@ -267,6 +267,7 @@ def fear_rows(subs, n_ext=30):
 
 
 EMP_LOW = 0.2   # trait value of the "callous" brain in E2-03 (EMPATI slider, KARARLAR #105)
+VICDAN_W = 0.06   # ACC -> lateral habenula weight with the conscience link on (KARARLAR #107)
 
 
 def _emp_test(sk, n=3):
@@ -300,6 +301,53 @@ def empathy_subject(seed, n_pair=20, evre="yetiskin", cinsiyet=None):
     _emp_learn(lo, n_pair)
     o["low"] = _emp_test(lo)
     return o
+
+
+def conscience_subject(seed, n_trials=100, n_pair=20, evre="yetiskin", cinsiyet=None):
+    """E3 (Hernandez-Lallement 2020; Church 1959). The same subject twice: with
+    the conscience link (anterior cingulate -> lateral habenula) on and off."""
+    on = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet, vicdan=VICDAN_W))
+    off = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet, vicdan=0.0))
+    return {"on": T.harm_task(on, n_trials=n_trials, n_pair=n_pair),
+            "off": T.harm_task(off, n_trials=n_trials, n_pair=n_pair)}
+
+
+def _vic_q(subs):
+    """Per-subject key quantities of E3."""
+    return {
+        "harm_on": [d["on"]["last20"] for d in subs],
+        "harm_shift": [d["on"]["last20"] - d["off"]["last20"] for d in subs],
+        "lhb_sel": [d["on"]["lhb_harm"] - d["on"]["lhb_safe"] for d in subs],
+    }
+
+
+def conscience_rows(subs):
+    q = {k: float(np.nanmean(v)) for k, v in _vic_q(subs).items()}
+    on = float(np.mean([d["on"]["last20"] for d in subs]))
+    off = float(np.mean([d["off"]["last20"] for d in subs]))
+    on0 = float(np.mean([d["on"]["first20"] for d in subs]))
+    sel = q["lhb_sel"]
+    rows = [dict(id="E3-01", ad="Ortağa zarar veren kolu seçmekten kaçınma: iki kol aynı ödülü verirken, "
+                                "birinin ortağa acı verdiğini gören hayvan o kolu daha az seçer "
+                                "(Hernandez-Lallement 2020; Church 1959)",
+                 sonuc=f"zarar veren kolun payı: ilk 20 denemede %{int(round(100 * on0))}, "
+                       f"son 20 denemede %{int(round(100 * on))}",
+                 olcut="son 20 denemede zarar veren kolun payı yarının altına iner",
+                 durum=GECTI if on < 0.5 else (KISMEN if on < on0 else KALDI))]
+    rows.append(dict(id="E3-02", ad="Kaçınmayı yapan şey görülen acının ceza sinyaline dönüşmesidir: bağ kapalıyken "
+                                    "aynı beyin kaçınmaz (Hernandez-Lallement 2020'de ortağı görmeyen denetim grubu)",
+                     sonuc=f"son 20 denemede zarar veren kolun payı: bağ açıkken %{int(round(100 * on))}, "
+                           f"kapalıyken %{int(round(100 * off))}",
+                     olcut="bağ açıkken pay, kapalıyken olduğundan düşük",
+                     durum=GECTI if on < off else KALDI))
+    rows.append(dict(id="E3-03", ad="Ceza sinyali ortağın acısına özgüdür: lateral habenula yalnız zarar veren "
+                                    "seçimden sonra ateşlenir (Matsumoto & Hikosaka 2009; Kim & Lee 2012)",
+                     sonuc=f"yüz gösterilirken lateral habenula: zarar denemelerinde "
+                           f"{float(np.mean([d['on']['lhb_harm'] for d in subs])):.0f} Hz, güvenli denemelerde "
+                           f"{float(np.mean([d['on']['lhb_safe'] for d in subs])):.0f} Hz",
+                     olcut="aradaki fark en az 5 Hz",
+                     durum=GECTI if sel > 5 else (KISMEN if sel > 1 else KALDI)))
+    return rows
 
 
 def _emp_q(subs):
@@ -454,6 +502,7 @@ def _measures(by):
     can show how much it varies between simulated subjects (T1)."""
     P, B, F, S = (_collect(by[k]) for k in ("pavlov", "bandit", "fear", "stop"))
     E = _emp_q(by["empati"])
+    V = _vic_q(by["vicdan"])
     sub = lambda a, b: [x - y for x, y in zip(a, b)]
     frac = [(e - a) / (b - a) if b - a > 0 else np.nan for a, b, e in zip(F["pre_p"], F["post_p"], F["ext_p"])]
     return {
@@ -479,6 +528,9 @@ def _measures(by):
         "E2-01": ("insula: ağrılı − nötr yüz (Hz)", E["ai_learn"]),
         "E2-02": ("insula: kendi − başkası (Hz)", E["own_minus_other"]),
         "E2-03": ("duygusuz ayarda öğrenilmiş tepkinin azalan payı", E["low_cut"]),
+        "E3-01": ("zarar kolunun payı, son 20 deneme", V["harm_on"]),
+        "E3-02": ("zarar kolunun payı: bağ açık − kapalı", V["harm_shift"]),
+        "E3-03": ("habenula: zarar − güvenli deneme (Hz)", V["lhb_sel"]),
     }
 
 
@@ -522,6 +574,8 @@ def plan(quick=False, separate=False, n_subj=None):
         ("prob", probability_subject, [(s + off, dict(n_per=20 if quick else 60)) for s in seeds]),
         # last, so the job numbers of the older tasks stay the same
         ("empati", empathy_subject, [(s + off, dict(n_pair=8 if quick else 20)) for s in seeds]),
+        ("vicdan", conscience_subject, [(s + off, dict(n_trials=20 if quick else 100,
+                                                       n_pair=8 if quick else 20)) for s in seeds]),
     ]
 
 
@@ -557,6 +611,7 @@ def aggregate(groups, results, quick=False):
     rows += fear_rows(by["fear"], n_ext=10 if quick else 30)
     rows += stop_rows(by["stop"])
     rows += empathy_rows(by["empati"])
+    rows += conscience_rows(by["vicdan"])
     meas = _measures(by)
     for r in rows:
         if r["id"] in meas:

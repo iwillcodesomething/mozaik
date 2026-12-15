@@ -180,7 +180,7 @@ def _rates_for(s):
     return {**RATE_BIAS, **json.load(open(f))}
 
 
-def _pop_table(s=1.0):
+def _pop_table(s=1.0, vicdan=None):
     """Population table with tonic inputs set by tools/tune_bio_rates.py."""
     t = _default_table(s)
     rb = _rates_for(s)
@@ -190,11 +190,12 @@ def _pop_table(s=1.0):
         out["EP_hb"] = (r, n_, c, rb.get("EP_hb", HB_EP_BIAS), no)
         r, n_, c, b, no = out["LHb"]
         out["LHb"] = (r, n_, c, b + HB_LHB_SHIFT, no)
-    if EMP_ON and EMP_LHB_W > 0:
+    w_vic = EMP_LHB_W if vicdan is None else vicdan
+    if EMP_ON and w_vic > 0:
         # tonic ACC input would raise LHb's resting rate; lower its tonic
         # input so it rests where it did (measured: -6 at 0.3, tohum 0-1)
         r, n_, c, b, no = out["LHb"]
-        out["LHb"] = (r, n_, c, b + EMP_LHB_SHIFT_PER_W * EMP_LHB_W, no)
+        out["LHb"] = (r, n_, c, b + EMP_LHB_SHIFT_PER_W * w_vic, no)
     return out
 
 
@@ -366,13 +367,14 @@ def _balance_channels(sk):
 
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                    lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
-                   evre="yetiskin", cinsiyet=None, tipik=False, empati=None) -> Skeleton:
+                   evre="yetiskin", cinsiyet=None, tipik=False, empati=None,
+                   vicdan=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
         lr_expect = EXP_LR
     net = Network(seed=seed, fan_scale=scale)
-    table = _pop_table(scale)
+    table = _pop_table(scale, vicdan)
     for name, (region, n, cell, bias, noise) in table.items():
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
     ov = overrides or {}
@@ -630,8 +632,9 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                   ca_thresh=EMP_CA_THRESH, tau_elig=30.0,
                   reference="STS -> insula / singulat (Allison 2000; Keysers & Gazzola 2014); başkasının ağrısını "
                             "görmek kendi ağrısıyla birlikte yaşandıkça güçlenir")
-        if EMP_LHB_W > 0:
-            C("ACC", "LHb", p=0.2, w=EMP_LHB_W, delay=4,
+        w_vic = EMP_LHB_W if vicdan is None else vicdan
+        if w_vic > 0:
+            C("ACC", "LHb", p=0.2, w=w_vic, delay=4,
               reference="mPFC / ACC -> lateral habenula (Kim ve Lee 2012; Vertes 2004); zarar görmekten kaçınma "
                         "ACC'ye bağlı (Hernandez-Lallement 2020)")
 

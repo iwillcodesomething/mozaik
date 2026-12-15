@@ -47,7 +47,7 @@ def test_interval_rules_cover_every_bio_finding():
     from mozaik.bio.olcutler import KURALLAR, holds
     ids = {"V1-01", "V1-02", "V1-03", "V1-04", "V1-07", "V1-05", "V1-09", "V1-11", "V1-12",
            "V1-10", "V1-13", "V4-01a", "V4-01b", "V1-20", "V1-21", "V1-22", "V1-23", "E1-01", "E1-02",
-           "E2-01", "E2-02", "E2-03"}
+           "E2-01", "E2-02", "E2-03", "E3-01", "E3-02", "E3-03"}
     assert set(KURALLAR) == ids
     assert holds((">", 0.0), 0.1, 0.5) and not holds((">", 0.0), -0.1, 0.5)
     assert holds(("aralik", 150, 300), 160, 290) and not holds(("aralik", 150, 300), 140, 290)
@@ -100,3 +100,21 @@ def test_own_pain_reaches_insula_and_s1():
     face = T.empathy_trial(sk, face=0, iti_ms=600, dur_ms=500)
     assert own["S1"] > 5 and own["AI"] > 5 and own["ACC"] > 5
     assert face["S1"] < 1 and face["AI"] < own["AI"] / 2   # before any learning
+
+
+def test_conscience_link_only_changes_the_habenula_input():
+    """With the link off the brain is the one measured before E3; with it on,
+    only the lateral habenula's own tonic input moves with it."""
+    from mozaik.bio import skeleton as S
+    homeo, S.CHAN_HOMEO = S.CHAN_HOMEO, 0      # that balancing moves the action channels
+    try:
+        a = S.build_skeleton(seed=1, scale=0.3, vicdan=0.0)
+        b = S.build_skeleton(seed=1, scale=0.3, vicdan=0.06)
+    finally:
+        S.CHAN_HOMEO = homeo
+    moved = [k for k in a.net.pops
+             if abs(float(a.net.bias[a.net.pops[k].sl].mean())
+                    - float(b.net.bias[b.net.pops[k].sl].mean())) > 1e-12]
+    assert moved == ["LHb"], moved
+    links = lambda net: sum(1 for pj in net.projs if pj.pre.name == "ACC" and pj.post.name == "LHb")
+    assert links(a.net) == 0 and links(b.net) == 1
