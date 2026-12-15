@@ -1,6 +1,6 @@
 # Claude for Open Source: draft answers
 
-*Prepared on 15 December 2026 for the application form. The maintainer reviews and submits the form; nothing here has been submitted. Every number below can be checked in this repository; the biological-layer results are from CI run [49545740537](https://github.com/iwillcodesomething/mozaik/actions/runs/49545740537) on commit `618f524` (pull request #24, not yet merged into `main`).*
+*Prepared on 15 December 2026 for the application form. The maintainer reviews and submits the form; nothing here has been submitted. Every number below can be checked in this repository; the biological-layer results are from CI run [49582414141](https://github.com/iwillcodesomething/mozaik/actions/runs/49582414141) on `main` at commit `5ac8a21`.*
 
 ## The project's reach and impact
 

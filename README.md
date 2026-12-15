@@ -124,7 +124,7 @@ docs/             accuracy table, decision log, roadmap, design notes (Turkish)
 
 ### Biological layer: 25 findings, 12 subjects per task
 
-Measured in CI run [49545740537](https://github.com/iwillcodesomething/mozaik/actions/runs/49545740537) on commit `618f524`, the head of the emotion-track branch under review for `main` ([PR #24](https://github.com/iwillcodesomething/mozaik/pull/24)). Until that PR is merged, these results are not yet on `main`. Full tables with every subject's value and interval are attached to that branch's preview release.
+Measured on `main` in CI run [49582414141](https://github.com/iwillcodesomething/mozaik/actions/runs/49582414141) at merge commit `5ac8a21`, which brought the emotion track in through [PR #24](https://github.com/iwillcodesomething/mozaik/pull/24). The same table, finding for finding, was measured earlier on that branch's head `618f524` (run [49545740537](https://github.com/iwillcodesomething/mozaik/actions/runs/49545740537)). Full tables with every subject's value and interval are in the run summary and in the [`onizleme-vicdan` preview release](https://github.com/iwillcodesomething/mozaik/releases/tag/onizleme-vicdan).
 
 | Track | Findings | Tuning group | Held-out group |
 |---|---|---|---|
@@ -243,7 +243,7 @@ Contributions are welcome, especially new findings, independent re-implementatio
 
 ### Contributing to open draft pull requests
 
-Most work in progress lives on draft pull requests, one per experiment, each stacked on the branch it builds on. Every branch in this repository gets a preview release, `onizleme-<branch>`, with its result tables and its own live page. Open drafts whose work is not yet in the emotion-track branch:
+Most work in progress lives on draft pull requests, one per experiment, each stacked on the branch it builds on. Every branch in this repository gets a preview release, `onizleme-<branch>`, with its result tables and its own live page. Open drafts whose work is not yet on `main`:
 
 | PR | Topic | Where help is useful |
 |---|---|---|
