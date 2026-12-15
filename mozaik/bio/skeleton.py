@@ -347,6 +347,18 @@ def _balance_channels(sk):
     rate (KARARLAR #106). Measured with learning off, before the task."""
     net = sk.net
     was, net.plasticity = net.plasticity, False
+    # The rounds advance the network, which would shift every task's starting
+    # point and so move findings that have nothing to do with the action
+    # channels. So the random streams are put back where they were and the
+    # network is reset afterwards; only the tonic inputs keep their new values.
+    arrs = ("v", "u", "g", "buf", "spikes", "ext", "trace", "ca", "rate", "refr",
+            "elig", "_noise_buf", "bias")
+    keep = {k: getattr(net, k).copy() for k in arrs}
+    keep_n = {k: v.bit_generator.state for k, v in net._noise_rng.items()}
+    keep_r = net.rng.bit_generator.state
+    keep_t, keep_i = net.t, net._noise_i
+    keep_h = list(net._pre_hist)
+    keep_m = {k: (m.level, m.level_dip, m.baseline) for k, m in net.modulators.items()}
     for _ in range(CHAN_HOMEO):
         rates = {}
         acc = {f"{nm}_{a}": 0.0 for nm in CHAN_HOMEO_POPS for a in range(N_ACT)}
@@ -362,6 +374,18 @@ def _balance_channels(sk):
                 d = CHAN_HOMEO_GAIN * (target - rates[nm][a])
                 p.bias += d
                 net.bias[p.sl] += d      # the built network reads its own copy
+    shift = net.bias - keep["bias"]          # all that the rounds leave behind
+    for k, v in keep.items():
+        getattr(net, k)[...] = v
+    net.bias += shift
+    for k, st in keep_n.items():
+        net._noise_rng[k].bit_generator.state = st
+    net.rng.bit_generator.state = keep_r
+    net.t, net._noise_i = keep_t, keep_i
+    net._pre_hist = keep_h
+    for k, (lv, ld, bs) in keep_m.items():
+        m = net.modulators[k]
+        m.level, m.level_dip, m.baseline = lv, ld, bs
     net.plasticity = was
 
 
