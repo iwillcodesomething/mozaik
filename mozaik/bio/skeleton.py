@@ -116,6 +116,38 @@ EXT_ELIG = "pre"
 SHOCK_LHB = 3.0   # shock drive to lateral habenula: aversive events pause most dopamine
                   # cells (Ungless 2004; Brischoux 2009); at 0,5 the shock did not dip dopamine at all
 EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (heterosynaptic balance)
+# A tone that warns of a shock should pause dopamine, not raise it
+# (Mirenowicz & Schultz 1996; Matsumoto & Hikosaka 2009). In this model it did
+# the opposite: dopamine stayed 1.5-2 Hz above its tonic level all through the
+# tone, so the tone -> infralimbic synapses that carry extinction grew during
+# conditioning and were near their ceiling before extinction began
+# (KARARLAR #103). The missing piece is the route by which a warning cue
+# reaches the lateral habenula. An earlier try taught that link from dopamine
+# itself and would not settle (KARARLAR #101); here it learns from the shock's
+# own noradrenaline burst, the same teaching signal that already works for the
+# tone -> amygdala fear link.
+FEAR_LHB_ON = True
+FEAR_LHB_W0 = 0.001
+FEAR_LHB_WMAX = 0.08
+FEAR_LHB_LR = 2e-5
+# Extinction neurons in the basolateral amygdala (KARARLAR #108). Herry 2008
+# found two kinds of cell there: "fear neurons", whose tone response grows with
+# conditioning, and "extinction neurons", whose tone response appears only
+# after extinction and which need the infralimbic cortex. The old model had no
+# population whose tone response grows during extinction, so the tone -> IL
+# synapses had to carry all of it and were already near their ceiling when
+# conditioning ended (KARARLAR #103). These cells are quiet at rest, wake with
+# infralimbic input, and learn the tone from the relief burst of dopamine at
+# the moment the shock does not come (Salinas-Hernandez 2018).
+EXT_NEURONS = False
+EXTN_N = 40            # extinction neurons (the fear cells are the 80 in BLA)
+EXTN_BIAS = -1.0       # quiet without infralimbic drive
+EXTN_W0 = 0.003
+EXTN_WMAX = 0.15
+EXTN_LR = 1e-4         # tone -> extinction neurons, three-factor on dopamine
+EXTN_TAU_ELIG = 1500.0 # the tone must still be eligible when the shock fails to come
+EXTN_IL_W = 0.06       # IL -> extinction neurons (Senn 2014)
+EXTN_ITC_W = 0.06      # extinction neurons -> ITC -| CeA (Herry 2008; Amano 2010)
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
@@ -209,6 +241,8 @@ def _default_table(s=1.0):
     if EXT_ON:
         t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
         t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
+        if EXT_NEURONS:
+            t["BLA_ext"] = ("Amigdala (bazolateral, sönme hücreleri)", n(EXTN_N), "RS", EXTN_BIAS, 3.0)
     return t
 
 
@@ -330,6 +364,12 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C(f"TH_sens_{k}", "BLA", p=0.1, w=0.01, delay=4, plastic="d1", modulator="ne",
           lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0,
           reference="talamus -> lateral amigdala, kısa yol (LeDoux 2000; Johansen 2014)")
+        if FEAR_LHB_ON:
+            C(f"CTX_sens_{k}", "LHb", p=0.15, w=FEAR_LHB_W0, delay=6, plastic="d1",
+              modulator="ne", elig_rule="pre", lr=FEAR_LHB_LR, w_max=FEAR_LHB_WMAX,
+              soft_bounds=True, relax_tau=EXT_RELAX,
+              reference="şoku haber veren ses -> lateral habenula; uyarı ipucu dopamini "
+                        "durdurur (Mirenowicz & Schultz 1996; Matsumoto & Hikosaka 2009)")
         C(f"CTX_sens_{k}", "CB_GrC", p=0.03, w=0.04, delay=6,
           reference="korteks -> pons -> yosunsu lif -> granül (Schmahmann 1997)")
         for a in range(N_ACT):
@@ -523,6 +563,17 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
               ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
               reference="ses -> IL; sönme sırasında IL'de ateşlemeyle birlikte güçlenir "
                         "(Milad & Quirk 2002; Burgos-Robles 2007)")
+        if EXT_NEURONS:
+            for k in range(N_STIM):
+                C(f"CTX_sens_{k}", "BLA_ext", p=0.15, w=EXTN_W0, delay=6, plastic="d1",
+                  elig_rule="pre", modulator="da", lr=EXTN_LR, w_max=EXTN_WMAX,
+                  soft_bounds=True, tau_elig=EXTN_TAU_ELIG, relax_tau=EXT_RELAX,
+                  reference="ses -> sönme hücreleri; şok gelmeyince gelen rahatlama "
+                            "dopaminiyle güçlenir (Herry 2008; Salinas-Hernández 2018)")
+            C("IL", "BLA_ext", p=0.3, w=EXTN_IL_W, delay=4,
+              reference="infralimbik korteks -> sönme hücreleri (Senn 2014; Herry 2008)")
+            C("BLA_ext", "ITC", p=0.3, w=EXTN_ITC_W, delay=3,
+              reference="sönme hücreleri -> ITC (Herry 2008; Amano 2010)")
         C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
