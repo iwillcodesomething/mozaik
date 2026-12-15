@@ -80,6 +80,11 @@ BIO_TUNED = (
     Tuned("RESP_THETA", "10 sivri/nöron", "bio/tasks (tepki eşiği)", ("V1-21", "V1-22"), "bio"),
     Tuned("HB_EP_W, HB_LH_EP_W, HB_VS_EP_W, HB_EP_BIAS, HB_LHB_SHIFT", "0,2; 0,15 (GABA-B); 3,2; 20; -4,26",
           "bio/skeleton (değer ve ödül -| EP/GPh -> lateral habenula; KARARLAR #97)", ("E1-01", "E1-02"), "bio"),
+    Tuned("DA_DEADZONE_ACT", "1,5", "bio/skeleton (eylem kanallarının dopamin okuması; KARARLAR #106)",
+          ("V1-09", "V1-10", "V1-12", "V1-13", "V1-20"), "bio"),
+    Tuned("CHAN_HOMEO, CHAN_HOMEO_MS, CHAN_HOMEO_GAIN", "3 tur; 1500 ms; 0,35",
+          "bio/skeleton (eylem kanallarının homeostatik dengesi; KARARLAR #106)",
+          ("V1-09", "V1-10", "V1-12", "V1-13", "V1-20"), "bio"),
 )
 
 

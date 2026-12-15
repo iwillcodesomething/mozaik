@@ -119,6 +119,25 @@ EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (h
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
+# Action learning (actor) vs value learning (critic), KARARLAR #106. The
+# cortico-striatal synapses of the action channels carry D1 receptors of low
+# affinity, so only a large burst drives their potentiation (Dreyer 2010;
+# Frank 2005); the value pathway reads smaller changes. With one dead zone for
+# both, a fully predicted reward still taught the action channels, so whichever
+# channel was chosen first kept growing (KARARLAR #95). 0 = the old behaviour.
+DA_DEADZONE_ACT = 1.5
+# Homeostatic balance of the action channels (KARARLAR #106). Each channel is
+# wired alike but drawn separately, so one can rest much louder than the other
+# (seed 3: M1 15.7 Hz against 5.4 Hz); the choice is the loudest motor channel,
+# so such a brain can never pick the quieter side. Real neurons hold their
+# average rate near a set point by changing their own excitability
+# (Turrigiano 2008); here that is done once, while the brain is built: a few
+# rounds of measuring each channel at rest and moving its cells' tonic input
+# toward the channels' mean rate. 0 rounds = off (the earlier behaviour).
+CHAN_HOMEO = 3
+CHAN_HOMEO_MS = 1500      # ms measured per round
+CHAN_HOMEO_GAIN = 0.35    # tonic-input change per Hz of error
+CHAN_HOMEO_POPS = ("M1", "STR_D1", "STR_D2")
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
 import json
@@ -281,6 +300,29 @@ def _chain_masks(n_per, n_bins):
     return [np.arange(b * n_per, (b + 1) * n_per) for b in range(n_bins)]
 
 
+def _balance_channels(sk):
+    """Move each action channel's tonic input so the channels rest at the same
+    rate (KARARLAR #106). Measured with learning off, before the task."""
+    net = sk.net
+    was, net.plasticity = net.plasticity, False
+    for _ in range(CHAN_HOMEO):
+        rates = {}
+        acc = {f"{nm}_{a}": 0.0 for nm in CHAN_HOMEO_POPS for a in range(N_ACT)}
+        for _t in range(CHAN_HOMEO_MS):
+            net.step()
+            for k in acc:
+                acc[k] += net.pops[k].spikes.mean() * 1000.0 / CHAN_HOMEO_MS
+        for nm in CHAN_HOMEO_POPS:
+            rates[nm] = [acc[f"{nm}_{a}"] for a in range(N_ACT)]
+            target = float(np.mean(rates[nm]))
+            for a in range(N_ACT):
+                p = net.pops[f"{nm}_{a}"]
+                d = CHAN_HOMEO_GAIN * (target - rates[nm][a])
+                p.bias += d
+                net.bias[p.sl] += d      # the built network reads its own copy
+    net.plasticity = was
+
+
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                    lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
                    evre="yetiskin", cinsiyet=None, tipik=False) -> Skeleton:
@@ -335,9 +377,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         for a in range(N_ACT):
             C(f"CTX_sens_{k}", f"STR_D1_{a}", p=0.25, w=STR_CTX_W, delay=4, nmda_ratio=0.3,
               plastic="d1", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG, tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT,
+              modulator="da_eylem" if DA_DEADZONE_ACT > 0 else "da",
               reference="kortikostriatal, D1 MSN; dopaminle STDP (Shen 2008; Reynolds 2001)")
             C(f"CTX_sens_{k}", f"STR_D2_{a}", p=0.25, w=STR_CTX_W, delay=4, nmda_ratio=0.3,
               plastic="d2", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG, tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT,
+              modulator="da_eylem" if DA_DEADZONE_ACT > 0 else "da",
               reference="kortikostriatal, D2 MSN; dopamin LTD/LTP tersi (Shen 2008)")
         C(f"CTX_sens_{k}", "STR_FSI", p=0.1, w=0.03, delay=4,
           reference="korteks -> striatal FSI (Mallet 2005)")
@@ -528,6 +572,10 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
 
     net.finalize()
+    if DA_DEADZONE_ACT > 0:
+        net.add_modulator("da_eylem", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE_ACT,
+                          deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
+                          dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     # only strong locus coeruleus bursts (as after a shock, not the brief
@@ -541,6 +589,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     sk.evre, sk.cinsiyet = evre, cinsiyet
     from .evreler import evre_yasi
     sk.yas = evre_yasi(evre)
+    if CHAN_HOMEO:
+        _balance_channels(sk)
     for name in lesion:
         for pname, p in net.pops.items():
             if pname == name or pname.startswith(name + "_") or p.region == name:
