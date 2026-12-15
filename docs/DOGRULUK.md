@@ -285,3 +285,26 @@ Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum a�
 | V1-21 | Durdurulamayan tepkiler normal tepkilerden hızlı | durdurulamayan 486 ms, normal 527 ms | durdurulamayan tepki süresi < normal tepki süresi | normal − durdurulamayan (ms): 41 [20, 63], n=12; kural (güven aralığının tamamı 0 üstünde): tutuyor | evet | ✅ GEÇTİ |
 | V1-22 | Durdurma süresi (SSRT) yaklaşık 200 ms | SSRT = 154 ms (denekler: 145, 147, 190, 101, 146, 164, 149, 124, 228, 147, 83, 223) | sağlıklı yetişkinlerde ~150-300 ms | SSRT (ms): 154 [126, 182], n=12; kural (güven aralığının tamamı 150–300 içinde): tutmuyor | evet | 🟡 KISMEN |
 | V1-23 | Sağ alt frontal korteks zayıflayınca durdurma yavaşlar | SSRT 154 → 163 ms (sağ IFG → STN yolu yarıya indirilince, aynı beyinde) | rIFG gücü azalınca SSRT en az 20 ms uzar | SSRT artışı (ms): 13 [-32, 58], n=12; kural (güven aralığının tamamı 20 üstünde): tutmuyor | hayır | 🟡 KISMEN |
+
+### Duygu hattı E1-03: hayal kırıklığı (taslak PR #28, 15 Aralık)
+
+Amsel 1958'in bulgusu: beklenen ödül gelmeyince hemen sonraki tepki daha güçlü
+olur. On iki denekli iki gruplu tabloda **iki grupta da kaldı, üstelik ters
+yönde**:
+
+- Ayar grubu: tepki süresi ödülden sonra 922 ms, ödül gelmeyince 930 ms. Fark
+  +9 ms (güven aralığı [-11, +29]); kural en az 20 ms *kısalma* istiyor.
+- Ayrı grup (ayarda hiç kullanılmamış tohumlar): 933 ms ve 946 ms, fark +14 ms
+  ([-8, +35]).
+- Yan ölçü olan ilk 300 ms'deki motor etkinlik de düz: iki grupta -0,03 ve
+  -0,04 sivri/nöron.
+
+Üç deneklik ön ölçümde iki denekte 89 ve 72 ms hızlanma görülmüştü (109. karar);
+on iki denekte bu tekrarlanmadı. 109. kararda yazılan uyarı doğru çıktı: kural o
+ön ölçümden sonra yazılmıştı, ve bulgunun gerçek sınavı tablonun kendisiydi.
+
+Ölçünün kendi sıkıntısı da duruyor: tepki süreleri 1000 ms'lik pencerenin
+tavanına yakın (920-950 ms) ve 60 denemenin 8-10'unda hiç tepki çıkmıyor.
+
+Bu bulgu için hiçbir parametre ayarlanmadı, `holdout.py`'a satır eklenmedi.
+Tablo 25 bulgudan 26'ya çıktı, geçen sayılar değişmedi: ayar 15/26, ayrı 14/26.
