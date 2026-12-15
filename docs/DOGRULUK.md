@@ -213,6 +213,14 @@ Aynı 17 bulgu, aynı ölçütler, bulgu başına 12 denek. **Ayar grubu 9/17, a
 
 Sabit hesap yoluyla (a8d44e9): ayar grubu 2/5, ayrı grup 1/5 (karışık yollu önceki koşuda 3/5 ve 2/5). İki grupta geçen: E1-03 (ergende ödül sinyali daha güçlü). E1-02 (ergende sönme daha zayıf) ayar grubunda geçti (d = 1,4), ayrı grupta kısmen. K1-01 (düşük östradiol evresinde sönmenin hatırlanması daha zayıf) artık iki grupta kısmen: fark doğru yönde ama küçük (d = 0,1–0,3) ve güven aralığı sıfırı içine alıyor; önceki "geçti" sonucu hesap oynamasının içindeydi. E1-01 (ergende SSRT daha uzun) ve K1-02 iki grupta kısmen. Kadın ve erkek farkları d ≤ 0,8 ve dağılımlar büyük ölçüde örtüşüyor.
 
+### Duygu hattı E1: hayal kırıklığı sinyali (taslak PR #17, 15 Aralık, commit 4965186)
+
+Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum açılınca (KARARLAR #97): **ayar grubu 9/19 → 11/19, ayrı grup 7/19 → 9/19.** Tablolar `onizleme-habenula` sürümünde.
+
+- Yeni geçen, iki grupta: E1-01 (beklenen ödül gelmeyince habenula ateşlenir, gelince susar), E1-02 (ödülü haber veren ipucu habenulayı susturur), V1-10.
+- Kaybedilen: V1-03 iki grupta kaldı (beklenen ödüle dopamin tepkisi +3,0 / +3,4 Hz). Ayar grubunda V1-02 kısmen, V1-05 ve V1-13 kaldı; ayrı grupta V1-09 kısmen, V1-13 kaldı. Korku sönmesi zayıfladı (V4-01b kısmen kalıyor; kalan pay %67 ve %55).
+- Evreler ve cinsiyet: ayar 2/5 → 1/5, ayrı 1/5 → 1/5. (Not: evre tablosundaki E1-01..03 kimlikleri "evre" demek; duygu bulgularıyla aynı harfi taşıyor, ileride ayrılacak.)
+
 **Biyolojik katman, ayar grubu: 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
 
 | Kimlik | Bulgu | Sonuç | Ölçüt | Denekler arası (%95 güven aralığı) | Ayarlı değer | Durum |
