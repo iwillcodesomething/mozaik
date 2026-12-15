@@ -221,7 +221,7 @@ Duygu hattının iki bulgusuyla tablo 19 bulgu. Habenulaya yansıyan pallidum a�
 - V1-03 (beklenen ödüle dopamin kaybolur) iki grupta kısmen: +0,7 / +1,0 Hz (yalnız EP açılınca +3,0 / +3,4 Hz idi).
 - Kaybedilen: V1-12 iki grupta geçtiden kısmene (kaybedince değiştirme %44 → %37–38). Ayrı grupta V1-10 kısmen, V1-23 kaldı (ikisi de geniş güven aralıklı). Korku sönmesi zayıfladı (V4-01b kısmen; kalan pay %57 ve %46).
 - Evreler ve cinsiyet: ayar 2/5 → 1/5, ayrı 1/5 → 1/5. Evre bulgularının kimlikleri duygu hattıyla karışmasın diye E1-01..03'ten Y1-01..03'e (yaşam evresi) çevrildi; eski KARARLAR maddelerinde eski adlarıyla geçer.
-- Bilinen yanlış: şoku haber veren ses habenulayı düşürüyor (gerçekte artırır); düzeltme sırada (KARARLAR #98–99).
+- Bilinen yanlış: şoku haber veren ses habenulayı düşürüyor (gerçekte artırır). Striozom ayrımı denendi, yetmedi; önce rahatlama devresi (PR #11), sonra EP'nin ceza ipucunu öğrenmesi gerekiyor (KARARLAR #99).
 
 **Biyolojik katman, ayar grubu: 11/17 bulgu geçti (her görevde 12 denek, güven aralığı kuralıyla)**
 
