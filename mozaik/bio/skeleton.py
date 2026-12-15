@@ -119,6 +119,12 @@ EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (h
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
+# Shared slow fluctuation per action channel (KARARLAR #104): neurons of one
+# striatal channel get correlated input (cortical noise correlations, Cohen &
+# Kohn 2011), so a population vote stays variable when values are equal.
+CHAN_NOISE = 3.0        # standard deviation of the shared input (same units as a neuron's bias)
+CHAN_NOISE_TAU = 150.0  # ms, correlation time
+CHAN_NOISE_POPS = ("STR_D1", "STR_D2")
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
 
 import json
@@ -274,7 +280,23 @@ class Skeleton:
 
     def step(self, ms=1):
         for _ in range(ms):
+            if CHAN_NOISE > 0.0:
+                self._chan_noise()
             self.net.step()
+
+    def _chan_noise(self):
+        st = getattr(self, "_cn", None)
+        if st is None:
+            st = self._cn = [np.zeros(N_ACT), self.net.stream("shared", "action_channels"), None, 0]
+        x, rng = st[0], st[1]
+        if st[2] is None or st[3] >= len(st[2]):
+            st[2], st[3] = rng.standard_normal((1000, N_ACT)), 0
+        z = st[2][st[3]]
+        st[3] += 1
+        x += -x / CHAN_NOISE_TAU + CHAN_NOISE * np.sqrt(2.0 / CHAN_NOISE_TAU) * z
+        for a in range(N_ACT):
+            for nm in CHAN_NOISE_POPS:
+                self.net.pops[f"{nm}_{a}"].ext += x[a]
 
 
 def _chain_masks(n_per, n_bins):
