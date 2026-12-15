@@ -90,6 +90,8 @@ BIO_TUNED = (
     Tuned("EMP_LHB_W (vicdan bağı), EMP_LHB_SHIFT_PER_W", "0,06; -20",
           "bio/skeleton (ön singulat -> lateral habenula; KARARLAR #107)",
           ("E3-01", "E3-02", "E3-03"), "bio"),
+    Tuned("FEAR_LHB_W0, FEAR_LHB_WMAX, FEAR_LHB_LR", "0; 0,08; 2e-5",
+          "bio/skeleton (şoku haber veren ses -> lateral habenula; KARARLAR #108)", ("V4-01a", "V4-01b"), "bio"),
 )
 
 
