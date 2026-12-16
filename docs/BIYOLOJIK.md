@@ -21,6 +21,7 @@ Eski Mozaik (V1–V4) her bölgeyi birkaç formülle temsil ediyordu, içinde n�
 - Nöronların ateşlemesini (her bölgeden birkaç nöron) ve dopamin düzeyini canlı izlersin.
 - **İki makine görevi:** beyin her denemede bir makine seçer; ödül olasılıkları ayarlanabilir ve yer değiştirebilir.
 - **Korku koşullanması:** ses ve şok eşlenir; merkezi amigdalanın sese tepkisi izlenir.
+- **Uyaran ver:** ışık, ses, ani yüksek ses, ödül, şok ya da "ses + şok" seçilir; 1 saniye önce ve 1 saniye sonra her bölgenin ateşleme değişimi (ısı haritası), dopamin, noradrenalin, serotonin ve asetilkolin çekirdekleri ve düz Türkçe bir okuma gösterilir (KARARLAR #89). Okuma bir eşleme; hissedildiğini göstermez.
 - **Serbest mod:** dört uyaran, ödül, şok ve dur sinyali elle verilir.
 - Bölge hasarı seçilebilir, dopamin salımı kaydırıcıyla değiştirilebilir, öğrenilenler sıfırlanabilir.
 - Sayfa main'de `deneme-sayfasi` sürümüne, taslak PR'da `onizleme-biyolojik-katman` sürümüne yüklenir. Eski deneme sayfası olduğu gibi duruyor.
