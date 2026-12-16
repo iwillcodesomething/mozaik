@@ -92,6 +92,14 @@ BIO_TUNED = (
           ("E3-01", "E3-02", "E3-03"), "bio"),
     Tuned("FEAR_LHB_W0, FEAR_LHB_WMAX, FEAR_LHB_LR", "0; 0,08; 2e-5",
           "bio/skeleton (şoku haber veren ses -> lateral habenula; KARARLAR #108)", ("V4-01a", "V4-01b"), "bio"),
+    # Language track D1: one setting for every language (no language-specific values).
+    Tuned("dil.P: drive, drive_s, bias_a, bias_s, onset_ms, s_from",
+          "25; 14; -3; -1; 8 ms; 12 ms", "bio/dil (işitme korteksi ve STG sürüşü)",
+          ("D1-01", "D1-02", "D1-03", "D1-04", "D1-05"), "bio"),
+    Tuned("dil.P: lr, w0, wmax, inh_w, ff_w, het, tri_g",
+          "3e-4; 0,003; 1; 0,08; 0,03; 0,5; 0,5", "bio/dil (STG -> A1 öğrenmesi, ketleme)",
+          ("D1-01", "D1-02", "D1-03", "D1-04", "D1-05"), "bio"),
+
 )
 
 

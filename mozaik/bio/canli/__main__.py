@@ -28,9 +28,8 @@ from ..skeleton import BIN_MS, N_ACT, N_BINS, N_STIM, build_skeleton
 OLCEK = 3.0   # 10,950 neurons, ~1.2 million synapses (H1); 1 = the old 3,650
 
 
-def export(seed=0, scale=None) -> dict:
-    sk = build_skeleton(seed=seed, scale=OLCEK if scale is None else scale)
-    net = sk.net
+def _net_dict(net) -> dict:
+
     pops = [dict(name=p.name, region=p.region, offset=p.offset, n=p.n, cell=p.cell,
                  abcd=list(CELL_TYPES[p.cell]), bias=round(p.bias, 4), noise=p.noise)
             for p in net.pops.values()]
@@ -62,12 +61,41 @@ def export(seed=0, scale=None) -> dict:
                     deadzone_dip=m.deadzone_dip, tau_dip=m.tau_dip,
                     tau_tonic=m.tau_tonic) for k, m in net.modulators.items()}
     return dict(
-        N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods,
-        syn_types=SYN_TYPES, n_act=N_ACT, n_stim=N_STIM, n_bins=N_BINS, bin_ms=BIN_MS,
+        N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods, syn_types=SYN_TYPES,
         pre_lag=net.pre_lag, refractory=net.refractory, every=net.consolidate_every,
         a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC, shock_lhb=S.SHOCK_LHB,
         blob=base64.b64encode(gzip.compress(raw, 9)).decode("ascii"), enc=2,
     )
+
+
+def export(seed=0, scale=None) -> dict:
+    sk = build_skeleton(seed=seed, scale=OLCEK if scale is None else scale)
+    d = _net_dict(sk.net)
+    d.update(n_act=N_ACT, n_stim=N_STIM, n_bins=N_BINS, bin_ms=BIN_MS, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC)
+    return d
+
+
+def export_dil(seed=0, passes=3) -> dict:
+    """The language network after hearing the project's three corpora
+    (Turkish, English, the artificial language), plus its unlearned weights
+    so the page can start a fresh baby."""
+    from .. import dil
+    net = dil.build(seed=seed)
+    w0 = net.sw.astype("<f4").copy()
+    rng = np.random.default_rng(seed)
+    utts = [("".join(u)) for lang in ("tr", "en", "yapay") for u in dil.corpus(lang)]
+    for _ in range(passes):
+        for i in rng.permutation(len(utts)):
+            dil.hear(net, utts[i])
+            dil.silence(net)
+    d = _net_dict(net)
+    samples = {}
+    for lang in ("tr", "en", "yapay"):
+        samples[lang] = [" ".join(u) for u in dil.corpus(lang)[:12]]
+    d.update(q={k: v for k, v in net.q.items()}, gain_s=[round(float(x), 4) for x in net.gain_s],
+             heard=net.heard, samples=samples, trained=f"{passes} geçiş, {len(utts)} cümle",
+             w0=base64.b64encode(gzip.compress(w0.tobytes(), 9)).decode("ascii"))
+    return d
 
 
 # H5: the brains the page can switch between (stage, sex); the page applies
@@ -117,6 +145,7 @@ def settings(seed=0, scale=None):
     return out
 
 
+
 def build(out: pathlib.Path):
     data = export(0)
     data["ayarlar"] = settings(0)
@@ -131,6 +160,8 @@ def build(out: pathlib.Path):
     data["built"] = f"{sha} · {_dt.date.today().isoformat()}"
     page = (pathlib.Path(__file__).parent / "page.html").read_text(encoding="utf-8")
     html = page.replace("/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    dl = export_dil(0)
+    html = html.replace("/*__DATA_DIL__*/null", json.dumps(dl, ensure_ascii=False, separators=(",", ":")))
     out.mkdir(parents=True, exist_ok=True)
     f = out / "mozaik-canli.html"
     f.write_text(html, encoding="utf-8")

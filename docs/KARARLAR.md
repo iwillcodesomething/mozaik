@@ -145,6 +145,11 @@ Ekrem'e soru sormadan verilen kararlar ve gerekçeleri. Yeni kararlar en alta ek
     - Bulgular artık (görev, denek) başına ayrı iş olarak paralel süreçlerde çalışıyor; sonuçlar sırayla çalıştırmayla birebir aynı (hızlı modda karşılaştırıldı).
     - Tablo her bulgunun ana ölçüsünü denek denek ve %95 güven aralığıyla yazıyor. Geçme kararı henüz ortalamaya göre; denek sayısı 12–20'ye çıkınca karar güven aralığının alt sınırına göre verilecek ve ölçütler ayrı bir dosyada dondurulacak.
     - CI bütçesi (T3): aynı dala yeni gönderim gelince eski çalışma iptal ediliyor; PR'da 50 dakikalık formül modeli işi yalnız formül kodu değişince, biyolojik iş yalnız biyolojik katman değişince çalışıyor; main'e gönderimde hepsi çalışıyor. Repo herkese açıldığı için Actions dakikası artık ücretsiz.
+81. **Dil hattı D1 (13 Aralık).** Ekrem'in "bir bebek kodluyoruz, her dil" ilkesiyle: ağda dile özgü kural, sözlük ya da hece listesi yok; harf kodları bir karma işleviyle üretiliyor. İşitme korteksi (300), STG (600) ve hızlı ateşleyen ara nöronlar (60); STG → A1 sinapsları sıradaki harfi beklemeyi öğreniyor. Kelime sınırı beklentinin yerel en düşük olduğu yer; eşik ya da derinlik kuralları denendi, F1'i iyileştirmedi.
+    - Aynı ağ ve ayarlarla Türkçe, İngilizce ve yapay dil; iki grupta da 4/5 (docs/DIL.md). Türkçe en zayıf (F1 0,25–0,26, rastgele 0,20), çünkü sık ekler ayrı kelime sayılıyor.
+    - Ayarlı değerler BIO_TUNED'da (D1 satırları). Cümleler bu proje için yazıldı (VERI.md).
+    - Canlı sayfaya "Konuş" sekmesi eklendi; sayfa iki ağ taşıyor (beyin iskeleti ve dil ağı), boyutu ~1,7 MB.
+
 82. **12 denek ve güven aralığı kuralı (T1, 13 Aralık).** CI'da her görev 12 denekle ölçülüyor; işler 12 makineye bölünüyor (`--parca`, `--birlestir`), iki grup ~10 dakika. Geçme kuralı sonuçlar görülmeden yazıldı (`mozaik/bio/olcutler.py`, commit bc34255): ortalamada eski ölçüt ve ana ölçünün %95 güven aralığının tamamı eşiğin doğru tarafında.
     - Sonuç iki grupta da 11/17. Önceki 13/17'den düşük, ama daha dürüst: 2–6 denekle "geçen" bazı bulgular (V1-03, V1-22, V1-23, ayar grubunda V1-21) denekler arasında güvenilir değil.
     - Güvenilir olanlar: dopamin patlaması, ödülden ipucuna kayma, beklenen ödül gelmeyince düşüş, iki makine görevinin dört bulgusu, korku öğrenmesi, durma eğrisi.

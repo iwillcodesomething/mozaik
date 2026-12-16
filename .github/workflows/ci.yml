@@ -310,3 +310,35 @@ jobs:
           cp out/bio/biyolojik.md biyolojik-ayar.md; cp out/bio/biyolojik.json biyolojik-ayar.json
           cp out/bio/ayri-grup/biyolojik.md biyolojik-ayri.md; cp out/bio/ayri-grup/biyolojik.json biyolojik-ayri.json
           gh release upload "$tag" biyolojik-ayar.md biyolojik-ayar.json biyolojik-ayri.md biyolojik-ayri.json --clobber
+
+  dil:
+    name: Dil hattı bulguları (bebek gibi öğrenme)
+    needs: kapsam
+    if: needs.kapsam.outputs.bio == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Aynı ağ, aynı ayarlarla Türkçe, İngilizce ve yapay dilde kelime bulma; ayar grubu ve ayrı grup
+        run: |
+          python -m mozaik.bio.dil_bulgular --out out/dil > ayar.log 2>&1 & p1=$!
+          python -m mozaik.bio.dil_bulgular --ayri-grup --out out/dil/ayri-grup > ayri.log 2>&1 & p2=$!
+          s=0; wait $p1 || s=1; wait $p2 || s=1
+          cat ayar.log ayri.log
+          exit $s
+      - name: Sonuçları yükle
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: mozaik-dil
+          path: out/dil
+          retention-days: 14
+

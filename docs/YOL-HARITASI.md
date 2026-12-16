@@ -121,7 +121,7 @@ Biyolojik katmanın üstüne kurulur; her adım bebek dil gelişimi bulgularıyl
 
 | Adım | Kapsam | Ölçülecek bulgu |
 |---|---|---|
-| D1 | İşitme korteksi, Wernicke ve hipokampus toplulukları; boşluksuz harf/hece akışından kelime sınırlarını istatistikle bulma (her dilde) | Saffran, Aslin & Newport 1996: 8 aylık bebek 2 dakikalık akıştan sonra "kelime"yi "kelime parçası"ndan ayırır |
+| D1 ✅ ilk sürüm (4/5, [DIL.md](DIL.md)) | İşitme korteksi, Wernicke ve hipokampus toplulukları; boşluksuz harf/hece akışından kelime sınırlarını istatistikle bulma (her dilde) | Saffran, Aslin & Newport 1996: 8 aylık bebek 2 dakikalık akıştan sonra "kelime"yi "kelime parçası"ndan ayırır |
 | D2 | Kelime ile nesneyi eşleme (görme veya basit nesne girdisiyle) | hızlı eşleme (Carey & Bartlett 1978); çapraz durum öğrenmesi (Smith & Yu 2008) |
 | D3 | Kelime sırası beklentisi; Broca bölgesi; sıradaki kelimeyi tahmin | yapay dil bilgisi öğrenimi (Gómez & Gerken 1999); beklenmedik kelimede N400 benzeri tepki (Kutas & Hillyard 1980) |
 | D4 | Kelime anlamları arasındaki bağlantılar; birlikte geçen kelimelerin yakınlaşması | anlamsal hazırlama (Meyer & Schvaneveldt 1971) |
