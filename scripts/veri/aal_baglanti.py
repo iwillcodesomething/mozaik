@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import re
 import json
 import os
 import sys
@@ -85,8 +86,6 @@ def veriyi_cek(dugum: str = DUGUM) -> Tuple[List[str], np.ndarray]:
         raise SystemExit("OSF kokunde beklenen dosyalar yok. Bulunanlar: " + adlar)
 
     ham = _indir(etiket["links"]["download"]).decode("utf-8-sig")
-    etiketler = [s.strip().strip('"') for s in ham.replace(",", "\n").split("\n")]
-    etiketler = [s for s in etiketler if s and not s[0].isdigit()]
 
     matrisler = []
     for g in _listele(_alt_url(klasor)):
@@ -99,6 +98,10 @@ def veriyi_cek(dugum: str = DUGUM) -> Tuple[List[str], np.ndarray]:
     if not matrisler:
         raise SystemExit("Matris klasorunde csv yok.")
     M = np.stack(matrisler)
+    etiketler = _etiketleri_ayikla(ham)
+    print(f"{len(etiketler)} etiket ayiklandi:")
+    for i, ad in enumerate(etiketler, 1):
+        print(f"  {i:3d} {ad}")
     if M.shape[1] != len(etiketler):
         raise SystemExit(
             f"Etiket sayisi {len(etiketler)} matris boyutu {M.shape[1]} ile uyusmuyor."
@@ -106,19 +109,81 @@ def veriyi_cek(dugum: str = DUGUM) -> Tuple[List[str], np.ndarray]:
     return etiketler, M
 
 
+def _etiketleri_ayikla(ham: str) -> List[str]:
+    """The region names in matrix order, read from the atlas label file.
+
+    The published file is "ROI number;ROI name" with one numbered line per
+    region and a name that contains spaces ("1;L Precentral Gyrus"), so the
+    line is split on its separator and the field after the number is kept
+    whole. A header line, whose first field is not a number, is dropped, and a
+    file that lists only names with no numbers is read as it stands.
+    """
+    satirlar = [s for s in ham.lstrip("\ufeff").splitlines() if s.strip()]
+    if not satirlar:
+        return []
+    ayirici = ";" if ";" in satirlar[0] else ("\t" if "\t" in satirlar[0] else ",")
+    adlar: List[str] = []
+    for satir in satirlar:
+        alanlar = [a.strip().strip('"').strip("'") for a in satir.split(ayirici)]
+        alanlar = [a for a in alanlar if a]
+        if not alanlar:
+            continue
+        if len(alanlar) == 1:
+            if not re.fullmatch(r"[0-9]+", alanlar[0]):
+                adlar.append(alanlar[0])
+            continue
+        if re.fullmatch(r"[0-9]+", alanlar[0]):
+            adlar.append(alanlar[1])          # "1;L Precentral Gyrus"
+        # otherwise the line is a header and is dropped
+    return adlar
+
+
 def _ayirici(metin: str) -> str:
     bas = metin.split("\n", 1)[0]
     return "\t" if bas.count("\t") > bas.count(",") else ","
 
 
+# The mapping in aal_eslesme.py names regions the way the literature does
+# (Precentral, Frontal_Sup, Amygdala), while this dataset writes them out in
+# full ("L Precentral Gyrus"). The two vocabularies meet here, in the script
+# that owns the dataset, so the mapping itself stays readable to anyone who
+# knows the atlas. The order of the ninety rows is the atlas's own, so an
+# entry is checked against the name at its place rather than trusted blindly.
+AD_KARSILIK = {
+    "Precentral": "Precentral Gyrus",
+    "Frontal_Sup": "Superior Frontal Gyrus",
+    "Frontal_Mid": "Middle Frontal Gyrus",
+    "Frontal_Inf_Oper": "IFG (p. Opercularis)",
+    "Frontal_Inf_Tri": "IFG (p. Triangularis)",
+    "Supp_Motor_Area": "Posterior-Medial Frontal",
+    "Frontal_Sup_Medial": "Superior Medial Gyrus",
+    "Frontal_Med_Orb": "Mid Orbital Gyrus",
+    "Rectus": "Rectal Gyrus",
+    "Insula": "Insula Lobe",
+    "Cingulum_Ant": "Cingulum Ant",
+    "Hippocampus": "Hippocampus",
+    "ParaHippocampal": "ParaHippocampal Gyrus",
+    "Amygdala": "Amygdala",
+    "Postcentral": "Postcentral Gyrus",
+    "Caudate": "Caudate Nucleus",
+    "Putamen": "Putamen",
+    "Pallidum": "Pallidum",
+    "Thalamus": "Thalamus",
+    "Heschl": "Heschls Gyrus",
+    "Temporal_Sup": "Superior Temporal Gyrus",
+    "Temporal_Mid": "Middle Temporal Gyrus",
+}
+
+
 def _indeksler(etiketler: List[str], desen: str) -> List[int]:
     """Which atlas rows a mapping entry names."""
-    out = []
-    for i, e in enumerate(etiketler):
-        if e == desen or (desen[-2:] not in ("_L", "_R")
-                          and e in (desen + "_L", desen + "_R")):
-            out.append(i)
-    return out
+    taban, yarim = desen, ("L", "R")
+    if desen[-2:] in ("_L", "_R"):
+        taban, yarim = desen[:-2], (desen[-1],)
+    uzun = AD_KARSILIK.get(taban)
+    aranan = {f"{y} {uzun}" for y in yarim} if uzun else set()
+    aranan |= {desen} | {f"{desen}_{y}" for y in yarim}
+    return [i for i, e in enumerate(etiketler) if e in aranan]
 
 
 def tabloyu_kur(etiketler: List[str], M: np.ndarray) -> Tuple[List[str], np.ndarray]:
