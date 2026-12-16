@@ -52,7 +52,7 @@ jobs:
           # not trigger the formula job; main pushes still run everything.
           echo "$files" | grep -v '^mozaik/validation/holdout\.py$' | grep -Eq '^mozaik/(core|regions|circuits|tasks|validation)/|^requirements\.txt$' && f=true
           # the live page (mozaik/bio/canli) does not change any measurement
-          echo "$files" | grep -v '^mozaik/bio/canli/' | grep -Eq '^mozaik/bio/|^mozaik/validation/holdout\.py$|^requirements\.txt$' && b=true
+          echo "$files" | grep -v '^mozaik/bio/canli/' | grep -Eq '^mozaik/bio/|^mozaik/veri/|^mozaik/validation/holdout\.py$|^requirements\.txt$' && b=true
           echo "formul=$f" >> "$GITHUB_OUTPUT"; echo "bio=$b" >> "$GITHUB_OUTPUT"
 
   testler:

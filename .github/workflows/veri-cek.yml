@@ -1,0 +1,51 @@
+# Bir kerelik veri indirme. Calisma zamaninda dis API yok; bu is akisi elle
+# calistirilir, acik veriyi indirir, kucuk turetilmis tabloyu uretir ve
+# calistirildigi dala isler. Ham veri depoya girmez.
+name: veri-cek
+
+on:
+  workflow_dispatch:
+    inputs:
+      isle:
+        description: "Uretilen tabloyu dala isle"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  NPY_DISABLE_CPU_FEATURES: "X86_V4,AVX512_ICL,AVX512_SPR"
+
+jobs:
+  aal:
+    name: AAL90 baglanti tablosu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Tabloyu uret
+        run: python3 scripts/veri/aal_baglanti.py --cikti mozaik/veri
+      - name: Tabloyu goster
+        run: |
+          echo "### AAL90 baglanti tablosu" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cut -d, -f1-8 mozaik/veri/aal_baglanti.csv | column -s, -t >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Dala isle
+        if: ${{ inputs.isle }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mozaik/veri
+          if git diff --cached --quiet; then
+            echo "tabloda degisiklik yok"; exit 0
+          fi
+          git commit \
+            -m "Build the atlas connection table from the public dataset" \
+            -m "Run of scripts/veri/aal_baglanti.py in Actions. The raw data stays outside the repository; only the derived table is committed." \
+            -m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
