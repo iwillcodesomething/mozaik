@@ -157,6 +157,16 @@ REL_TONIC_HZ = 1.0     # "rahatlama" modülatörünün karşılaştırma tabanı
 REL_DEADZONE = 3.0     # ölü bölge: koşullanmadaki 1 Hz sızıntı sinyal saymasın (KARARLAR #114)
 EXTN_REL_MOD = False   # ses -> sönme hücresi bağı dopamin yerine rahatlamayı okusun
 EXTN_PER_CUE = False   # her ipucu için ayrı sönme hücresi kümesi (Herry 2008 seçiciliği)
+# Her ipucunun bazolateral amigdalada kendi korku hücreleri (KARARLAR #114). Sönme
+# çalışıyordu ama bütün sesleri birden söndürüyordu, çünkü korku tek bir merkezi
+# amigdala hızıydı. Burada her ses bazolateral amigdalanın kendi payına bağlanıyor
+# ve o ipucunun sönme hücreleri yalnız o payı, yerel ara nöronlar üzerinden
+# susturuyor (Herry 2008; Trouche 2013; Amano 2010 ITC yolunun yerel karşılığı).
+FEAR_PER_CUE = False   # ipucuna özgü korku hücreleri; EXT_NEURONS ve EXTN_PER_CUE ister
+FEAR_FS_N = 10         # ipucu başına yerel ara nöron sayısı (ölçekle çarpılır)
+FEAR_FS_BIAS = -1.0    # girdisiz sessiz dursunlar (ara nöron tonik ateşlerse korku hiç kurulmuyor)
+FEAR_FS_W = 0.06       # sönme hücreleri -> o ipucunun yerel ara nöronları
+FEAR_FS_BLA_W = 0.10   # yerel ara nöronlar -| o ipucunun korku hücreleri
 EXT_REL_MOD = False    # ses -> IL öğrenmesi dopamin yerine rahatlama hücrelerini okusun
 EXT_REL_LR = 2e-4      # o bağın öğrenme hızı
 # Extinction neurons in the basolateral amygdala (KARARLAR #108). Herry 2008
@@ -322,6 +332,10 @@ def _default_table(s=1.0):
                                           n(EXTN_N), "RS", EXTN_BIAS, 3.0)
             else:
                 t["BLA_ext"] = ("Amigdala (bazolateral, sönme hücreleri)", n(EXTN_N), "RS", EXTN_BIAS, 3.0)
+            if FEAR_PER_CUE:
+                for _k in range(N_STIM):
+                    t[f"BLA_FS_{_k}"] = (f"Amigdala (bazolateral, {_k}. ipucunun ara nöronları)",
+                                         n(FEAR_FS_N), "FS", FEAR_FS_BIAS, 2.0)
     if EMP_ON:
         t["TH_noc"] = ("Talamus (ağrı yolu, VPL / VMpo / MD)", n(30), "TC", -2.0, 2.0)
         t["S1"] = ("Birincil somatosensoriyel korteks", n(60), "RS", 1.2, 3.0)
@@ -489,6 +503,24 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
             return None
         return net.connect(pre, post, **kw)
 
+    # Each cue's own share of the basolateral amygdala (KARARLAR #114): with
+    # FEAR_PER_CUE the sensory links reach only that share, so learning that one
+    # tone is safe cannot lower the fear of the others. Off: no post_sel, wiring
+    # identical.
+    bla_pay = (np.array_split(np.arange(net.pops["BLA"].n), N_STIM)
+               if FEAR_PER_CUE else [None] * N_STIM)
+    # The central amygdala is split the same way. A cue's share of the
+    # basolateral amygdala is a quarter of its cells, so a shared central
+    # amygdala that samples every cell alike receives only a quarter of the
+    # drive and, under its steady interneuron inhibition, stays below threshold
+    # (measured: basolateral 2.8 -> 9.1 Hz while central fell 2.4 -> 0.5). The
+    # central nucleus has cue-selective cells of its own (Ciocchi 2010;
+    # Haubensak 2010; Yu 2017), so each share takes its own, with the pair
+    # probability multiplied by the number of cues to keep the number of
+    # synapses each cell receives the same as before.
+    cea_pay = (np.array_split(np.arange(net.pops["CeA"].n), N_STIM)
+               if FEAR_PER_CUE else [None] * N_STIM)
+
     # --- sensory thalamus -> sensory cortex (topographic per stimulus) ---
     for k in range(N_STIM):
         C(f"TH_sens_{k}", f"CTX_sens_{k}", p=0.3, w=0.25, delay=3,
@@ -503,11 +535,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C(f"CTX_sens_{k}", "PFC", p=0.06, w=0.05, delay=5,
           reference="duyu -> asosiyasyon -> prefrontal (Felleman & Van Essen 1991)")
         C(f"CTX_sens_{k}", "BLA", p=0.1, w=0.01, delay=8, plastic="d1", modulator="ne",
-          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0,
+          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0, post_sel=bla_pay[k],
           reference="duyu korteksi -> lateral amigdala; şokla gelen noradrenalin öğrenmeyi açar "
                     "(LeDoux 2000; Johansen 2014)")
         C(f"TH_sens_{k}", "BLA", p=0.1, w=0.01, delay=4, plastic="d1", modulator="ne",
-          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0,
+          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0, post_sel=bla_pay[k],
           reference="talamus -> lateral amigdala, kısa yol (LeDoux 2000; Johansen 2014)")
         if FEAR_LHB_ON:
             C(f"CTX_sens_{k}", "LHb", p=0.15, w=FEAR_LHB_W0, delay=6, plastic="d1",
@@ -697,7 +729,13 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     C("DRN", "VTA_DA", p=0.05, w=0.01, delay=5, reference="DRN -> VTA")
 
     # --- amygdala, hypothalamus, brainstem ---
-    C("BLA", "CeA", p=0.2, w=0.05, delay=3, reference="BLA -> CeA (Pare 2004)")
+    if FEAR_PER_CUE:
+        for _k in range(N_STIM):
+            C("BLA", "CeA", p=0.2 * N_STIM, w=0.05, delay=3,
+              pre_sel=bla_pay[_k], post_sel=cea_pay[_k], name=f"BLA_pay_{_k}->CeA_pay_{_k}",
+              reference="BLA -> CeA, ipucuna özgü hat (Pare 2004; Ciocchi 2010)")
+    else:
+        C("BLA", "CeA", p=0.2, w=0.05, delay=3, reference="BLA -> CeA (Pare 2004)")
     C("BLA", "VS", p=0.05, w=0.01, delay=4, reference="BLA -> akumbens (Ambroggi 2008)")
     C("BLA", "PFC", p=0.02, w=0.02, delay=6, reference="BLA -> mPFC")
     C("CeA", "LC", p=0.2, w=0.04, syn="ampa", delay=5, reference="CeA -> LC, CRF (Valentino 2008)")
@@ -755,6 +793,16 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                   reference="infralimbik korteks -> sönme hücreleri (Senn 2014; Herry 2008)")
                 C(_ext, "ITC", p=0.3, w=EXTN_ITC_W, delay=3,
                   reference="sönme hücreleri -> ITC (Herry 2008; Amano 2010)")
+            if FEAR_PER_CUE:
+                # the cue's own extinction cells silence the cue's own fear cells
+                # through local interneurons, instead of the shared ITC
+                for k in range(N_STIM):
+                    C(f"BLA_ext_{k}", f"BLA_FS_{k}", p=0.3, w=FEAR_FS_W, delay=2,
+                      reference="sönme hücreleri -> yerel ara nöronlar (Herry 2008; Trouche 2013)")
+                    C(f"BLA_FS_{k}", "BLA", p=0.3, w=FEAR_FS_BLA_W, syn="gaba_a", delay=1,
+                      post_sel=bla_pay[k], name=f"BLA_FS_{k}->BLA_pay_{k}",
+                      reference="yerel ara nöronlar -| o ipucunun korku hücreleri "
+                                "(Amano 2010 ITC yolunun bazolateral içi karşılığı)")
         C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")

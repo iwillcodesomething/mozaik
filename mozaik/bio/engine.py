@@ -284,11 +284,19 @@ class Network:
         # sample is drawn as always and then filtered, so no other
         # projection's wiring changes.
         pre_sel = kw.pop("pre_sel", None)
+        # ``post_sel`` is its mirror on the target side: one projection can
+        # reach part of a population's cells only, so a cue can have its own
+        # fear cells inside a shared nucleus. Filtered the same way, after the
+        # sample, so no other projection's wiring changes.
+        post_sel = kw.pop("post_sel", None)
         pr = Projection(self.pops[pre], self.pops[post], name=kw.pop("name", f"{pre}->{post}"), **kw)
         pr.net = self
         rows, cols, vals = pr.sample(self.stream("proj", pr.name))
         if pre_sel is not None:
             keep = np.isin(cols, np.asarray(pre_sel))
+            rows, cols, vals = rows[keep], cols[keep], vals[keep]
+        if post_sel is not None:
+            keep = np.isin(rows, np.asarray(post_sel))
             rows, cols, vals = rows[keep], cols[keep], vals[keep]
         if het > 0 and len(rows):
             # With k random inputs a neuron's summed input differs from its
