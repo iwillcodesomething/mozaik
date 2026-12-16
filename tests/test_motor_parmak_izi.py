@@ -20,21 +20,21 @@ PINNED = "X86_V4,AVX512_ICL,AVX512_SPR"
 # more than a longer run, and a single changed bit shows up just as surely
 # after two conditioning pairs as after twenty.
 
-# Re-taken when the extinction circuit became part of the brain and the
-# fear ceiling rose (KARARLAR #118): 12.690 neurons, 1.363.931 synapses.
+# Re-taken when the four arousal populations were put on their published
+# resting rates (KARARLAR #121); the network's size did not change.
 # scale 3, seed 0, 2 conditioning pairs then 1000 ms of free running
-SW_SHA = "1f6a39661a95e240c41dd0bcd906fea4"
-SW_SUM = 29914.89367134918
-V_SHA = "3883b3dd814e2d9f3e65366a1a6b2373"
-ELIG_SHA = "59e2394bdb49349916ce77242b7fbdac"
+SW_SHA = "a8dd7fe50ac6de546848a58ac128151d"
+SW_SUM = 29878.791534459353
+V_SHA = "391ce4f12422aad5d307eef304a5563c"
+ELIG_SHA = "79d061dedf6f87cb52339e2e339cc349"
 
 # scale 3, seed 1, 8 bandit trials then 500 ms of free running. This one
 # covers the striatal links, whose weights are pulled back toward their
 # starting value, a path the fear protocol leaves alone.
-BANDIT_SW_SHA = "9fd6f3bd051e568051e25b3583198ae8"
-BANDIT_SW_SUM = 29539.735753785644
-BANDIT_V_SHA = "59fff207c3359e711634c0a74928e87d"
-BANDIT_ELIG_SHA = "8f2cf6420658c8e179c9ae1dc002b21f"
+BANDIT_SW_SHA = "eed9fc841488a146901259a6d0f19e1a"
+BANDIT_SW_SUM = 29597.21360430937
+BANDIT_V_SHA = "f8f4b8b8c8a57cada1c55ffb0198b31c"
+BANDIT_ELIG_SHA = "e1599162084788bf38ca31df868c5521"
 
 
 @pytest.mark.skipif(os.environ.get("NPY_DISABLE_CPU_FEATURES") != PINNED,
