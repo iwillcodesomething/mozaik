@@ -98,9 +98,10 @@ def veriyi_cek(dugum: str = DUGUM) -> Tuple[List[str], np.ndarray]:
     if not matrisler:
         raise SystemExit("Matris klasorunde csv yok.")
     M = np.stack(matrisler)
-    etiketler = _etiketleri_ayikla(ham, M.shape[1])
-    print("Etiket dosyasinin basi:", repr(ham[:200]))
-    print(f"{len(etiketler)} etiket ayiklandi, ilk besi: {etiketler[:5]}")
+    etiketler = _etiketleri_ayikla(ham)
+    print(f"{len(etiketler)} etiket ayiklandi:")
+    for i, ad in enumerate(etiketler, 1):
+        print(f"  {i:3d} {ad}")
     if M.shape[1] != len(etiketler):
         raise SystemExit(
             f"Etiket sayisi {len(etiketler)} matris boyutu {M.shape[1]} ile uyusmuyor."
@@ -108,34 +109,32 @@ def veriyi_cek(dugum: str = DUGUM) -> Tuple[List[str], np.ndarray]:
     return etiketler, M
 
 
-def _satirdan_adlar(satir: str) -> List[str]:
-    """The region names on one line, in order; a bare number is an index."""
-    adlar: List[str] = []
-    for parca in re.split(r"[,;\t]+|\s+", satir):
-        p = parca.strip().strip('"').strip("'")
-        if not p or re.fullmatch(r"[-+]?[0-9]*[.]?[0-9]+", p):
-            continue
-        if re.fullmatch(r"[A-Za-z][A-Za-z0-9_.\-]*", p):
-            adlar.append(p)
-    return adlar
+def _etiketleri_ayikla(ham: str) -> List[str]:
+    """The region names in matrix order, read from the atlas label file.
 
-
-def _etiketleri_ayikla(ham: str, n: int) -> List[str]:
-    """Region names in matrix order, whatever shape the label file has.
-
-    The file may be one name per line, one line of comma-separated names, or
-    an index and a name per line, with any of comma, tab, semicolon or spaces
-    between them. So every token is read in order and the ones that look like
-    a name are kept. If that leaves a few too many, the first line is a header
-    ("index,name") and is dropped: the reading that matches the matrix is the
-    right one, and a mismatch is reported by the caller.
+    The published file is "ROI number;ROI name" with one numbered line per
+    region and a name that contains spaces ("1;L Precentral Gyrus"), so the
+    line is split on its separator and the field after the number is kept
+    whole. A header line, whose first field is not a number, is dropped, and a
+    file that lists only names with no numbers is read as it stands.
     """
-    satirlar = ham.lstrip("\ufeff").splitlines()
-    adlar = [a for satir in satirlar for a in _satirdan_adlar(satir)]
-    if len(adlar) != n and satirlar:
-        kirpik = [a for satir in satirlar[1:] for a in _satirdan_adlar(satir)]
-        if len(kirpik) == n:
-            return kirpik
+    satirlar = [s for s in ham.lstrip("\ufeff").splitlines() if s.strip()]
+    if not satirlar:
+        return []
+    ayirici = ";" if ";" in satirlar[0] else ("\t" if "\t" in satirlar[0] else ",")
+    adlar: List[str] = []
+    for satir in satirlar:
+        alanlar = [a.strip().strip('"').strip("'") for a in satir.split(ayirici)]
+        alanlar = [a for a in alanlar if a]
+        if not alanlar:
+            continue
+        if len(alanlar) == 1:
+            if not re.fullmatch(r"[0-9]+", alanlar[0]):
+                adlar.append(alanlar[0])
+            continue
+        if re.fullmatch(r"[0-9]+", alanlar[0]):
+            adlar.append(alanlar[1])          # "1;L Precentral Gyrus"
+        # otherwise the line is a header and is dropped
     return adlar
 
 
