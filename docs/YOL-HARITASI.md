@@ -19,6 +19,7 @@ Bütün işler tek listede. Eski numaralar (V, T, H, D, E) "Kod" sütununda; ayr
 | 1 | **Ölçüm düzeni:** ayrı rastgele akışlar, bulgu başına 12+ denek, %95 güven aralığı, ölçütler önceden dondurulmuş | T1 | Yapıldı (PR #6, 12 denek) | | Boş topluluk eklemek hiçbir bulguyu değiştirmez; her satırda denek sayısı ve aralık var |
 | 2 | **10.000+ nöron ve büyütme kuralı:** girdi sayısı ölçekle artar, ağırlık gerçek girdi oranına bölünür, nörondan nöroya girdi farkı korunur, dinlenme hızı ve dalgalanma küçük ağa eşlenir | H1 | Kuruldu (PR #9, 10.950 nöron, 1,19 milyon sinaps); büyük ağda 9/17 ve 7/17 (küçük ağ 11/17; sabit hesap yoluyla), ölçüt henüz tutmuyor | 1 | 17 bulgunun ana ölçüleri küçük ve büyük ağda güven aralıkları içinde aynı |
 | 3 | **Tek gelişim takvimi:** bebek, ergen, yetişkin aynı beynin takvimdeki anlık görüntüleri; beyin öğrendiklerini koruyarak büyüyebilir | H3 | Kuruldu (PR #9); sabit hesap yoluyla ayar grubunda 2/5, ayrı grupta 1/5 | 2 | Her evre kendi bulgusunu geçer (ergende uzun SSRT, zayıf sönme, güçlü ödül sinyali); farklar takvimden çıkar, elle verilmez |
+| 3b | **Gelişim motoru:** sinapslar seyrek doğsun, etkinlikle kurulsun, bebeklikte aşırı üretilsin ve ergenliğe kadar budansın (aşağıdaki "Gelişim motoru" bölümü) | | Tasarım notu yazılacak | 3 | Sinaps yoğunluğu eğrisi: erken tepe, sonra budama; kritik dönem etkileri; tablo düşmez |
 | 4 | **Kadın ve erkek, örtüşen dağılımlardan kişiler:** grup yalnız ortalamada farklı, kişiden kişiye fark daha büyük | H4 | Kuruldu (PR #9) | 2 | Modeldeki grup farkı yayımlanmış etki büyüklüğünü aşmaz; literatürde fark olmayan yerde model de fark üretmez |
 | 5 | **Python ve telefon motoru eşitliği:** aynı tohumda iki motor; ileride sinapsları tarayıcıda aynı tohumdan üretmek (sayfa küçülür) | T2 | Sinaps listesi eşitliği sınanıyor; ateşleme eşitliği testi yok | 2 | Topluluk başına ateşleme farkı %5'in altında; 10 bin nöronlu sayfa 2 MB'ın altında |
 | 6 | **Telefonda hız:** ayrı iş parçacığı veya WebAssembly; gerçek S25+'ta ölçüm | H2, T2 | Sayfa 3,3 MB; sunucuda tam ağ gerçek zamanın ~%56'sı, hafif ağ gerçek zamanlı; telefonda ölçülmedi | 5 | S25+'ta 1 saniyelik beyin zamanı 1 saniyeden kısa |
@@ -33,7 +34,7 @@ Bütün işler tek listede. Eski numaralar (V, T, H, D, E) "Kod" sütununda; ayr
 | 14 | **Uyku ve uzun süreli öğrenme** (yetişkinin "yaşanmış" öğrenmesi için ön koşul) | V9 | Planlandı | 3 | Uykuda hafıza pekişmesi bulguları |
 | 15 | **Kullanım katmanı:** telefondan "Deney çalıştır", doğruluk panosu, sürüm etiketleri | | Planlandı | 5 | |
 | 16 | **Klinik araştırma modelleri** (tıbbi iddia yok) | V13 | Planlandı | 11 | |
-| 17 | **Ölçek: 50–100 bin nöron Actions'ta, ekran kartıyla milyonlar** | V10 | Planlandı | 5, 9 | |
+| 17 | **Ölçek fazları F0–F5** (aşağıdaki "Ölçek fazları" bölümü) | V10 | F0 sürüyor | 5, 9 | Her faz, bir önceki fazın kapısı açılmadan başlamaz |
 | 18 | **Kuzey yıldızı** | V14 | | hepsi | |
 
 V5 (duyular) `v5-duyular` dalında dondurulmuş duruyor; görme ve işitme girdisi 7 ve 10'da gerekirse oradan alınır.
@@ -142,3 +143,33 @@ V12'nin erken ve küçük hâli, biyolojik katmanın ödül ve karar döngüsün
 1. V1–V6: bölge düzeyinde basit (oran/algoritmik) modeller. Hızlı, her bulgu Actions'ta dakikalar içinde test edilir.
 2. V7: bölgelerin içi sivri nöronlarla yeniden kurulur; dışarıya açılan arayüz (portlar) aynı kalır, böylece testler değişmeden çalışır.
 3. V8–V10: gerçek bağlantı haritası ve milyonlarca nörona çıkış.
+
+## Ölçek fazları
+
+Ekrem'in sorusu üzerine yazıldı (16 Aralık): 86 milyar nörona giden yol kod değil, hesap gücü ve bağlantı verisi meselesi. Her faz, bir önceki fazın kapısı açılmadan başlamaz. Süreler kaba tahmindir, söz değildir.
+
+| Faz | Ölçek | Nerede koşar | Kapı (bir sonrakine geçiş şartı) | Kaba tahmin |
+|---|---|---|---|---|
+| F0 | 10 bin nöron | GitHub Actions, şimdiki düzen | Tablo iki grupta da en az 20/26 | 1–2 hafta |
+| F1 | 100 bin | Hızlandırılmış işlemci motoru; Mac ya da Colab | Bölgeler arası bağların çoğu açık atlas verisinden kuruluyor (8. adım) | 2–4 hafta |
+| F2 | 1 milyon | Ekran kartı motoru, kayıt noktalarıyla uzun koşular | İşlemci ve ekran kartı aynı tohumda aynı sonucu veriyor | 1–2 ay |
+| F3 | 10 milyon | Kiralık güçlü ekran kartı (bütçe kararı Ekrem'in) | F2'nin tablosu düşmemiş olmalı | — |
+| F4 | 100 milyon | Ekran kartı kümesi | Üniversite ya da araştırma ortaklığı, ücretsiz hesap süresi | — |
+| F5 | 86 milyar | Ulusal süper bilgisayar | Bugün bunu yapabilen bir ekip yok | — |
+
+**Sayı kadar yoğunluk da büyümeli.** Şu an nöron başına yaklaşık 108 sinaps var; insanda binlerce. Gerçekçilik için bağ yoğunluğu da artmalı, bu da her fazın maliyetini büyütür.
+
+## Gelişim motoru
+
+**Ekrem'in itirazı (16 Aralık):** beyin hazır sinapslarla doğmuyor. Haklı; şu anki ağ, bütün bağları kurulmuş hâlde doğuyor ve ağırlıkların çoğu elle ayarlanıyor. Büyütmede bu, ayar yükünün ölçekle birlikte büyümesi demek.
+
+**Yön.** Nöronlar doğuştan var ve kaba bölge haritası genetik olsun (8. adımdaki atlas verisi bunun kaynağı). Bölge içi ve bölgeler arası sinapslar ise seyrek başlasın; sonra:
+
+- etkinliğe bağlı sinaps oluşumu (birlikte ateşleyen hücreler arasında yeni bağ),
+- bebeklikte aşırı üretim, ergenliğe kadar budama ("kullan ya da kaybet"),
+- kritik dönemler: belli pencerelerde öğrenme hızlı, sonra yavaş,
+- geç olgunlaşan prefrontal korteks.
+
+**Ölçüt yine bilinen bulgular:** sinaps yoğunluğu eğrisinin erken tepe yapıp sonra budanması (Huttenlocher), kritik dönem etkileri ve mevcut tablonun düşmemesi.
+
+**Amaç:** elle ayarlanan ağırlıkları kurallarla değiştirmek. Önce kısa bir tasarım notu KARARLAR'a, sonra küçük ölçekte deneme; varsayılan yapı bayrakla birebir aynı kalsın.
