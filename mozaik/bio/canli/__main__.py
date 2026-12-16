@@ -63,7 +63,7 @@ def _net_dict(net) -> dict:
     return dict(
         N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods, syn_types=SYN_TYPES,
         pre_lag=net.pre_lag, refractory=net.refractory, every=net.consolidate_every,
-        a_plus=net.a_plus, a_minus=net.a_minus,
+        a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC, shock_lhb=S.SHOCK_LHB,
         blob=base64.b64encode(gzip.compress(raw, 9)).decode("ascii"), enc=2,
     )
 
