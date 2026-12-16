@@ -187,6 +187,12 @@ EXTN_LR = 1e-4         # tone -> extinction neurons, three-factor on dopamine
 EXTN_TAU_ELIG = 1500.0 # the tone must still be eligible when the shock fails to come
 EXTN_IL_W = 0.06       # IL -> extinction neurons (Senn 2014)
 EXTN_ITC_W = 0.06      # extinction neurons -> ITC -| CeA (Herry 2008; Amano 2010)
+# How busy the cue's cortical cells must be for their spikes to tag the
+# tone -> extinction-cell synapse. Measured at scale 3: the playing cue's
+# cortex sits at 3,07 on this trace, a silent one at 0,03 and background at
+# 0,32, so a threshold near 1 keeps every cue but the playing one out of the
+# learning. 0 means no gate and leaves the network bit for bit as it was.
+EXTN_PRE_CA = 0.0
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
@@ -784,7 +790,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                 _ext = f"BLA_ext_{k}" if EXTN_PER_CUE else "BLA_ext"
                 C(f"CTX_sens_{k}", _ext, p=0.15, w=EXTN_W0, delay=6, plastic="d1",
                   elig_rule="pre", modulator=("rahatlama" if EXTN_REL_MOD else "da"),
-                  lr=EXTN_LR, w_max=EXTN_WMAX,
+                  lr=EXTN_LR, w_max=EXTN_WMAX, pre_thresh=EXTN_PRE_CA,
                   soft_bounds=True, tau_elig=EXTN_TAU_ELIG, relax_tau=EXT_RELAX,
                   reference="ses -> sönme hücreleri; şok gelmeyince gelen rahatlama "
                             "dopaminiyle güçlenir (Herry 2008; Salinas-Hernández 2018)")
