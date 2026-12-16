@@ -136,7 +136,7 @@ FEAR_LHB_LR = 2e-5
 # düzenekte bağ, ses uygunken sabit bir sürücüyle güçlenir; şokun dopamini
 # çökertmesi (0,3-1,7 Hz, taban ~4,7 Hz) bu güçlenmeyi iptal eder. Yani
 # "şok gelmediyse öğren" kuralı, rahatlama sinyalini beklemeden kurulur.
-EXT_VETO_ON = False
+EXT_VETO_ON = True
 EXT_VETO_DRIVE = 0.30    # ses uygunken sabit öğrenme sürücüsü
 EXT_VETO_DIP = 0.05      # dopamin çöküşünün ölü bölgesi (tabanın oranı olarak)
 EXT_VETO_TAU_DIP = 200.0 # çöküş ~200 ms'lik bir süzgeçten okunur
@@ -146,7 +146,7 @@ EXT_VETO_LR = 2e-4        # bu bağın öğrenme hızı
 EXT_VETO_TAU_TONIC = 10000.0  # vetonun karşılaştırma tabanının uyum süresi (ms)
 
 # Rahatlama hücreleri: şokun beklendiği anda ateşler, şok geldiyse susar.
-REL_ON = False
+REL_ON = True
 REL_N = 20             # rahatlama hücresi sayısı (ölçekle çarpılır)
 REL_BIAS = -1.0        # girdisiz sessiz dursunlar
 REL_TIME_W = 0.05      # şokun beklendiği andaki zaman hücreleri -> rahatlama (KARARLAR #113)
@@ -155,18 +155,18 @@ REL_DA_W = 0.03        # rahatlama -> dopamin hücreleri
 REL_LHB_W = 0.0        # LHb -> rahatlama; kapı olarak denendi, işe yaramadı (KARARLAR #113)
 REL_TONIC_HZ = 1.0     # "rahatlama" modülatörünün karşılaştırma tabanı
 REL_DEADZONE = 3.0     # ölü bölge: koşullanmadaki 1 Hz sızıntı sinyal saymasın (KARARLAR #114)
-EXTN_REL_MOD = False   # ses -> sönme hücresi bağı dopamin yerine rahatlamayı okusun
-EXTN_PER_CUE = False   # her ipucu için ayrı sönme hücresi kümesi (Herry 2008 seçiciliği)
+EXTN_REL_MOD = True    # ses -> sönme hücresi bağı dopamin yerine rahatlamayı okusun
+EXTN_PER_CUE = True    # her ipucu için ayrı sönme hücresi kümesi (Herry 2008 seçiciliği)
 # Her ipucunun bazolateral amigdalada kendi korku hücreleri (KARARLAR #114). Sönme
 # çalışıyordu ama bütün sesleri birden söndürüyordu, çünkü korku tek bir merkezi
 # amigdala hızıydı. Burada her ses bazolateral amigdalanın kendi payına bağlanıyor
 # ve o ipucunun sönme hücreleri yalnız o payı, yerel ara nöronlar üzerinden
 # susturuyor (Herry 2008; Trouche 2013; Amano 2010 ITC yolunun yerel karşılığı).
-FEAR_PER_CUE = False   # ipucuna özgü korku hücreleri; EXT_NEURONS ve EXTN_PER_CUE ister
+FEAR_PER_CUE = True    # ipucuna özgü korku hücreleri; EXT_NEURONS ve EXTN_PER_CUE ister
 FEAR_FS_N = 10         # ipucu başına yerel ara nöron sayısı (ölçekle çarpılır)
 FEAR_FS_BIAS = -1.0    # girdisiz sessiz dursunlar (ara nöron tonik ateşlerse korku hiç kurulmuyor)
 FEAR_FS_W = 0.06       # sönme hücreleri -> o ipucunun yerel ara nöronları
-FEAR_FS_BLA_W = 0.10   # yerel ara nöronlar -| o ipucunun korku hücreleri
+FEAR_FS_BLA_W = 1.00   # yerel ara nöronlar -| o ipucunun korku hücreleri
 EXT_REL_MOD = False    # ses -> IL öğrenmesi dopamin yerine rahatlama hücrelerini okusun
 EXT_REL_LR = 2e-4      # o bağın öğrenme hızı
 # Extinction neurons in the basolateral amygdala (KARARLAR #108). Herry 2008
@@ -178,15 +178,28 @@ EXT_REL_LR = 2e-4      # o bağın öğrenme hızı
 # conditioning ended (KARARLAR #103). These cells are quiet at rest, wake with
 # infralimbic input, and learn the tone from the relief burst of dopamine at
 # the moment the shock does not come (Salinas-Hernandez 2018).
-EXT_NEURONS = False
+EXT_NEURONS = True
 EXTN_N = 40            # extinction neurons (the fear cells are the 80 in BLA)
 EXTN_BIAS = -1.0       # quiet without infralimbic drive
 EXTN_W0 = 0.003
 EXTN_WMAX = 0.15
-EXTN_LR = 1e-4         # tone -> extinction neurons, three-factor on dopamine
+EXTN_LR = 2e-4         # tone -> extinction neurons, three-factor on dopamine
 EXTN_TAU_ELIG = 1500.0 # the tone must still be eligible when the shock fails to come
-EXTN_IL_W = 0.06       # IL -> extinction neurons (Senn 2014)
-EXTN_ITC_W = 0.06      # extinction neurons -> ITC -| CeA (Herry 2008; Amano 2010)
+EXTN_IL_W = 0.00       # IL -> extinction neurons (Senn 2014)
+EXTN_ITC_W = 0.00      # extinction neurons -> ITC -| CeA (Herry 2008; Amano 2010)
+# How busy the cue's cortical cells must be for their spikes to tag the
+# tone -> extinction-cell synapse. Measured at scale 3: the playing cue's
+# cortex sits at 3,07 on this trace, a silent one at 0,03 and background at
+# 0,32, so a threshold near 1 keeps every cue but the playing one out of the
+# learning. 0 means no gate and leaves the network bit for bit as it was.
+EXTN_PRE_CA = 1.0
+
+# Ceiling on a cue -> lateral amygdala synapse. Measured at scale 3 after the
+# table's own 12 pairings: every thalamic synapse and half the cortical ones
+# sit exactly on this ceiling, so more training cannot raise the response and
+# the conditioned ratio stops at about 1,9 (the finding asks for 2). A tuned
+# value: fit on the tuning seeds, judged on the held-out group (KARARLAR #118).
+FEAR_W_MAX = 0.12
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
@@ -545,11 +558,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C(f"CTX_sens_{k}", "PFC", p=0.06, w=0.05, delay=5,
           reference="duyu -> asosiyasyon -> prefrontal (Felleman & Van Essen 1991)")
         C(f"CTX_sens_{k}", "BLA", p=0.1, w=0.01, delay=8, plastic="d1", modulator="ne",
-          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0, post_sel=bla_pay[k],
+          lr=lr_fear, w_max=FEAR_W_MAX, elig_rule="pre", tau_elig=300.0, post_sel=bla_pay[k],
           reference="duyu korteksi -> lateral amigdala; şokla gelen noradrenalin öğrenmeyi açar "
                     "(LeDoux 2000; Johansen 2014)")
         C(f"TH_sens_{k}", "BLA", p=0.1, w=0.01, delay=4, plastic="d1", modulator="ne",
-          lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0, post_sel=bla_pay[k],
+          lr=lr_fear, w_max=FEAR_W_MAX, elig_rule="pre", tau_elig=300.0, post_sel=bla_pay[k],
           reference="talamus -> lateral amigdala, kısa yol (LeDoux 2000; Johansen 2014)")
         if FEAR_LHB_ON:
             C(f"CTX_sens_{k}", "LHb", p=0.15, w=FEAR_LHB_W0, delay=6, plastic="d1",
@@ -794,7 +807,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                 _ext = f"BLA_ext_{k}" if EXTN_PER_CUE else "BLA_ext"
                 C(f"CTX_sens_{k}", _ext, p=0.15, w=EXTN_W0, delay=6, plastic="d1",
                   elig_rule="pre", modulator=("rahatlama" if EXTN_REL_MOD else "da"),
-                  lr=EXTN_LR, w_max=EXTN_WMAX,
+                  lr=EXTN_LR, w_max=EXTN_WMAX, pre_thresh=EXTN_PRE_CA,
                   soft_bounds=True, tau_elig=EXTN_TAU_ELIG, relax_tau=EXT_RELAX,
                   reference="ses -> sönme hücreleri; şok gelmeyince gelen rahatlama "
                             "dopaminiyle güçlenir (Herry 2008; Salinas-Hernández 2018)")

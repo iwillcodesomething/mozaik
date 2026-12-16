@@ -102,12 +102,17 @@ class Projection:
     global synapse arrays; ``idx`` gives this projection's synapses there."""
 
     def __init__(self, pre, post, p=0.1, w=0.05, syn="ampa", delay=2, nmda_ratio=0.0,
-                 plastic=None, lr=0.0, w_max=0.0, ca_thresh=0.0, topographic=None, reference="", name="",
+                 plastic=None, lr=0.0, w_max=0.0, ca_thresh=0.0, pre_thresh=0.0, topographic=None, reference="", name="",
                  elig_rule="stdp", tau_elig=1000.0, modulator="da", relax_tau=0.0, soft_bounds=False):
         self.pre, self.post = pre, post
         self.p, self.w, self.syn, self.delay = p, w, syn, int(delay)
         self.nmda_ratio, self.plastic, self.lr = nmda_ratio, plastic, lr
         self.ca_thresh = ca_thresh   # "coinc": postsynaptic activity needed before LTP (BCM-like)
+        # "pre": how busy the presynaptic cell has to be for its spike to tag
+        # the synapse. Without it a cortical cell's background firing tags a
+        # synapse just as a cue does, and a modulator that arrives later then
+        # strengthens every cue's synapses alike (KARARLAR #118).
+        self.pre_thresh = pre_thresh
         self.w_max = w_max or 3.0 * w
         self.topographic, self.reference, self.name = topographic, reference, name
         # "stdp": eligibility from spike timing (pre before post +, post before pre -)
@@ -373,6 +378,7 @@ class Network:
         nodep = np.array([pr.elig_rule == "coinc" for pr in self.projs] + [False])
         soft = np.array([bool(getattr(pr, "soft_bounds", False)) for pr in self.projs] + [False])
         cath = np.array([getattr(pr, "ca_thresh", 0.0) for pr in self.projs] + [0.0])
+        prethr = np.array([getattr(pr, "pre_thresh", 0.0) for pr in self.projs] + [0.0])
         tau_e = np.array([pr.tau_elig for pr in self.projs] + [1000.0])
         relax = np.array([self.consolidate_every / pr.relax_tau if pr.relax_tau else 0.0
                           for pr in self.projs] + [0.0])
@@ -388,6 +394,8 @@ class Network:
         self.pl_nodep = nodep[self.sproj[plast]]
         self.pl_soft = soft[self.sproj[plast]]
         self.pl_cath = cath[self.sproj[plast]]
+        self.pl_prethr = prethr[self.sproj[plast]]
+        self._any_prethr = bool((self.pl_prethr > 0.0).any())
         self.pl_mod = modi[self.sproj[plast]]
         self.pl_relax = relax[self.sproj[plast]]
         # Synapses pulled back toward their starting weight move even while idle,
@@ -556,7 +564,14 @@ class Network:
         if len(kk):
             pr = self.pl_prerule[kk]
             if pr.any():
-                self._pre_hist[self.t % self.pre_lag] = kk[pr]
+                k1 = kk[pr]
+                if self._any_prethr:
+                    # a spike tags its synapse only while the presynaptic cell
+                    # is busy, so background firing leaves no tag
+                    thr = self.pl_prethr[k1]
+                    k1 = k1[(thr <= 0.0) | (self.ca[self.pl_pre[k1]] > thr)]
+                if len(k1):
+                    self._pre_hist[self.t % self.pre_lag] = k1
             k2 = kk[~(pr | self.pl_nodep[kk])]
             self.elig[k2] -= self.a_minus * self.trace[self.pl_post[k2]]
 

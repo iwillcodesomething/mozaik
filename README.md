@@ -51,7 +51,7 @@ The repository contains two models that share the same list of findings.
 
 ### 1. Biological layer (spiking network, `mozaik/bio/`)
 
-Neuron counts per block are summed from `build_skeleton(scale=3)` (12,030 in total); arrows are excitatory or inhibitory projections between blocks; dotted arrows are neuromodulator read-outs that gate learning.
+Neuron counts per block are summed from `build_skeleton(scale=3)` (12,690 in total); arrows are excitatory or inhibitory projections between blocks; dotted arrows are neuromodulator read-outs that gate learning.
 
 ```mermaid
 flowchart LR
@@ -86,8 +86,8 @@ flowchart LR
 | Synapses | Conductance-based with reversal potentials; AMPA (5 ms), NMDA (100 ms, Mg²⁺ block, Jahr & Stevens 1990), GABA-A (10 ms), GABA-B (150 ms); a conduction delay per projection |
 | Plasticity | Three-factor learning: pre/post coincidence writes an eligibility trace, and dopamine (reward pathways) or noradrenaline (amygdala fear pathway) converts it into weight change (Izhikevich 2007; Frémaux & Gerstner 2016). D1 synapses learn with dopamine, D2 synapses against it (Shen et al. 2008). Soft weight bounds. Hebbian learning on the empathy pathway |
 | Neuromodulation | Dopamine is read out from the actual firing of the simulated VTA/SNc population, not set by a formula, with separate critic and actor read-outs; noradrenaline from the locus coeruleus population |
-| Size (default, scale 3) | **12,030 neurons, about 1.32 million synapses, 65 populations, 215 projections** (counted from `build_skeleton(scale=3)` on the code in this branch; the earlier "10,950 neurons" figure predates the emotion-track regions) |
-| Scaling rule | Fan-in grows with scale and weights are normalised by real in-degree, so resting rates and variability match the smaller 4,010-neuron network (`--olcek 1`) |
+| Size (default, scale 3) | **12,690 neurons, about 1.36 million synapses, 74 populations, 248 projections** (counted from `build_skeleton(scale=3)` on the code in this branch; the earlier "10,950 neurons" figure predates the emotion-track regions) |
+| Scaling rule | Fan-in grows with scale and weights are normalised by real in-degree, so resting rates and variability match the smaller 4,230-neuron network (`--olcek 1`) |
 | Engine | All neurons of all populations live in global NumPy arrays; spikes are delivered event by event through a ring buffer (one vectorised scatter per 1 ms step) |
 | Reproducibility | Per-population random streams (adding a population does not reshuffle the others); CI pins NumPy's AVX2 code path because AVX-512 rounding changed spiking results across runners; result files record the compute path and merging refuses mixed paths |
 | Life stages and sex | One growth schedule (infant, adolescent, adult snapshots of the same brain) and female/male settings drawn as overlapping distributions, limited to replicated average effect sizes |
@@ -167,7 +167,7 @@ None is required. The code reads three optional ones:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `MOZAIK_OLCEK` | `3` | Network scale for the findings runner: `3` = 12,030 neurons, `1` = the 4,010-neuron network. `--olcek` overrides it |
+| `MOZAIK_OLCEK` | `3` | Network scale for the findings runner: `3` = 12,690 neurons, `1` = the 4,230-neuron network. `--olcek` overrides it |
 | `MOZAIK_WORKERS` | all CPU cores | Number of parallel processes for the findings runner (one simulated subject per process) |
 | `NPY_DISABLE_CPU_FEATURES` | unset | Set to `X86_V4,AVX512_ICL,AVX512_SPR` before starting Python to use NumPy's AVX2 code path, as CI does; needed only to reproduce CI numbers bit for bit |
 
@@ -175,7 +175,7 @@ None is required. The code reads three optional ones:
 
 ## Quickstart
 
-Run a reduced version of every biological-layer experiment (one subject per task, shorter sessions, the 4,010-neuron network) and print the findings table:
+Run a reduced version of every biological-layer experiment (one subject per task, shorter sessions, the 4,230-neuron network) and print the findings table:
 
 ```bash
 python -m mozaik.bio.bulgular --quick --olcek 1 --out out/quick
@@ -183,7 +183,7 @@ python -m mozaik.bio.bulgular --quick --olcek 1 --out out/quick
 
 This takes about 2–3 minutes on a 4-core machine and writes `out/quick/biyolojik.md` and `biyolojik.json` (table text is in Turkish; finding IDs match the table below). With one subject and short sessions the pass count is lower than in the full 12-subject measurement (12/26 in our run); it is a smoke test, not a result.
 
-Run one simulated subject on one experiment (a two-armed bandit with 80% and 20% reward probability, 60 trials, the 4,010-neuron network; about 1 minute on one core):
+Run one simulated subject on one experiment (a two-armed bandit with 80% and 20% reward probability, 60 trials, the 4,230-neuron network; about 1 minute on one core):
 
 ```bash
 MOZAIK_OLCEK=1 python -c "
@@ -196,7 +196,7 @@ print(f\"win-stay {o['ws']:.0%}, lose-shift {o['ls']:.0%}\")
 
 With seed 0 this printed 75% for the better machine, 54% win-stay and 48% lose-shift in our run. Other seeds are other subjects and give other values.
 
-Build the live brain page (the full 12,030-neuron network, every synapse included) and open it in any browser, offline:
+Build the live brain page (the full 12,690-neuron network, every synapse included) and open it in any browser, offline:
 
 ```bash
 python -m mozaik.bio.canli --out out/live   # writes out/live/mozaik-canli.html (~3.4 MB, about 2.5 min on one core)
