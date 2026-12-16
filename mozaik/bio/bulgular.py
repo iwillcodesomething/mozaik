@@ -225,6 +225,18 @@ def bandit_rows(subs):
     ]
 
 
+# Wait between the shocks and the test (KARARLAR #115). A test taken right
+# after the shocks reads a hot network: the stress tone has not come down, and
+# the response is higher than the synapses alone explain. The extinction test
+# comes 30 trials later, by which time the network has cooled, so comparing the
+# two measured the cooling and called it extinction. Both tests now follow an
+# equally long quiet period, so they are read from the same state. Measured:
+# with the flags off the response is stable either way (16.2 -> 15.4, 9.9 ->
+# 10.6, 11.6 -> 11.3 Hz over three seeds), so this changes no verdict; with two
+# cues conditioned at once the difference is large.
+FEAR_WASH_MS = 75000   # 30 trials' worth of quiet, the length of the extinction phase
+
+
 def fear_subject(seed, n_train=12, n_ext=30, evre="yetiskin", cinsiyet=None):
     sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
     sk.net.plasticity = False
@@ -233,6 +245,8 @@ def fear_subject(seed, n_train=12, n_ext=30, evre="yetiskin", cinsiyet=None):
     for _ in range(n_train):
         T.fear_trial(sk, stim=2, shock=10.0)
         T.fear_trial(sk, stim=3)              # unpaired tone, never shocked
+    for _ in range(FEAR_WASH_MS):             # let the stress tone come down
+        sk.step()
     sk.net.plasticity = False
     o["post_p"] = np.mean([T.fear_trial(sk, stim=2)[0] for _ in range(3)])
     o["post_u"] = np.mean([T.fear_trial(sk, stim=3)[0] for _ in range(3)])

@@ -284,11 +284,19 @@ class Network:
         # sample is drawn as always and then filtered, so no other
         # projection's wiring changes.
         pre_sel = kw.pop("pre_sel", None)
+        # ``post_sel`` is its mirror on the target side: one projection can
+        # reach part of a population's cells only, so a cue can have its own
+        # fear cells inside a shared nucleus. Filtered the same way, after the
+        # sample, so no other projection's wiring changes.
+        post_sel = kw.pop("post_sel", None)
         pr = Projection(self.pops[pre], self.pops[post], name=kw.pop("name", f"{pre}->{post}"), **kw)
         pr.net = self
         rows, cols, vals = pr.sample(self.stream("proj", pr.name))
         if pre_sel is not None:
             keep = np.isin(cols, np.asarray(pre_sel))
+            rows, cols, vals = rows[keep], cols[keep], vals[keep]
+        if post_sel is not None:
+            keep = np.isin(rows, np.asarray(post_sel))
             rows, cols, vals = rows[keep], cols[keep], vals[keep]
         if het > 0 and len(rows):
             # With k random inputs a neuron's summed input differs from its
@@ -382,6 +390,13 @@ class Network:
         self.pl_cath = cath[self.sproj[plast]]
         self.pl_mod = modi[self.sproj[plast]]
         self.pl_relax = relax[self.sproj[plast]]
+        # Synapses pulled back toward their starting weight move even while idle,
+        # but only while they are actually away from that weight.
+        self.pl_rx = np.flatnonzero(self.pl_relax != 0.0)
+        self.pl_rx_flag = np.zeros(len(plast), bool)
+        self.pl_rx_flag[self.pl_rx] = True
+        self._rx_live = np.zeros(0, dtype=np.int64)
+        self._rx_in = np.zeros(len(plast), bool)
         self.pl_w0 = self.sw[plast].copy()
         self.pl_decay = np.exp(-self.consolidate_every / tau_e[self.sproj[plast]])
         self.elig = np.zeros(len(plast))
@@ -546,18 +561,51 @@ class Network:
             self.elig[k2] -= self.a_minus * self.trace[self.pl_post[k2]]
 
     def _consolidate(self):
+        # Only two kinds of plastic synapse can move: one whose eligibility is
+        # not zero, and one that is pulled back toward its starting weight.
+        # Every other one would compute w + 0 + 0 and then clip a weight already
+        # inside its bounds, so leaving it out changes no bit and saves most of
+        # the work: at a typical step about a tenth of the plastic synapses are
+        # eligible. The weights start inside their bounds and every update
+        # clips, so the skipped ones need no clipping (KARARLAR #117).
         every = self.consolidate_every
         sig = np.array([self.modulators[n].signal() if n in self.modulators else 0.0
                         for n in self.mod_names])
-        mod = np.where(self.pl_hebb, 1.0, sig[self.pl_mod])
-        w = self.sw[self.pl]
-        dw = self.pl_lr * mod * self.elig * every
-        if self.pl_soft.any():
-            f = np.where(dw > 0, (self.pl_wmax - w) / self.pl_wmax, w / self.pl_wmax)
-            dw = np.where(self.pl_soft, dw * f, dw)
-        w = w + dw + self.pl_relax * (self.pl_w0 - w)
-        np.clip(w, 0.0, self.pl_wmax, out=w)
-        self.sw[self.pl] = w
+        act = np.flatnonzero(self.elig)
+        if len(act):
+            i = self.pl[act]
+            wmax = self.pl_wmax[act]
+            w = self.sw[i]
+            mod = np.where(self.pl_hebb[act], 1.0, sig[self.pl_mod[act]])
+            dw = self.pl_lr[act] * mod * self.elig[act] * every
+            soft = self.pl_soft[act]
+            if soft.any():
+                f = np.where(dw > 0, (wmax - w) / wmax, w / wmax)
+                dw = np.where(soft, dw * f, dw)
+            w = w + dw + self.pl_relax[act] * (self.pl_w0[act] - w)
+            np.clip(w, 0.0, wmax, out=w)
+            self.sw[i] = w
+            rxa = act[self.pl_rx_flag[act]]
+            if len(rxa):
+                fresh = rxa[~self._rx_in[rxa]]
+                if len(fresh):
+                    self._rx_in[fresh] = True
+                    self._rx_live = np.concatenate((self._rx_live, fresh))
+        live = self._rx_live
+        if len(live):
+            idle = live[self.elig[live] == 0.0]
+            if len(idle):
+                i = self.pl[idle]
+                w = self.sw[i]
+                w = w + self.pl_relax[idle] * (self.pl_w0[idle] - w)
+                np.clip(w, 0.0, self.pl_wmax[idle], out=w)
+                self.sw[i] = w
+            # one that has come all the way back to its starting weight is a
+            # no-op from here on, so it leaves the list until learning moves it
+            keep = self.sw[self.pl[live]] != self.pl_w0[live]
+            if not keep.all():
+                self._rx_in[live[~keep]] = False
+                self._rx_live = live[keep]
         self.elig *= self.pl_decay
 
     def dopamine(self):
