@@ -22,7 +22,7 @@ import json
 import os
 import sys
 import urllib.request
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
 import numpy as np
 
@@ -186,12 +186,6 @@ def _indeksler(etiketler: List[str], desen: str) -> List[int]:
     return [i for i, e in enumerate(etiketler) if e in aranan]
 
 
-def _yarim(etiket: str) -> Optional[str]:
-    """Which side of the brain a label names, as the atlas writes it."""
-    bas = etiket.split(" ", 1)[0]
-    return bas if bas in ("L", "R") else None
-
-
 def tabloyu_kur(etiketler: List[str], M: np.ndarray) -> Tuple[List[str], np.ndarray]:
     """Fold the atlas matrix into one Mozaik-region matrix.
 
@@ -199,17 +193,6 @@ def tabloyu_kur(etiketler: List[str], M: np.ndarray) -> Tuple[List[str], np.ndar
     symmetric, so each pair is read in both directions and averaged: the
     atlas cannot tell a forward projection from a backward one, and claiming
     a direction it does not measure would be a made-up number.
-
-    A pair is read within each hemisphere. A Mozaik region usually stands for
-    the left and the right copy of an atlas region, so the block for two of
-    them holds two same-side cells and two opposite-side ones; fibre tracking
-    scores a path between two regions that are not each other's mirror and sit
-    on opposite sides at nearly zero, so averaging all four halves the number
-    or worse. The anterior insula and the anterior cingulate are connected in
-    every human study and this is what pushed their cell to a hundredth of the
-    table's top. Where a region is one-sided, such as the right inferior
-    frontal gyrus, the opposite-side cells are all there is and the whole
-    block is read (KARARLAR #124).
     """
     ort = M.mean(axis=0)
     ort = 0.5 * (ort + ort.T)
@@ -222,23 +205,18 @@ def tabloyu_kur(etiketler: List[str], M: np.ndarray) -> Tuple[List[str], np.ndar
 
     idx = {a: sorted({i for d in E.ESLESME[a] for i in _indeksler(etiketler, d)})
            for a in adlar}
-    yan = [_yarim(e) for e in etiketler]
     T = np.zeros((len(adlar), len(adlar)))
     for i, a in enumerate(adlar):
         for j, b in enumerate(adlar):
             if i == j:
                 continue
+            blok = ort[np.ix_(idx[a], idx[b])]
             # a region standing for itself contributes nothing: the atlas
             # measures no self-connection and a zero would pull the mean down
             if set(idx[a]) == set(idx[b]):
                 T[i, j] = 0.0
                 continue
-            ayni = [(x, y) for x in idx[a] for y in idx[b]
-                    if yan[x] == yan[y] and yan[x] is not None]
-            if ayni:
-                T[i, j] = float(np.mean([ort[x, y] for x, y in ayni]))
-            else:
-                T[i, j] = float(ort[np.ix_(idx[a], idx[b])].mean())
+            T[i, j] = float(blok.mean())
     tepe = T.max()
     if tepe > 0:
         T = T / tepe
