@@ -103,7 +103,8 @@ class Projection:
 
     def __init__(self, pre, post, p=0.1, w=0.05, syn="ampa", delay=2, nmda_ratio=0.0,
                  plastic=None, lr=0.0, w_max=0.0, ca_thresh=0.0, pre_thresh=0.0, topographic=None, reference="", name="",
-                 elig_rule="stdp", tau_elig=1000.0, modulator="da", relax_tau=0.0, soft_bounds=False):
+                 elig_rule="stdp", tau_elig=1000.0, modulator="da", relax_tau=0.0, soft_bounds=False,
+                 dep_u=0.0, dep_tau=200.0):
         self.pre, self.post = pre, post
         self.p, self.w, self.syn, self.delay = p, w, syn, int(delay)
         self.nmda_ratio, self.plastic, self.lr = nmda_ratio, plastic, lr
@@ -125,6 +126,13 @@ class Projection:
         # soft bounds: potentiation shrinks near w_max, depression near 0
         # (van Rossum et al. 2000); stops a strong synapse running away
         self.soft_bounds = soft_bounds
+        # Short-term depression: each spike uses up a fraction ``dep_u`` of the
+        # synapse's resources, which come back with ``dep_tau``. A synapse like
+        # this passes on a change in the presynaptic rate but not its level,
+        # because a steady train settles at a reduced strength while a sudden
+        # rise arrives before the resources fall (Abbott, Varela, Sen & Nelson
+        # 1997; Tsodyks & Markram 1997). dep_u = 0 leaves delivery untouched.
+        self.dep_u, self.dep_tau = dep_u, dep_tau
         self.idx = None
 
     def sample(self, rng):
@@ -237,6 +245,13 @@ class Network:
         self.N = 0
         self.t = 0
         self.modulators: Dict[str, Modulator] = {}
+        # A neuromodulator can also change how easily a population fires, not
+        # only how its synapses learn: noradrenaline raises cortical
+        # excitability for as long as it is released (Foote & Morrison 1987;
+        # Berridge & Waterhouse 2003). Each entry is (modulator, slice, gain)
+        # and an empty list leaves ``step`` bit for bit as it was.
+        self.mod_drive: List[tuple] = []
+        self._has_dep = False
         self.consolidate_every = 10
         self.tau_elig = 1000.0
         self.a_plus, self.a_minus = 1.0, 1.05
@@ -367,6 +382,15 @@ class Network:
         for k, pr in enumerate(self.projs):
             pr.idx = np.flatnonzero(self.sproj == k)
         self._pending = []
+        depu = np.array([getattr(pr, "dep_u", 0.0) for pr in self.projs] + [0.0])
+        deptau = np.array([getattr(pr, "dep_tau", 200.0) for pr in self.projs] + [200.0])
+        self.dep_idx = np.flatnonzero(depu[self.sproj] > 0.0)
+        self._has_dep = len(self.dep_idx) > 0
+        self.sres = np.ones(len(self.sw))          # 1.0 = rested
+        # what a spike leaves behind, 1.0 where the synapse does not depress,
+        # and how much of the gap closes each millisecond
+        self._keep_of = 1.0 - depu[self.sproj]
+        self.dep_rec = 1.0 / deptau[self.sproj[self.dep_idx]] if self._has_dep else np.zeros(0)
         self.D = int(self.sdel.max()) + 1 if len(self.sdel) else 2
         self.buf = np.zeros((self.D, len(SYN_TYPES), N))
         # plasticity
@@ -453,6 +477,11 @@ class Network:
             self._noise_i = 0
         I = self.bias + self.ext + self.noise * self._noise_buf[self._noise_i]
         self._noise_i += 1
+        if self.mod_drive:
+            for name, sl, gain in self.mod_drive:
+                m = self.modulators.get(name)
+                if m is not None:
+                    I[sl] += gain * m.signal()
         mg = 1.0 / (1.0 + np.exp(-0.062 * v) * (1.0 / 3.57))
         gE = g[0] + g[1] * mg
         gI = g[2] + g[3]
@@ -481,6 +510,9 @@ class Network:
         self.trace *= self._tr_decay
         self.trace[s] += 1.0
         self.rate += (s * (1000.0 / dt) - self.rate) * (dt / 50.0)
+        if self._has_dep:                          # resources come back
+            d = self.dep_idx
+            self.sres[d] += (1.0 - self.sres[d]) * self.dep_rec
         self.ext[:] = 0.0
         fired = np.flatnonzero(s)
         if len(self.pl) and self.plasticity:
@@ -525,14 +557,23 @@ class Network:
         k = self._syn_of(self.pre_ptr, fired)
         if not len(k):
             return
+        w = self.sw[k]
+        if self._has_dep:
+            # a depressing synapse delivers what is left of its resources, then
+            # uses up its share of them; a rested synapse has sres == 1.0, so
+            # a network with no such synapse never reaches this branch
+            w = w * self.sres[k]
         slot = (self.t + self.sdel[k]) % self.D
         flat = (slot * len(SYN_TYPES) + self.styp[k]) * self.N + self.spost[k]
-        np.add.at(self.buf.reshape(-1), flat, self.sw[k])
-        nk = k[self.snmda[k] > 0]
-        if len(nk):
-            slot = (self.t + self.sdel[nk]) % self.D
-            flat = (slot * len(SYN_TYPES) + SYN_ID["nmda"]) * self.N + self.spost[nk]
-            np.add.at(self.buf.reshape(-1), flat, self.sw[nk] * self.snmda[nk])
+        np.add.at(self.buf.reshape(-1), flat, w)
+        nk = self.snmda[k] > 0
+        if nk.any():
+            kk = k[nk]
+            slot = (self.t + self.sdel[kk]) % self.D
+            flat = (slot * len(SYN_TYPES) + SYN_ID["nmda"]) * self.N + self.spost[kk]
+            np.add.at(self.buf.reshape(-1), flat, w[nk] * self.snmda[kk])
+        if self._has_dep:
+            self.sres[k] *= self._keep_of[k]
 
     def _pre_rule_due(self):
         """Presynaptic-rule eligibility arrives ``pre_lag`` ms after the
@@ -631,6 +672,14 @@ class Network:
     def add_modulator(self, name, pop, tonic, **kw):
         self.modulators[name] = Modulator(name, self.pops[pop], tonic, **kw)
         return self.modulators[name]
+
+    def add_mod_drive(self, name, pop, gain):
+        """Let a neuromodulator add (or, with a negative gain, take away) tonic
+        input to a population while it is released. The amount is the
+        modulator's own phasic signal times ``gain``, so it lasts as long as
+        the modulator's filter does, which is what carries an effect across
+        hundreds of milliseconds that a synapse could not."""
+        self.mod_drive.append((name, self.pops[pop].sl, float(gain)))
 
     # dopamine shortcuts used by tasks, drugs and the page
     da_gain = property(lambda self: self.modulators["da"].gain,

@@ -71,6 +71,48 @@ EXP_RULE = "pre"
 EXP_DELAY = 100
 EXP_TAU_ELIG = 50.0
 EFF_GAIN = 1.0   # stronger loop gain made one channel stay on at rest (bistable)
+# --- frustrative nonreward: the missing reward has to reach the motor loop ---
+# A reward that fails to arrive is heard loudly by the lateral habenula
+# (+5.7 Hz) and the RMTg (+11.2 Hz), and the dopamine dip that follows lowers
+# motor drive, so the next response comes later. Amsel (1958) measured the
+# opposite: it comes sooner. The arousal arm is what is missing. The habenula
+# projects to the parabrachial nucleus (Herkenham & Nauta 1979), which
+# projects to the central amygdala (Bernard & Besson 1990; Han et al. 2015),
+# which drives the locus coeruleus through CRF (Valentino 2008), whose
+# noradrenaline raises cortical excitability for as long as it is released
+# (Foote & Morrison 1987; Berridge & Waterhouse 2003). Off by default until
+# the measurement says it works (KARARLAR #123).
+FRUST_ON = False
+FRUST_PBN_N = 25        # parabrachial nucleus, about the size of the LC here
+FRUST_PBN_BIAS = 0.5    # sits below threshold so only a change in LHb gets through
+FRUST_PBN_NOISE = 2.0
+FRUST_LHB_PBN_W = 0.08  # LHb -> PBN
+FRUST_PBN_DEP_U = 0.0   # share of the synapse's resources each spike uses up
+FRUST_PBN_DEP_TAU = 400.0
+FRUST_PBN_CEA_W = 0.06  # PBN -> CeA
+# Noradrenaline read through a filter that outlives the trial: the outcome and
+# the next go are about 800 ms apart (OUTCOME_MS + AFTER_MS), and the learning
+# filter (200 ms) is far too quick to carry anything across that gap.
+FRUST_NE_TAU = 700.0
+FRUST_NE_DEADZONE = 0.5
+FRUST_M1_GAIN = 0.0     # tonic input added to the motor cortex per unit of NE
+# A predicted reward that fails to arrive makes dopamine dip below its own
+# baseline, and a D2 receptor is inhibitory, so less dopamine leaves the
+# indirect-pathway cell easier to fire and the next movement comes later
+# (Gerfen & Surmeier 2011; Frank 2005). At rest nothing is predicted, so there
+# is no dip and this adds nothing: that is what the parabrachial wiring could
+# not do, because the habenula fires as fast at rest as it does on an omission.
+FRUST_D2_GAIN = 0.0     # input added to the indirect pathway per unit of DA dip
+# The locus coeruleus fires to an unexpected event, a reward that fails to
+# arrive among them (Aston-Jones & Bloom 1981; Bouret & Sara 2004). In this
+# brain the only signal that tells an omission from rest is the dopamine dip:
+# the habenula fires at 22 Hz either way, so no threshold downstream of it can
+# separate the two. So the dip is what drives the nucleus here. That is a short
+# cut across the route the dip itself travels (habenula, rostromedial
+# tegmentum, midbrain), taken because the nucleus's response to an omission is
+# itself a measured finding while this chain's own wiring is not.
+FRUST_LC_GAIN = 0.0     # input added to the locus coeruleus per unit of DA dip
+
 NE_TONIC_HZ = 2.0   # locus coeruleus tonic firing (Aston-Jones & Bloom 1981)
 # Noradrenaline is cleared more slowly than striatal dopamine, so the level read
 # by amygdala synapses is a smoothed rate; brief synchronous LC volleys at rest
@@ -333,6 +375,8 @@ def _default_table(s=1.0):
     if HB_EP_ON:
         t["EP_hb"] = ("Habenulaya yansıyan pallidum (EP / GPh)", n(30), "RS", 2.0, 2.0)
     t["PVN"] = ("Hipotalamus (PVN, stres)", n(30), "RS", 0.5, 2.0)
+    if FRUST_ON:
+        t["PBN"] = ("Parabrakiyal çekirdek", n(FRUST_PBN_N), "RS", FRUST_PBN_BIAS, FRUST_PBN_NOISE)
     for k in range(N_STIM):
         t[f"HPC_time_{k}"] = ("Hipokampus (zaman hücreleri, CA1)", n(10) * N_BINS, "RS", 0.0, 1.0)
     t["HPC_CA3"] = ("Hipokampus (CA3)", n(100), "RS", 0.8, 3.0)
@@ -771,6 +815,12 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     C("BLA", "VS", p=0.05, w=0.01, delay=4, reference="BLA -> akumbens (Ambroggi 2008)")
     C("BLA", "PFC", p=0.02, w=0.02, delay=6, reference="BLA -> mPFC")
     C("CeA", "LC", p=0.2, w=0.04, syn="ampa", delay=5, reference="CeA -> LC, CRF (Valentino 2008)")
+    if FRUST_ON:
+        C("LHb", "PBN", p=0.2, w=FRUST_LHB_PBN_W, delay=4,
+          dep_u=FRUST_PBN_DEP_U, dep_tau=FRUST_PBN_DEP_TAU,
+          reference="lateral habenula -> parabrakiyal çekirdek (Herkenham ve Nauta 1979)")
+        C("PBN", "CeA", p=0.2, w=FRUST_PBN_CEA_W, delay=4,
+          reference="parabrakiyal -> merkezi amigdala (Bernard ve Besson 1990; Han 2015, CGRP)")
     C("CeA", "PVN", p=0.2, w=0.04, delay=5, reference="CeA -> BNST -> PVN (Herman 2005)")
     C("CeA", "PPN", p=0.05, w=0.02, syn="gaba_a", delay=4, reference="CeA -> beyin sapı")
     C("LC", "PFC", p=0.05, w=0.005, delay=10, reference="LC -> korteks (iletim)")
@@ -881,6 +931,18 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     # only strong locus coeruleus bursts (as after a shock, not the brief
     # orienting response to any new tone) open amygdala plasticity
     net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=NE_DEADZONE, tau_level=NE_TAU_LEVEL)
+    if FRUST_M1_GAIN:
+        # the same nucleus read through a slower filter: noradrenaline acts on
+        # the cortex for far longer than it gates a synapse
+        net.add_modulator("ne_yavas", "LC", NE_TONIC_HZ, deadzone=FRUST_NE_DEADZONE,
+                          tau_level=FRUST_NE_TAU, tau_dip=FRUST_NE_TAU)
+        for _a in range(N_ACT):
+            net.add_mod_drive("ne_yavas", f"M1_{_a}", FRUST_M1_GAIN)
+    if FRUST_D2_GAIN:
+        for _a in range(N_ACT):
+            net.add_mod_drive("da", f"STR_D2_{_a}", -FRUST_D2_GAIN)
+    if FRUST_LC_GAIN:
+        net.add_mod_drive("da", "LC", -FRUST_LC_GAIN)
     net.da_gain = da_gain
     net.reset()
     gains = {name: net.stream("gain", name).uniform(1 - INPUT_SPREAD, 1 + INPUT_SPREAD, net.pops[name].n)
