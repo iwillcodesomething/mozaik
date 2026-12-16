@@ -179,12 +179,19 @@ def fear_trial(sk: Skeleton, stim=2, cs_ms=1000, shock=0.0, shock_ms=100, iti_ms
     cea = []
     if _S.EXT_VETO_ON:
         sk.start_cue(stim)   # the tone drives its hippocampal time-cell sequence
+    # With a fear representation per cue, only that cue's share of the central
+    # amygdala answers it, so the mean over the whole population reads a
+    # quarter of the real response while the baseline stays where it was.
+    # The freezing readout is then that cue's own share (KARARLAR #118).
+    cells = (np.array_split(np.arange(sk.pop("CeA").n), _S.N_STIM)[stim]
+             if _S.FEAR_PER_CUE else None)
     for t in range(cs_ms):
         sk.stimulus(stim, strength)
         if shock and t >= cs_ms - shock_ms:
             sk.shock(shock)
         sk.step()
-        cea.append(sk.pop("CeA").spikes.mean() * 1000)
+        sp = sk.pop("CeA").spikes
+        cea.append((sp if cells is None else sp[cells]).mean() * 1000)
     cea = np.array(cea)
     return float(cea[: cs_ms - shock_ms].mean()), cea
 
