@@ -9,6 +9,14 @@ on:
 permissions:
   contents: read
 
+# NumPy's AVX-512 code (e.g. for exp) rounds the last bits differently from
+# its AVX2 code, and runners have different CPUs. Spiking networks turn such
+# differences into different results for the same seed, so every job uses
+# the AVX2 path (all runners have it). Result files record the path and the
+# merge refuses mixed paths (mozaik/bio/ortam.py, KARARLAR #90).
+env:
+  NPY_DISABLE_CPU_FEATURES: "X86_V4,AVX512_ICL,AVX512_SPR"
+
 # A newer push to the same branch cancels the older, still-running run, so
 # minutes are not spent on results nobody will read.
 concurrency:

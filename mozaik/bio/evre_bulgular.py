@@ -20,17 +20,18 @@ import time
 import numpy as np
 
 from . import bulgular as B
+from . import ortam
 
 GECTI, KISMEN, KALDI = B.GECTI, B.KISMEN, B.KALDI
 
 BULGULAR = [
-    dict(id="E1-01", ad="Ergende durma daha yavaş (SSRT ergen > yetişkin)",
+    dict(id="Y1-01", ad="Ergende durma daha yavaş (SSRT ergen > yetişkin)",
          kaynak="Williams et al. 1999 (SSRT çocukluktan genç yetişkinliğe kısalır); Luna et al. 2004",
          gorev="stop", a=("ergen", None), b=("yetiskin", None), olcu="SSRT farkı ergen − yetişkin (ms)"),
-    dict(id="E1-02", ad="Ergende korku sönmesi daha zayıf (sönmeden sonra kalan korku ergende fazla)",
+    dict(id="Y1-02", ad="Ergende korku sönmesi daha zayıf (sönmeden sonra kalan korku ergende fazla)",
          kaynak="Pattwell et al. 2012 (insan ve fare ergenlerde sönme azalmış)",
          gorev="fear", a=("ergen", None), b=("yetiskin", None), olcu="kalan pay farkı ergen − yetişkin"),
-    dict(id="E1-03", ad="Ergende ödül öğrenmesi daha güçlü (eğitim sonrası ipucuna dopamin yanıtı ergende büyük)",
+    dict(id="Y1-03", ad="Ergende ödül öğrenmesi daha güçlü (eğitim sonrası ipucuna dopamin yanıtı ergende büyük)",
          kaynak="Cohen et al. 2010 (ergende striatal ödül tahmin hatası sinyali büyük); Galván et al. 2006",
          gorev="pavlov", a=("ergen", None), b=("yetiskin", None), olcu="son 10 ipucu DA farkı ergen − yetişkin (Hz)"),
     # H4 (KARARLAR #85): adults; the oestradiol setting acts on physiology only
@@ -155,18 +156,22 @@ def main():
         t0 = time.time()
         res = B.execute(groups, shard=(i, n))
         with open(os.path.join(a.out, f"parca-{i}-{n}.pkl"), "wb") as fh:
-            pickle.dump(dict(res=res, secs=time.time() - t0), fh)
+            pickle.dump(dict(res=res, secs=time.time() - t0, ortam=ortam.kayit()), fh)
         return
     if a.birlestir is not None:
-        res = {}
+        res, env = {}, []
         for f in a.birlestir:
             with open(f, "rb") as fh:
-                res.update(pickle.load(fh)["res"])
+                d = pickle.load(fh)
+            res.update(d["res"])
+            env.append(d.get("ortam"))
+        not_ = ortam.birlestir(env)
     else:
         res = B.execute(groups)
+        not_ = ortam.birlestir([ortam.kayit()])
     rows = aggregate(groups, res)
     tag = "ayri" if a.ayri_grup else "ayar"
-    md = f"## Yaşam evreleri ve cinsiyet ({'ayrı' if a.ayri_grup else 'ayar'} grubu, {a.denek} denek)\n\n" + table(rows)
+    md = f"## Yaşam evreleri ve cinsiyet ({'ayrı' if a.ayri_grup else 'ayar'} grubu, {a.denek} denek)\n\n" + table(rows) + f"\n\n{not_}"
     open(os.path.join(a.out, f"evre-{tag}.md"), "w").write(md + "\n")
     json.dump(rows, open(os.path.join(a.out, f"evre-{tag}.json"), "w"), ensure_ascii=False, indent=1,
               default=lambda o: o.item() if hasattr(o, "item") else str(o))
