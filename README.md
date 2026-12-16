@@ -263,8 +263,10 @@ To contribute to one of them:
 
 ## Documentation
 
-All in Turkish, under `docs/`: [accuracy table](docs/DOGRULUK.md) · [decision log](docs/KARARLAR.md) · [roadmap](docs/YOL-HARITASI.md) · [biological layer](docs/BIYOLOJIK.md) · [realism assessment](docs/GERCEKCILIK.md) · [formula-model architecture](docs/MIMARI.md) · [data and licences](docs/VERI.md).
+All in Turkish, under `docs/`: [accuracy table](docs/DOGRULUK.md) · [decision log](docs/KARARLAR.md) · [roadmap](docs/YOL-HARITASI.md) · [biological layer](docs/BIYOLOJIK.md) · [realism assessment](docs/GERCEKCILIK.md) · [formula-model architecture](docs/MIMARI.md) · [data and licences](docs/VERI.md). Third-party data and its licences: [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## License
 
 Mozaik is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). You may use, study, modify and redistribute it; if you distribute a modified version, or make one available to users over a network (for example as a web service), you must offer those users the complete corresponding source code under the same licence. See [LICENSE](LICENSE) for the full terms.
+
+Data that comes from elsewhere keeps its own licence, listed with its attribution in [THIRD_PARTY.md](THIRD_PARTY.md). At present that is one table derived from the human structural connectivity matrices of Škoch et al., Scientific Data 9, 486 (2022), used under CC BY 4.0. No raw third-party data is redistributed here, and nothing is fetched while the brain runs.

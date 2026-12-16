@@ -60,3 +60,5 @@ Bir bulgu eklemek için: kaynağı (makale), sayısal ölçütü ve ölçütün 
 ## Lisans
 
 [GNU Affero Genel Kamu Lisansı, sürüm 3](LICENSE) (AGPL-3.0). Kodu değiştirip bir ağ hizmeti olarak sunan herkes, değiştirilmiş kaynak kodunu da kullanıcılarına açmak zorundadır.
+
+Dışarıdan gelen veri kendi lisansıyla taşınır; atıflarıyla birlikte [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında listelenir. Şu an tek kalem, Škoch ve ark., Scientific Data 9, 486 (2022) insan yapısal bağlantı matrislerinden türetilen bir tablo; CC BY 4.0 ile kullanılıyor. Ham veri burada yeniden dağıtılmaz, çalışma zamanında da hiçbir şey indirilmez.
