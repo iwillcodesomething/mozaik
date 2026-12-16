@@ -20,23 +20,24 @@ PINNED = "X86_V4,AVX512_ICL,AVX512_SPR"
 # more than a longer run, and a single changed bit shows up just as surely
 # after two conditioning pairs as after twenty.
 
-# Re-taken when the four arousal populations were put on their published
-# resting rates (KARARLAR #121) and the tone -> IL synapses stopped being
-# tagged by background cortical firing (KARARLAR #122); the network's size
-# did not change.
+# Re-taken when the human atlas table was allowed to set the relative
+# strengths of the cortical pairs it can speak for (KARARLAR #124). Before
+# that it was re-taken for the published resting rates (KARARLAR #121) and the
+# tone -> IL tagging fix (KARARLAR #122). The network's size has not changed
+# through any of these.
 # scale 3, seed 0, 2 conditioning pairs then 1000 ms of free running
-SW_SHA = "51a7399b50d5cf6d228380091dfe80d1"
-SW_SUM = 29650.229870277544
-V_SHA = "a2e2468d1e6ec84996385a5b243974fe"
-ELIG_SHA = "9f80f99834307460c70429d86035e5b1"
+SW_SHA = "0c40d633dfae91b8737ff2ed8e53ea4a"
+SW_SUM = 29550.000716253977
+V_SHA = "f1c9d76c572e252f7bbf664acc6e24f4"
+ELIG_SHA = "87d8942e723857c009e7d75962bb097d"
 
 # scale 3, seed 1, 8 bandit trials then 500 ms of free running. This one
 # covers the striatal links, whose weights are pulled back toward their
 # starting value, a path the fear protocol leaves alone.
-BANDIT_SW_SHA = "3561f91016b74cf8cffa0e0a70fa204e"
-BANDIT_SW_SUM = 29474.950483405966
-BANDIT_V_SHA = "05c67795ef9388afc8201c33f96f62f3"
-BANDIT_ELIG_SHA = "76236d9bb0c134c8b647a54b631bd343"
+BANDIT_SW_SHA = "cea74b600fa4634b34a8dee7b69793f2"
+BANDIT_SW_SUM = 29387.667420633145
+BANDIT_V_SHA = "0a0e0ee3a9e59b280a650eaee544183a"
+BANDIT_ELIG_SHA = "bfb0a47803227a8a91e21c8ba171dfa5"
 
 
 @pytest.mark.skipif(os.environ.get("NPY_DISABLE_CPU_FEATURES") != PINNED,

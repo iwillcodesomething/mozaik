@@ -216,9 +216,11 @@ ITC_CEA_W = 0.06
 # How far the human atlas table gets to pull a connection's weight away from
 # the value the literature gave it (mozaik/veri/atlas.py). 0: nothing changes
 # and the build is bit-identical; 1: the atlas sets the relative strengths
-# outright. Off until the table has been measured against the findings, and
-# the table itself stays out of the repository until Actions fetches it.
-ATLAS_W = 0.0
+# outright among the pairs it is allowed to speak for. It is at 1 rather than
+# somewhere in between on purpose: any value in between would be a number
+# fitted to our own table, and the point of taking measured human connectivity
+# is to carry fewer of those, not more (KARARLAR #124).
+ATLAS_W = 1.0
 # Action learning (actor) vs value learning (critic), KARARLAR #106. The
 # cortico-striatal synapses of the action channels carry D1 receptors of low
 # affinity, so only a large burst drives their potentiation (Dreyer 2010;
