@@ -55,7 +55,24 @@ class Evre:
     yogunluk: float = 1.0
     da_ogrenme: float = 1.0
     plastisite: float = 1.0
+    sonme: float = 1.0
     not_: str = ""
+
+
+# How much of its learning rate the extinction pathway keeps in adolescence.
+# Measured, not guessed: in this brain the extinction pathway carries the whole
+# of extinction, so at 0 a conditioned fear does not fade at all (remaining
+# share +1,00 on every screening seed) and anywhere above about 0,02 it fades
+# completely, as in the adult. The curve between 0,02 and 1 is smooth, so 0,02
+# is where an adolescent still extinguishes but less than an adult does, which
+# is what the finding asks for. A fitted number: fit on the tuning seeds alone,
+# judged on the separate group, listed in `holdout.py` (KARARLAR #125).
+ERGEN_SONME = 0.02
+
+# The synapses that learn while a fear is being extinguished (KARARLAR #118):
+# the tone's own links into the infralimbic cortex and into the extinction
+# cells of the amygdala. Nothing else in the brain learns an extinction.
+SONME_HEDEF = ("IL", "BLA_ext")
 
 
 # One brain, one developmental schedule (KARARLAR #87). Each row is an age in
@@ -66,18 +83,25 @@ class Evre:
 # mid-twenties, prefrontal synapse density peaks in early childhood and is
 # pruned through adolescence, striatal dopamine receptors peak in mid-
 # adolescence, plasticity falls through childhood. Rough and round, not tuned.
+# The last column is the extinction pathway's own learning rate. It dips in
+# adolescence and is 1 everywhere else, because that is the shape the finding
+# rests on: adolescent mice and people extinguish a conditioned fear far less
+# than children or adults do, and the infralimbic cortex, which carries
+# extinction, does not engage in them (Pattwell et al. 2012). The depth of the
+# dip is a fitted number, fit on the tuning seeds alone and listed in
+# `holdout.py` (KARARLAR #125).
 TAKVIM = (
-    # yas  kontrol gecikme yogunluk da_ogrenme plastisite
-    (0.5,  0.30,   2.50,   1.40,    1.00,      2.50),
-    (1.5,  0.40,   2.00,   1.60,    1.00,      2.00),
-    (5.0,  0.55,   1.50,   1.50,    1.00,      1.50),
-    (10.0, 0.70,   1.30,   1.30,    1.10,      1.20),
-    (15.0, 0.80,   1.20,   1.15,    1.30,      1.00),
-    (20.0, 0.92,   1.08,   1.05,    1.15,      1.00),
-    (25.0, 1.00,   1.00,   1.00,    1.00,      1.00),
-    (30.0, 1.00,   1.00,   1.00,    1.00,      1.00),
+    # yas  kontrol gecikme yogunluk da_ogrenme plastisite sonme
+    (0.5,  0.30,   2.50,   1.40,    1.00,      2.50,      1.00),
+    (1.5,  0.40,   2.00,   1.60,    1.00,      2.00,      1.00),
+    (5.0,  0.55,   1.50,   1.50,    1.00,      1.50,      1.00),
+    (10.0, 0.70,   1.30,   1.30,    1.10,      1.20,      1.00),
+    (15.0, 0.80,   1.20,   1.15,    1.30,      1.00,      ERGEN_SONME),
+    (20.0, 0.92,   1.08,   1.05,    1.15,      1.00,      1.00),
+    (25.0, 1.00,   1.00,   1.00,    1.00,      1.00,      1.00),
+    (30.0, 1.00,   1.00,   1.00,    1.00,      1.00,      1.00),
 )
-ALANLAR = ("kontrol", "gecikme", "yogunluk", "da_ogrenme", "plastisite")
+ALANLAR = ("kontrol", "gecikme", "yogunluk", "da_ogrenme", "plastisite", "sonme")
 
 
 def takvim(yas: float, ad: str | None = None) -> Evre:
@@ -92,8 +116,9 @@ def takvim(yas: float, ad: str | None = None) -> Evre:
 EVRELER = {
     "yetiskin": Evre("Yetişkin", "25-35 yaş"),
     "ergen": Evre("Ergen", "14-16 yaş", kontrol=0.8, gecikme=1.2, yogunluk=1.15, da_ogrenme=1.3,
+                  sonme=ERGEN_SONME,
                   not_="Prefrontal kontrol %20 zayıf, uzun yollar %20 yavaş, prefrontal sinaps %15 fazla, "
-                       "dopamin öğrenme sinyali %30 güçlü."),
+                       "dopamin öğrenme sinyali %30 güçlü, sönme yolunun öğrenme hızı düşük."),
     "bebek": Evre("Bebek", "1-2 yaş", kontrol=0.4, gecikme=2.0, yogunluk=1.6, da_ogrenme=1.0, plastisite=2.0,
                   not_="Prefrontal kontrol %60 zayıf, uzun yollar iki kat yavaş, prefrontal sinaps %60 fazla, "
                        "öğrenme hızı iki kat (dil hattı bu evreyle eğitilir)."),
@@ -115,7 +140,7 @@ def evre_yasi(evre: str) -> float:
 
 
 def _base(name: str) -> str:
-    for k in ("CTX_sens", "STR_D1", "STR_D2", "M1", "STN", "GPe", "GPi", "TH_mot", "HPC_time"):
+    for k in ("CTX_sens", "BLA_ext", "STR_D1", "STR_D2", "M1", "STN", "GPe", "GPi", "TH_mot", "HPC_time"):
         if name.startswith(k):
             return k
     return name
@@ -142,6 +167,8 @@ def uygula(evre: Evre, pre: str, post: str, kw: dict) -> dict:
         lr = kw.get("lr", 0.0) * evre.plastisite
         if kw.get("plastic") in ("d1", "d2") and kw.get("modulator", "da") == "da" and bq.startswith(("STR", "VS")):
             lr *= evre.da_ogrenme
+        if bq in SONME_HEDEF and evre.sonme != 1.0:
+            lr *= evre.sonme
         kw["lr"] = lr
     return kw
 
@@ -155,6 +182,8 @@ def _carpanlar(evre: Evre, pre: str, post: str, kw: dict):
     lr = 1.0
     if kw.get("plastic"):
         lr = evre.plastisite
+        if bq in SONME_HEDEF and evre.sonme != 1.0:
+            lr *= evre.sonme
         if kw.get("plastic") in ("d1", "d2") and kw.get("modulator", "da") == "da" and bq.startswith(("STR", "VS")):
             lr *= evre.da_ogrenme
     return m, d, lr

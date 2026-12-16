@@ -99,7 +99,9 @@ BIO_TUNED = (
     Tuned("dil.P: lr, w0, wmax, inh_w, ff_w, het, tri_g",
           "3e-4; 0,003; 1; 0,08; 0,03; 0,5; 0,5", "bio/dil (STG -> A1 öğrenmesi, ketleme)",
           ("D1-01", "D1-02", "D1-03", "D1-04", "D1-05"), "bio"),
-
+    # Stage track: the only value so far that belongs to one developmental stage.
+    Tuned("ERGEN_SONME", "0,02 (0; 0,02; 0,03; 0,05; 0,1; 0,5; 1 taranmıştır; KARARLAR #125)",
+          "bio/evreler (ergen evresinde sönme yolunun öğrenme hızı)", ("Y1-02",), "bio"),
 )
 
 
