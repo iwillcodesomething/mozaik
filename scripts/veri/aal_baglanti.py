@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import re
 import json
 import os
 import sys
@@ -85,8 +86,6 @@ def veriyi_cek(dugum: str = DUGUM) -> Tuple[List[str], np.ndarray]:
         raise SystemExit("OSF kokunde beklenen dosyalar yok. Bulunanlar: " + adlar)
 
     ham = _indir(etiket["links"]["download"]).decode("utf-8-sig")
-    etiketler = [s.strip().strip('"') for s in ham.replace(",", "\n").split("\n")]
-    etiketler = [s for s in etiketler if s and not s[0].isdigit()]
 
     matrisler = []
     for g in _listele(_alt_url(klasor)):
@@ -99,11 +98,45 @@ def veriyi_cek(dugum: str = DUGUM) -> Tuple[List[str], np.ndarray]:
     if not matrisler:
         raise SystemExit("Matris klasorunde csv yok.")
     M = np.stack(matrisler)
+    etiketler = _etiketleri_ayikla(ham, M.shape[1])
+    print("Etiket dosyasinin basi:", repr(ham[:200]))
+    print(f"{len(etiketler)} etiket ayiklandi, ilk besi: {etiketler[:5]}")
     if M.shape[1] != len(etiketler):
         raise SystemExit(
             f"Etiket sayisi {len(etiketler)} matris boyutu {M.shape[1]} ile uyusmuyor."
         )
     return etiketler, M
+
+
+def _satirdan_adlar(satir: str) -> List[str]:
+    """The region names on one line, in order; a bare number is an index."""
+    adlar: List[str] = []
+    for parca in re.split(r"[,;\t]+|\s+", satir):
+        p = parca.strip().strip('"').strip("'")
+        if not p or re.fullmatch(r"[-+]?[0-9]*[.]?[0-9]+", p):
+            continue
+        if re.fullmatch(r"[A-Za-z][A-Za-z0-9_.\-]*", p):
+            adlar.append(p)
+    return adlar
+
+
+def _etiketleri_ayikla(ham: str, n: int) -> List[str]:
+    """Region names in matrix order, whatever shape the label file has.
+
+    The file may be one name per line, one line of comma-separated names, or
+    an index and a name per line, with any of comma, tab, semicolon or spaces
+    between them. So every token is read in order and the ones that look like
+    a name are kept. If that leaves a few too many, the first line is a header
+    ("index,name") and is dropped: the reading that matches the matrix is the
+    right one, and a mismatch is reported by the caller.
+    """
+    satirlar = ham.lstrip("\ufeff").splitlines()
+    adlar = [a for satir in satirlar for a in _satirdan_adlar(satir)]
+    if len(adlar) != n and satirlar:
+        kirpik = [a for satir in satirlar[1:] for a in _satirdan_adlar(satir)]
+        if len(kirpik) == n:
+            return kirpik
+    return adlar
 
 
 def _ayirici(metin: str) -> str:
