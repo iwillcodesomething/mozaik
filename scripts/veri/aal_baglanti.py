@@ -143,14 +143,47 @@ def _ayirici(metin: str) -> str:
     return "\t" if bas.count("\t") > bas.count(",") else ","
 
 
+# The mapping in aal_eslesme.py names regions the way the literature does
+# (Precentral, Frontal_Sup, Amygdala), while this dataset writes them out in
+# full ("L Precentral Gyrus"). The two vocabularies meet here, in the script
+# that owns the dataset, so the mapping itself stays readable to anyone who
+# knows the atlas. The order of the ninety rows is the atlas's own, so an
+# entry is checked against the name at its place rather than trusted blindly.
+AD_KARSILIK = {
+    "Precentral": "Precentral Gyrus",
+    "Frontal_Sup": "Superior Frontal Gyrus",
+    "Frontal_Mid": "Middle Frontal Gyrus",
+    "Frontal_Inf_Oper": "IFG (p. Opercularis)",
+    "Frontal_Inf_Tri": "IFG (p. Triangularis)",
+    "Supp_Motor_Area": "Posterior-Medial Frontal",
+    "Frontal_Sup_Medial": "Superior Medial Gyrus",
+    "Frontal_Med_Orb": "Mid Orbital Gyrus",
+    "Rectus": "Rectal Gyrus",
+    "Insula": "Insula Lobe",
+    "Cingulum_Ant": "Cingulum Ant",
+    "Hippocampus": "Hippocampus",
+    "ParaHippocampal": "ParaHippocampal Gyrus",
+    "Amygdala": "Amygdala",
+    "Postcentral": "Postcentral Gyrus",
+    "Caudate": "Caudate Nucleus",
+    "Putamen": "Putamen",
+    "Pallidum": "Pallidum",
+    "Thalamus": "Thalamus",
+    "Heschl": "Heschls Gyrus",
+    "Temporal_Sup": "Superior Temporal Gyrus",
+    "Temporal_Mid": "Middle Temporal Gyrus",
+}
+
+
 def _indeksler(etiketler: List[str], desen: str) -> List[int]:
     """Which atlas rows a mapping entry names."""
-    out = []
-    for i, e in enumerate(etiketler):
-        if e == desen or (desen[-2:] not in ("_L", "_R")
-                          and e in (desen + "_L", desen + "_R")):
-            out.append(i)
-    return out
+    taban, yarim = desen, ("L", "R")
+    if desen[-2:] in ("_L", "_R"):
+        taban, yarim = desen[:-2], (desen[-1],)
+    uzun = AD_KARSILIK.get(taban)
+    aranan = {f"{y} {uzun}" for y in yarim} if uzun else set()
+    aranan |= {desen} | {f"{desen}_{y}" for y in yarim}
+    return [i for i, e in enumerate(etiketler) if e in aranan]
 
 
 def tabloyu_kur(etiketler: List[str], M: np.ndarray) -> Tuple[List[str], np.ndarray]:
