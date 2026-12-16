@@ -309,3 +309,24 @@ tavanına yakın (920-950 ms) ve 60 denemenin 8-10'unda hiç tepki çıkmıyor.
 
 Bu bulgu için hiçbir parametre ayarlanmadı, `holdout.py`'a satır eklenmedi.
 Tablo 25 bulgudan 26'ya çıktı, geçen sayılar değişmedi: ayar 15/26, ayrı 14/26.
+
+**16 Aralık eki (123. karar).** Ölçünün yukarıda yazılı sıkıntısı çözüldü ve
+eksik olduğu düşünülen yol kuruldu; bulgu yine de geçmedi.
+
+- Tavan sorunu gerçekten ölçümü bozuyormuş: tepki eşiği 10'dan 5'e indirilince
+  tepki süresi 510 ms'e indi ve 60 denemenin hiçbiri kaçırılmadı. Yani artık
+  fark her iki yöne de okunabiliyor.
+- Düzelmiş ölçüyle altı tohumda düzeneksiz ortalama +5,95 ms, yani yön hâlâ
+  ters.
+- Habenula ödülsüzlüğü ayırt etmiyor: dinlenirken de ödül gelmeyince de ~22 Hz
+  ateşliyor, bu yüzden ondan beslenen hiçbir eşik ikisini ayıramıyor. Kurgulanan
+  parabrakiyal yolun sessiz çalışma noktasında ödülsüzlük sinyali CeA'ya +0,65
+  Hz olarak varıyor.
+- Ayırt eden tek işaret dopamin düşüşü (-3,02 Hz). Oradan lokus seruleusa ve
+  motor kortekse giden yol kurulunca motor etkinlik ödülsüzlükte +1,97 Hz
+  yükseliyor, yani yön doğru; ama tepki süresi altı tohumda ortalama -5,47 ms,
+  yani kuralın istediği -20 ms'nin yarısından az ve standart hatanın 1,1 katı.
+- Denenen dört düzeneğin dördü de -8 ile +8 ms arasında kaldı. Bugünkü hükmümüz
+  "mekanizma yanlış" değil, "bu ölçekte ölçülemiyor": 80 nöronluk bir motor
+  kanalında birikim gürültüsü tohumlar arası 30 ms'lik yayılımı tek başına
+  açıklıyor. Bulgu F1 ölçeğinde (100 bin nöron) yeniden ölçülecek.

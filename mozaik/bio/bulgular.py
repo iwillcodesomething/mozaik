@@ -326,11 +326,22 @@ def conscience_subject(seed, n_trials=100, n_pair=20, evre="yetiskin", cinsiyet=
             "off": T.harm_task(off, n_trials=n_trials, n_pair=n_pair)}
 
 
+# How many spikes the motor cortex has to pile up before the brain is counted as
+# having responded. The task's own default, 10, puts the response at 918-975 ms
+# of a 1000 ms window, so between 2 and 18 of 60 trials never respond at all and
+# drop out of the mean: a slow trial is recorded as a miss rather than as a slow
+# response, which pushes the mean down by exactly the amount the finding looks
+# for. At 5 the response lands near 510 ms with no trial missed, so a difference
+# of tens of milliseconds can be read either way (KARARLAR #123).
+FRUST_THETA = 5.0
+
+
 def frustration_subject(seed, n_trials=60, evre="yetiskin", cinsiyet=None):
     """E1-03 (Amsel 1958). One brain, rewarded on three quarters of the trials;
     what matters is the response right after a reward failed to arrive."""
     sk = _warm(_build(seed=seed, evre=evre, cinsiyet=cinsiyet))
-    return T.frustration_task(sk, n_trials=n_trials, rng=np.random.default_rng(seed + 7))
+    return T.frustration_task(sk, n_trials=n_trials, theta=FRUST_THETA,
+                              rng=np.random.default_rng(seed + 7))
 
 
 def _frust_q(subs):

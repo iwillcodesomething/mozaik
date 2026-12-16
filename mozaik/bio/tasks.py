@@ -253,7 +253,8 @@ def _go_with_vigour(sk: Skeleton, stim=0, strength=6.0, theta=None, iti_ms=700,
     return None, vigour
 
 
-def frustration_task(sk: Skeleton, n_trials=60, p_reward=0.75, stim=0, reward=1.0, rng=None):
+def frustration_task(sk: Skeleton, n_trials=60, p_reward=0.75, stim=0, reward=1.0, rng=None,
+                     strength=6.0, theta=None):
     """Amsel 1958: a response made right after an expected reward fails to
     arrive is more vigorous than one made after a reward. Every trial is the
     same go trial, then an outcome window where the reward comes with
@@ -262,7 +263,7 @@ def frustration_task(sk: Skeleton, n_trials=60, p_reward=0.75, stim=0, reward=1.
     rng = np.random.default_rng(0) if rng is None else rng
     rts, vig, got = [], [], []
     for _ in range(n_trials):
-        t, v = _go_with_vigour(sk, stim=stim)
+        t, v = _go_with_vigour(sk, stim=stim, strength=strength, theta=theta)
         r = bool(rng.random() < p_reward)
         for _ in range(OUTCOME_MS):
             if r:
