@@ -11,13 +11,20 @@ pair's atlas value sits from the average mapped pair, with `kazanc` deciding
 how far the atlas gets to pull. At 0 nothing changes and the brain is
 bit-identical, which is the default.
 
-Three things the atlas cannot say, and so is not allowed to say here:
+Four things the atlas cannot say, and so is not allowed to say here:
   * It measures no direction. A pair has one number for both ways.
   * An empty cell is not an absent pathway. Tractography misses long and
     crossing fibres, so a zero is read as "nothing measured" and leaves the
     literature weight alone, counted in `rapor()` rather than dropped.
   * It covers no brainstem or hypothalamic nucleus, no ventral striatum and
     no cerebellum, so those connections are never touched.
+  * It cannot tell two populations apart that live in one atlas region. The
+    direct and indirect striatal pathways are both the putamen and caudate to
+    this atlas, the two pallidal segments are both the pallidum, and the
+    thalamic nuclei are all the thalamus; the two amygdalar nuclei are one
+    region too. Giving all of those one number multiplies a single measurement
+    into projections that oppose each other inside a loop, which is why only
+    the populations in `GUVENILIR` are bent (KARARLAR #124).
 """
 from __future__ import annotations
 
@@ -32,9 +39,20 @@ CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aal_baglanti.csv
 # tractography is least to be trusted.
 ALT, UST = 0.25, 4.0
 
+# The populations the atlas is allowed to speak for: each one has an atlas
+# region of its own that no other population shares, so a number read for a
+# pair of them is a number about that pair and not about their neighbours.
+# They are all cortical, which is also where fibre tracking is most to be
+# trusted: a thin, long or crossing tract is systematically under-measured and
+# a short dense one over-measured, and that bias is what pushed the
+# putamen-pallidum pair to the top of the table and the amygdalar pairs to the
+# bottom. `tests/test_atlas.py` checks this list against the mapping the table
+# was built from, so a new mapping cannot quietly widen it.
+GUVENILIR = frozenset({"PFC", "IL", "rIFG", "ACC", "AI", "M1", "S1", "A1", "STS"})
+
 _TABLO: Optional[Dict[Tuple[str, str], float]] = None
 _ORT: float = 0.0
-_SAYAC = {"uygulandi": 0, "bos_hucre": 0, "atlasta_yok": 0}
+_SAYAC = {"uygulandi": 0, "bos_hucre": 0, "atlasta_yok": 0, "paylasilan_bolge": 0}
 
 
 def _oku() -> Dict[Tuple[str, str], float]:
@@ -51,7 +69,12 @@ def _oku() -> Dict[Tuple[str, str], float]:
                 parcalar = satir.strip().split(",")
                 for ad, deger in zip(basliklar, parcalar[1:]):
                     t[(parcalar[0], ad)] = float(deger)
-    dolu = [v for v in t.values() if v > 0]
+    # The average is taken over the pairs the atlas is allowed to speak for,
+    # not over the whole table: the pairs left out are the ones fibre tracking
+    # over-measures, and including them would push every pair that is used
+    # down to the floor.
+    dolu = [v for (a, b), v in t.items()
+            if v > 0 and a in GUVENILIR and b in GUVENILIR]
     _TABLO, _ORT = t, (sum(dolu) / len(dolu) if dolu else 0.0)
     return _TABLO
 
@@ -74,7 +97,11 @@ def oran(pre: str, post: str) -> Optional[float]:
     t = _oku()
     if not t or _ORT <= 0:
         return None
-    v = t.get((taban(pre), taban(post)))
+    a, b = taban(pre), taban(post)
+    if a not in GUVENILIR or b not in GUVENILIR:
+        _SAYAC["paylasilan_bolge"] += 1
+        return None
+    v = t.get((a, b))
     if v is None:
         _SAYAC["atlasta_yok"] += 1
         return None
@@ -106,4 +133,5 @@ def rapor() -> Dict[str, int]:
 
 
 def sifirla() -> None:
-    _SAYAC.update({"uygulandi": 0, "bos_hucre": 0, "atlasta_yok": 0})
+    _SAYAC.update({"uygulandi": 0, "bos_hucre": 0, "atlasta_yok": 0,
+                   "paylasilan_bolge": 0})
