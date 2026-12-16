@@ -108,6 +108,15 @@ EXT_W0 = 0.003
 EXT_WMAX = 0.15
 EXT_LR = 3e-5
 EXT_CA_THRESH = 2.0
+# A tone -> IL synapse is tagged only while the cortical cell is busy with a
+# cue: at rest CTX_sens fires 3 Hz by design, and without this threshold those
+# background spikes tag the synapse every second, so the small positive
+# dopamine signal of a resting brain drives the weight to its ceiling and IL
+# silences the amygdala (KARARLAR #122). The value is measured, not guessed:
+# at rest 10% of the cells pass a calcium of 1 and 0.3% pass 2, while a cue is
+# on 81% pass 1, 64% pass 2 and 45% pass 3. At 3 the background tags nothing
+# and nearly half of the cue's synapses are still tagged.
+EXT_PRE_CA = 3.0
 # KARARLAR #88: extinction learning is gated by dopamine (Luo 2018: blocking
 # VTA dopamine during extinction blocks it). "hebb" keeps the old coincidence rule.
 EXT_RULE = "da"
@@ -789,7 +798,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
               elig_rule=EXT_ELIG if da_rule else "coinc",
               modulator="da",
               lr=EXT_LR_DA if da_rule else EXT_LR, w_max=EXT_WMAX, soft_bounds=True,
-              ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
+              ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX, pre_thresh=EXT_PRE_CA,
               reference="ses -> IL; sönme sırasında IL'de ateşlemeyle birlikte güçlenir "
                         "(Milad & Quirk 2002; Burgos-Robles 2007)")
         if EXT_NEURONS:

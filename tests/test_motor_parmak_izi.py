@@ -21,20 +21,22 @@ PINNED = "X86_V4,AVX512_ICL,AVX512_SPR"
 # after two conditioning pairs as after twenty.
 
 # Re-taken when the four arousal populations were put on their published
-# resting rates (KARARLAR #121); the network's size did not change.
+# resting rates (KARARLAR #121) and the tone -> IL synapses stopped being
+# tagged by background cortical firing (KARARLAR #122); the network's size
+# did not change.
 # scale 3, seed 0, 2 conditioning pairs then 1000 ms of free running
-SW_SHA = "a8dd7fe50ac6de546848a58ac128151d"
-SW_SUM = 29878.791534459353
-V_SHA = "391ce4f12422aad5d307eef304a5563c"
-ELIG_SHA = "79d061dedf6f87cb52339e2e339cc349"
+SW_SHA = "51a7399b50d5cf6d228380091dfe80d1"
+SW_SUM = 29650.229870277544
+V_SHA = "a2e2468d1e6ec84996385a5b243974fe"
+ELIG_SHA = "9f80f99834307460c70429d86035e5b1"
 
 # scale 3, seed 1, 8 bandit trials then 500 ms of free running. This one
 # covers the striatal links, whose weights are pulled back toward their
 # starting value, a path the fear protocol leaves alone.
-BANDIT_SW_SHA = "eed9fc841488a146901259a6d0f19e1a"
-BANDIT_SW_SUM = 29597.21360430937
-BANDIT_V_SHA = "f8f4b8b8c8a57cada1c55ffb0198b31c"
-BANDIT_ELIG_SHA = "e1599162084788bf38ca31df868c5521"
+BANDIT_SW_SHA = "3561f91016b74cf8cffa0e0a70fa204e"
+BANDIT_SW_SUM = 29474.950483405966
+BANDIT_V_SHA = "05c67795ef9388afc8201c33f96f62f3"
+BANDIT_ELIG_SHA = "76236d9bb0c134c8b647a54b631bd343"
 
 
 @pytest.mark.skipif(os.environ.get("NPY_DISABLE_CPU_FEATURES") != PINNED,

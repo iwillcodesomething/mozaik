@@ -1,14 +1,21 @@
-"""Resting firing rates of the arousal populations.
+"""Resting firing rates are themselves a finding, not a free parameter.
 
-A resting rate is itself a known finding, and every other finding is read
-against it: a brain whose locus coeruleus rests at a seventh of the measured
-rate answers nothing it should answer. These four populations were brought
-onto their published rates (decision 121); this test keeps them there, so a
-later change to the wiring cannot move them back without saying so.
+A nucleus that rests at a tenth of its published rate cannot carry a signal:
+a locus coeruleus at 0.3 Hz hears nothing when a reward fails to arrive, so
+every finding that needs arousal fails for a reason that has nothing to do
+with the circuit under test. The rates are set in mozaik/bio/rates.json and
+rates_s3.json; this test holds them to the published values.
 
-Targets and sources are the ones in tools/tune_bio_rates.py: locus coeruleus
-~2 Hz (Aston-Jones & Bloom 1981), basolateral amygdala ~2 Hz, central
-amygdala ~3 Hz, paraventricular hypothalamus ~3 Hz.
+The measurement runs with learning ON, because that is the brain the tasks
+use. A rate that only holds with learning switched off is not a resting rate
+(KARARLAR #122): the tone -> IL synapses used to be tagged by background
+cortical firing, and the resting dopamine signal then drove them to their
+ceiling until the infralimbic cortex silenced the amygdala, which took the
+locus coeruleus and the central amygdala down with it.
+
+Sources: locus coeruleus ~2 Hz (Aston-Jones & Bloom 1981), basolateral
+amygdala ~2 Hz and central amygdala ~3 Hz (Gaudreau & Pare 1996), PVN ~3 Hz
+(Saphier & Feldman 1985).
 """
 import numpy as np
 import pytest
@@ -16,32 +23,37 @@ import pytest
 from mozaik.bio import skeleton as S
 
 TARGETS = {"LC": 2.0, "BLA": 2.0, "CeA": 3.0, "PVN": 3.0}
-MARGIN = 1.5          # how far from the target a rate may sit, as a factor
-WARM_MS = 300
-MEASURE_MS = 2000
+MARGIN = 1.5        # a 40-neuron nucleus wanders; this covers the wander
+WARM_MS = 500
+MEASURE_MS = 6000
 
 
-def _resting(seed):
-    """Resting rate (Hz) of every population, learning off."""
-    sk = S.build_skeleton(seed=seed, scale=1.0)
+def _resting(seed, scale):
+    """Mean rate of each watched population in a brain that is doing nothing,
+    with learning on, as in every task."""
+    sk = S.build_skeleton(seed=seed, scale=scale)
     net = sk.net
-    net.plasticity = False
     for _ in range(WARM_MS):
         net.step()
     cnt = np.zeros(net.N)
     for _ in range(MEASURE_MS):
         net.step()
         cnt += net.spikes
-    return {n: float(cnt[p.sl].mean()) * 1000.0 / MEASURE_MS for n, p in net.pops.items()}
+    return {k: float(cnt[net.pops[k].sl].mean()) * 1000.0 / MEASURE_MS for k in TARGETS}
 
 
 @pytest.mark.parametrize("seed", [0, 2])
 def test_arousal_populations_rest_on_their_published_rate(seed):
-    r = _resting(seed)
-    off = []
+    rates = _resting(seed, 1.0)
     for name, target in TARGETS.items():
-        measured = r[name]
-        ratio = max(measured / target, target / max(measured, 1e-3))
-        if ratio > MARGIN:
-            off.append(f"{name}: {measured:.2f} Hz, target {target:.0f} Hz ({ratio:.1f}x)")
-    assert not off, "resting rate off target -> " + "; ".join(off)
+        assert target / MARGIN <= rates[name] <= target * MARGIN, (
+            f"{name} {rates[name]:.2f} Hz, hedef {target} Hz (tohum {seed})")
+
+
+def test_the_default_brain_keeps_those_rates_while_it_learns():
+    """Scale 3 is the brain the findings are measured on, so it is the one
+    that has to hold its resting rates once learning runs."""
+    rates = _resting(0, 3.0)
+    for name, target in TARGETS.items():
+        assert target / MARGIN <= rates[name] <= target * MARGIN, (
+            f"{name} {rates[name]:.2f} Hz, hedef {target} Hz (3 ölçeği)")
