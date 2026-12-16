@@ -1,6 +1,39 @@
+# Python
 __pycache__/
-*.pyc
-out/
-.pytest_cache/
+*.py[cod]
 *.egg-info/
+build/
+dist/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test, coverage and type-check caches
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Mozaik run outputs (regenerated; kept docs live in docs/)
+out/
+parcalar/
+*.pkl
+*.log
+/biyolojik-*.md
+/biyolojik-*.json
 docs/rapor/rapor.html

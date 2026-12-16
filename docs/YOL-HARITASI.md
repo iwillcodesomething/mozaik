@@ -6,7 +6,39 @@
 
 **Kullanım alanları:** karar ve ödül araştırması; insanlara sormadan piyasa araştırması yapan sanal tüketiciler; ileride tedavi araştırmaları için model (tıbbi iddia yok, araştırma aracı).
 
-**Kural:** Her sürüm bitmeden diğerine geçilmez. Her yeni bölge eklendiğinde bütün sistem bilinen bulgulara karşı yeniden test edilir ([DOGRULUK.md](DOGRULUK.md)). Önceden geçen bir bulgu geçmez olursa CI kırmızı olur.
+**Kural (13 Aralık'ta güncellendi, KARARLAR #87):** Hatlar paralel yürüyebilir, ama temel adımlar (aşağıdaki tabloda 1–6) bitmeden yeni bir hat main'e girmez. Her yeni bölge eklendiğinde bütün sistem bilinen bulgulara karşı yeniden test edilir ([DOGRULUK.md](DOGRULUK.md)). Eski kural ("her sürüm bitmeden diğerine geçilmez") paralel yürüyen dil, duygu ve tüketici hatlarıyla çelişiyordu.
+
+**"Çalışıyor" ne demek:** [DOGRULUK.md](DOGRULUK.md) başındaki beş maddelik karne. Beşi de tutmadan Mozaik için "çalışıyor" denmez.
+
+## Tek sıralı yol haritası
+
+Bütün işler tek listede. Eski numaralar (V, T, H, D, E) "Kod" sütununda; ayrıntıları aşağıdaki bölümlerde. Durum 13 Aralık gecesi itibarıyla.
+
+| Sıra | Adım | Kod | Durum | Önce bitmesi gereken | Başarı ölçütü |
+|---|---|---|---|---|---|
+| 1 | **Ölçüm düzeni:** ayrı rastgele akışlar, bulgu başına 12+ denek, %95 güven aralığı, ölçütler önceden dondurulmuş | T1 | Yapıldı (PR #6, 12 denek) | | Boş topluluk eklemek hiçbir bulguyu değiştirmez; her satırda denek sayısı ve aralık var |
+| 2 | **10.000+ nöron ve büyütme kuralı:** girdi sayısı ölçekle artar, ağırlık gerçek girdi oranına bölünür, nörondan nöroya girdi farkı korunur, dinlenme hızı ve dalgalanma küçük ağa eşlenir | H1 | Kuruldu (PR #9, 10.950 nöron, 1,19 milyon sinaps); büyük ağda 9/17 ve 7/17 (küçük ağ 11/17; sabit hesap yoluyla), ölçüt henüz tutmuyor | 1 | 17 bulgunun ana ölçüleri küçük ve büyük ağda güven aralıkları içinde aynı |
+| 3 | **Tek gelişim takvimi:** bebek, ergen, yetişkin aynı beynin takvimdeki anlık görüntüleri; beyin öğrendiklerini koruyarak büyüyebilir | H3 | Kuruldu (PR #9); sabit hesap yoluyla ayar grubunda 2/5, ayrı grupta 1/5 | 2 | Her evre kendi bulgusunu geçer (ergende uzun SSRT, zayıf sönme, güçlü ödül sinyali); farklar takvimden çıkar, elle verilmez |
+| 4 | **Kadın ve erkek, örtüşen dağılımlardan kişiler:** grup yalnız ortalamada farklı, kişiden kişiye fark daha büyük | H4 | Kuruldu (PR #9) | 2 | Modeldeki grup farkı yayımlanmış etki büyüklüğünü aşmaz; literatürde fark olmayan yerde model de fark üretmez |
+| 5 | **Python ve telefon motoru eşitliği:** aynı tohumda iki motor; ileride sinapsları tarayıcıda aynı tohumdan üretmek (sayfa küçülür) | T2 | Sinaps listesi eşitliği sınanıyor; ateşleme eşitliği testi yok | 2 | Topluluk başına ateşleme farkı %5'in altında; 10 bin nöronlu sayfa 2 MB'ın altında |
+| 6 | **Telefonda hız:** ayrı iş parçacığı veya WebAssembly; gerçek S25+'ta ölçüm | H2, T2 | Sayfa 3,3 MB; sunucuda tam ağ gerçek zamanın ~%56'sı, hafif ağ gerçek zamanlı; telefonda ölçülmedi | 5 | S25+'ta 1 saniyelik beyin zamanı 1 saniyeden kısa |
+| 6b | **Korku sönmesini mekanizmayla kurmak:** beklenen şok gelmeyince VTA'da ateşlenen "rahatlama" dopamini (Salinas-Hernández 2018) IL ve BLA'daki sönme hücrelerinin öğrenmesini açar; eşik ya da hız ayarıyla değil | V4 | İlk yarısı yapıldı: sönme dopaminle açılıyor, şok dopamini düşürüyor; CI'da kalan korku iki grupta %85–87'den %36–37'ye indi, V4-01b kısmen (KARARLAR #88). İkinci yarı, rahatlama sinyalini üreten devre, planlandı | 2 | V4-01b büyük ağda iki grupta geçer, V4-01a bozulmaz; yeni ayarlı değer eklenmez; ardından evre ve cinsiyet korku bulguları yeniden ölçülür |
+| 7 | **Dil ağını ana beyne bağlamak:** bugün ayrı olan 960 nöronluk dil ağı (PR #8) ana beynin işitme korteksi, hipokampus ve PFC'sine bağlanır; bebek evresinde eğitilir | D1 | Planlandı | 2, 3 | Dil bulguları ana beyinde de geçer; ödül, korku ve durma bulguları bozulmaz (karnenin "tek beyin" maddesi) |
+| 8 | **Bağlantıları atlas verisinden almak** | T4 (V8) | Planlandı | 2 | Yolların en az %70'i veriden; ayarlı değer sayısı azalır |
+| 9 | **Katmanlı korteks** | T5 | Planlandı | 8 | Katman başına dinlenme hızları makalenin 2 katı içinde |
+| 10 | **Dil D2–D5:** kelime-nesne, sıra beklentisi, anlam bağları, basit söyleme | D2–D5 | D1 geçti (4/5), sonrası planlandı | 7 | Her adım kendi bebek bulgusuyla, iki dilde |
+| 11 | **Duygu ve vicdan:** temel duygular, empati, haksızlığa tepki, ahlaki karar, kişilik ayarları | E1–E5, V11 | Korku çalışıyor. E1: hayal kırıklığı sinyali (lateral habenula) habenulaya yansıyan pallidumla yeniden kuruldu; E1-01 ve E1-02 iki grupta geçiyor (CI, PR #17). Ölçütün ikinci yarısı henüz tam tutmuyor: beklenti sınırı yeniden ayarlanınca V1-03 kaldıdan kısmene döndü, V1-02 geçiyor (KARARLAR #98); şoku haber veren ses habenulayı yanlış yönde değiştiriyor; sıra: önce sönmeyi rahatlama sinyaline dayandırmak (PR #11'deki devre henüz başaramadı), sonra EP'nin ceza ipucunu öğrenmesi (KARARLAR #99). E2: ağrı yolu, ön insula, ön singulat ve yüz ifadesi kanalı eklendi; başkasının ağrısına tepki kendi ağrısıyla birlikte yaşanarak öğreniliyor; ilk kişilik ayarı olarak empati sürgüsü var (KARARLAR #105, taslak PR) | 2, 4 | Her duygu ölçülebilir bir bulguyla; E1-01 ve E1-02 iki grupta geçer, V1-01–V1-07 bozulmaz |
+| 12 | **Sentetik tüketici** | V12 | Planlandı | 11 | Kayıptan kaçınma ~2 kat, hiperbolik indirim, ayarsız gruplarda |
+| 13 | **Eski 76 bulguyu biyolojik katmana taşımak, formül modelini dondurmak** | V1–V6 | Formül modeli main'de, 71/76 | 2 | Önce 40, sonra 60 bulgu; ayarlı değer / bulgu oranı 1'in altında |
+| 14 | **Uyku ve uzun süreli öğrenme** (yetişkinin "yaşanmış" öğrenmesi için ön koşul) | V9 | Planlandı | 3 | Uykuda hafıza pekişmesi bulguları |
+| 15 | **Kullanım katmanı:** telefondan "Deney çalıştır", doğruluk panosu, sürüm etiketleri | | Planlandı | 5 | |
+| 16 | **Klinik araştırma modelleri** (tıbbi iddia yok) | V13 | Planlandı | 11 | |
+| 17 | **Ölçek: 50–100 bin nöron Actions'ta, ekran kartıyla milyonlar** | V10 | Planlandı | 5, 9 | |
+| 18 | **Kuzey yıldızı** | V14 | | hepsi | |
+
+V5 (duyular) `v5-duyular` dalında dondurulmuş duruyor; görme ve işitme girdisi 7 ve 10'da gerekirse oradan alınır.
+
+## Eski sürüm tablosu (tarihçe için korunuyor)
 
 | Sürüm | Kapsam | Testler | Durum |
 |---|---|---|---|
@@ -25,7 +57,7 @@
 | V13 | **Klinik araştırma modelleri:** depresyon, DEHB, bağımlılık gibi durumlar parametre değişiklikleriyle; bilinen bulgularla karşılaştırma. Tıbbi iddia yok | | |
 | V14 | **Kuzey yıldızı, neredeyse birebir:** bütün bölgeler, sivri nöronlar, gerçek bağlantı haritası ve öğrenme bir arada | doğruluk tablosundaki bulguların olabildiğince çoğu tek sistemde | |
 
-## Hemen şimdi (13 Aralık, Ekrem'in istekleri)
+## Ayrıntılar: büyük beyin, evreler, cinsiyet (H1–H5, 13 Aralık, Ekrem'in istekleri)
 
 Ekrem: "nöron sayısı inanılmaz derecede az. en en en az 10.000 nöron olmalı. sinapslar da benzer şekilde"; bebek gibi eğitilebilen bölümün yanında birer ergen ve yetişkin beyin, her biri kadın ve erkek olarak. Bunlar sıranın başında; 12–20 denekle ölçme (T1) bunlarla birlikte yürür. Ayrı dalda (`buyuk-beyin`), taslak PR olarak; onaysız birleştirme yok.
 
@@ -33,8 +65,8 @@ Ekrem: "nöron sayısı inanılmaz derecede az. en en en az 10.000 nöron olmal�
 |---|---|---|
 | H1 Ölçek | Beyin iskeleti en az 10.000 nörona çıkar (her topluluk aynı oranda büyür). Her nöronun aldığı bağlantı sayısı da artar; sinaps sayısı yüz binlerden milyona yaklaşır. Bağlantı ağırlıkları, bir nörona gelen toplam girdi aynı kalacak şekilde ölçeklenir. | 17 bulgu büyük ağda 12 denekle, iki grupta yeniden ölçülür; küçük ağdaki sonuçlarla karşılaştırma tabloda. Actions'ta tam ölçek. |
 | H2 Canlı sayfa | Büyük ağ telefonda: simülasyon ayrı bir iş parçacığında (Web Worker) koşar, ekran donmaz; telefon yetişemezse sayfa yavaş çekimde çalıştığını yazar. | Sayfa boyutu ve 1 saniyelik beyin zamanının süresi ölçülüp yazılır. |
-| H3 Yaşam evreleri | Bebek (eğitilebilir; dil hattı burada), ergen ve yetişkin. Evreler aynı beynin farklı olgunluk ayarlarıdır, elle verilmiş davranış değil: ergenlikte prefrontal kontrol yollarının olgunlaşması gecikir (Casey 2008; Gogtay 2004), ventral striatumun ödüle tepkisi artar (Galván 2006), miyelinleşme sürer (iletim gecikmeleri uzun; Paus 2005) ve sinaps budaması devam eder (Huttenlocher 1997). | Ergen ve yetişkin farkı bilinen bulgularla: ergende durdurma süresi daha uzun (Williams 1999), ödül tepkisi daha büyük (Galván 2006), akranlı/riskli seçimde daha çok risk (Steinberg 2008 ikili sistem). |
-| H4 Kadın ve erkek | Yalnızca yayımlanmış ve tekrarlanmış ortalama farklar: toplam beyin hacmi (erkekte ortalama ~%10 büyük; bölgesel farklar hacme göre düzeltilince çok küçülür, Marwha 2017; Eliot 2021), ergenliğin ve beyin olgunlaşmasının kızlarda 1–2 yıl erken başlaması (Lenroot 2007), östrojen ve progesteronun döngüsel değişimi ve bunun dopamin ile korku sönmesine etkisi (Milad 2010; Zeidan 2011), testosteron düzeyi. | Davranış farkı elle verilmez; ağdan çıkarsa ölçülür. İlk ölçülecek: korku sönmesinin hatırlanması yüksek östrojen döneminde daha iyi (Milad 2010). |
+| H3 Yaşam evreleri | Bebek (eğitilebilir; dil hattı burada), ergen ve yetişkin. Tek bir gelişim takvimi var (`mozaik/bio/evreler.py`, TAKVIM): yaşa göre prefrontal kontrol, miyelinleşme, sinaps yoğunluğu, dopamin öğrenme sinyali ve plastisite. Bebek 1,5, ergen 15, yetişkin 30 yaştaki anlık görüntüsüdür; `yasa_gec` aynı beyni öğrendiklerini koruyarak büyütür. Evreler aynı beynin farklı olgunluk ayarlarıdır, elle verilmiş davranış değil: ergenlikte prefrontal kontrol yollarının olgunlaşması gecikir (Casey 2008; Gogtay 2004), ventral striatumun ödüle tepkisi artar (Galván 2006), miyelinleşme sürer (iletim gecikmeleri uzun; Paus 2005) ve sinaps budaması devam eder (Huttenlocher 1997). | Ergen ve yetişkin farkı bilinen bulgularla: ergende durdurma süresi daha uzun (Williams 1999), ödül tepkisi daha büyük (Galván 2006), akranlı/riskli seçimde daha çok risk (Steinberg 2008 ikili sistem). |
+| H4 Kadın ve erkek | Ölçülen her denek, grubun dağılımından çekilen ayrı bir kişidir (kişiden kişiye fark grup farkından büyük; KARARLAR #87). Yalnızca yayımlanmış ve tekrarlanmış ortalama farklar: toplam beyin hacmi (erkekte ortalama ~%10 büyük; bölgesel farklar hacme göre düzeltilince çok küçülür, Marwha 2017; Eliot 2021), ergenliğin ve beyin olgunlaşmasının kızlarda 1–2 yıl erken başlaması (Lenroot 2007), östrojen ve progesteronun döngüsel değişimi ve bunun dopamin ile korku sönmesine etkisi (Milad 2010; Zeidan 2011), testosteron düzeyi. | Davranış farkı elle verilmez; ağdan çıkarsa ölçülür. İlk ölçülecek: korku sönmesinin hatırlanması yüksek östrojen döneminde daha iyi (Milad 2010). |
 | H5 Canlı sayfada seçim | Evre (bebek, ergen, yetişkin) ve cinsiyet (kadın, erkek) seçilir; aynı görevde farklar canlı izlenir. | |
 
 **Dürüst sınırlar:**
@@ -42,7 +74,7 @@ Ekrem: "nöron sayısı inanılmaz derecede az. en en en az 10.000 nöron olmal�
 - Kadın ve erkek beyinleri arasındaki ortalama farklar küçüktür ve dağılımlar büyük ölçüde örtüşür; tek tek beyinler çoğunlukla iki ucun özelliklerini karışık taşır (Joel 2015). Model kalıp yargı kodlamaz; yalnızca kaynağı gösterilen biyolojik parametreler değişir, davranış farkı çıkarsa ölçülür, çıkmazsa bu da yazılır.
 - Gelişim bulguları çoğunlukla grup ortalamasıdır; bireyler arasındaki fark evreler arasındaki farktan büyük olabilir.
 
-## Temeli sağlamlaştırma (bağımsız inceleme, 13 Aralık)
+## Ayrıntılar: temeli sağlamlaştırma (bağımsız inceleme, 13 Aralık)
 
 Proje dışından yapılan bir mühendislik incelemesinin önerdiği beş temel adım. Yeni hatlar (dil, duygu-vicdan, tüketici) durmaz, ama her yeni bulgu aşağıdaki sabitlenmiş ölçüm düzeniyle (çok denek, güven aralığı) ölçülür.
 
@@ -89,7 +121,7 @@ Biyolojik katmanın üstüne kurulur; her adım bebek dil gelişimi bulgularıyl
 
 | Adım | Kapsam | Ölçülecek bulgu |
 |---|---|---|
-| D1 | İşitme korteksi, Wernicke ve hipokampus toplulukları; boşluksuz harf/hece akışından kelime sınırlarını istatistikle bulma (her dilde) | Saffran, Aslin & Newport 1996: 8 aylık bebek 2 dakikalık akıştan sonra "kelime"yi "kelime parçası"ndan ayırır |
+| D1 ✅ ilk sürüm (4/5, [DIL.md](DIL.md)) | İşitme korteksi, Wernicke ve hipokampus toplulukları; boşluksuz harf/hece akışından kelime sınırlarını istatistikle bulma (her dilde) | Saffran, Aslin & Newport 1996: 8 aylık bebek 2 dakikalık akıştan sonra "kelime"yi "kelime parçası"ndan ayırır |
 | D2 | Kelime ile nesneyi eşleme (görme veya basit nesne girdisiyle) | hızlı eşleme (Carey & Bartlett 1978); çapraz durum öğrenmesi (Smith & Yu 2008) |
 | D3 | Kelime sırası beklentisi; Broca bölgesi; sıradaki kelimeyi tahmin | yapay dil bilgisi öğrenimi (Gómez & Gerken 1999); beklenmedik kelimede N400 benzeri tepki (Kutas & Hillyard 1980) |
 | D4 | Kelime anlamları arasındaki bağlantılar; birlikte geçen kelimelerin yakınlaşması | anlamsal hazırlama (Meyer & Schvaneveldt 1971) |
@@ -103,7 +135,7 @@ Canlı sayfada bir "Konuş" sekmesi: Ekrem yazar, beyin duyar; hangi kelimeleri 
 
 V12'nin erken ve küçük hâli, biyolojik katmanın ödül ve karar döngüsünün üstünde: fiyatı, ödülü ve riski farklı seçenekler verilir, beyin öğrenerek seçer; seçim oranları ve hangi bölgelerin seçimi sürdüğü gösterilir. Bilinen davranış bulgularıyla ölçülür (kayıptan kaçınma, gecikmeli ödülde indirim, riskten kaçınma). Canlı sayfada bir sekme olur.
 
-**Sıra (13 Aralık, güncel):** en başta "Hemen şimdi" bölümü (H1–H5) ve onunla birlikte 12–20 denekle ölçme. Ardından: (1) açık depoya hazırlık (taslak PR #7), (2) sonuçları sabitlemek (T1), (3) motoru hızlandırmak ve CI bütçesi (T2–T3), (4) dil D1 ve Konuş sekmesi, (5) duygu ve vicdan hattı, (6) sentetik tüketici. Atlas bağlantıları (T4) ve katmanlı korteks (T5) bunların arasına girer. Gerekçe: yeni katmanların sonuçları ancak sabit bir ölçüm düzeninde anlamlı; dil, duygu-vicdan ve tüketici Ekrem'in açıkça istediği hatlar olduğu için dondurulmuyor.
+**Eski sıra notu (yerini en üstteki tek tabloya bıraktı):** en başta "Hemen şimdi" bölümü (H1–H5) ve onunla birlikte 12–20 denekle ölçme. Ardından: (1) açık depoya hazırlık (taslak PR #7), (2) sonuçları sabitlemek (T1), (3) motoru hızlandırmak ve CI bütçesi (T2–T3), (4) dil D1 ve Konuş sekmesi, (5) duygu ve vicdan hattı, (6) sentetik tüketici. Atlas bağlantıları (T4) ve katmanlı korteks (T5) bunların arasına girer. Gerekçe: yeni katmanların sonuçları ancak sabit bir ölçüm düzeninde anlamlı; dil, duygu-vicdan ve tüketici Ekrem'in açıkça istediği hatlar olduğu için dondurulmuyor.
 
 ## Ölçek planı
 

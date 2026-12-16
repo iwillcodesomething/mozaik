@@ -211,7 +211,7 @@ class Modulator:
 
 
 class Network:
-    def __init__(self, seed=0, dt=1.0):
+    def __init__(self, seed=0, dt=1.0, fan_scale=1.0):
         # Every population and projection draws from its own random stream,
         # derived from the network seed and its own name, so adding or
         # removing one part leaves every other part's wiring, initial state and
@@ -220,6 +220,12 @@ class Network:
         self.rng = np.random.default_rng(seed)
         self._stream_names = {}
         self.dt = dt
+        # When every population is ``fan_scale`` times larger, every neuron
+        # gets ``fan_scale`` times more inputs (connection probabilities stay
+        # the same). Weights, their ceilings and learning rates are divided by
+        # the same factor so the mean input per neuron, and the relative size
+        # of each learning step, stay as tuned (KARARLAR #83).
+        self.fan_scale = float(fan_scale)
         self.pops: Dict[str, Population] = {}
         self.projs: List[Projection] = []
         self._pending = []
@@ -255,13 +261,74 @@ class Network:
 
     def connect(self, pre, post, **kw) -> Projection:
         assert not self.finalized
+        f = self.fan_scale
+        het = 0.0
+        if f != 1.0 and kw.get("topographic") is None:
+            # fixed in-degree is rounded, so the true growth of the number of
+            # inputs can differ from the scale (1.8 inputs -> 2, 5.4 -> 5):
+            # divide by the true ratio so the mean input stays exactly as tuned
+            pp = min(kw.get("p", 0.1), 1.0)
+            k1 = int(round(pp * round(self.pops[pre].n / f)))
+            ks = int(round(pp * self.pops[pre].n))
+            if k1 > 0 and ks > 0:
+                f = ks / k1
+                het = np.sqrt(max(1.0 / k1 - 1.0 / ks, 0.0))
+        if f != 1.0:
+            w = kw.get("w", 0.05)
+            kw["w_max"] = (kw.get("w_max") or 3.0 * w) / f
+            kw["w"] = w / f
+            kw["lr"] = kw.get("lr", 0.0) / f
+        # ``pre_sel`` keeps only the synapses whose presynaptic cell is in the
+        # given set, so one projection can leave a population's other cells
+        # alone (used for the time-cell bins of the shock-due moment). The
+        # sample is drawn as always and then filtered, so no other
+        # projection's wiring changes.
+        pre_sel = kw.pop("pre_sel", None)
         pr = Projection(self.pops[pre], self.pops[post], name=kw.pop("name", f"{pre}->{post}"), **kw)
         pr.net = self
         rows, cols, vals = pr.sample(self.stream("proj", pr.name))
+        if pre_sel is not None:
+            keep = np.isin(cols, np.asarray(pre_sel))
+            rows, cols, vals = rows[keep], cols[keep], vals[keep]
+        if het > 0 and len(rows):
+            # With k random inputs a neuron's summed input differs from its
+            # neighbours' by about 1/sqrt(k) (which inputs it happened to get);
+            # with s*k weaker inputs that spread shrinks, every neuron sees the
+            # average and plasticity moves all of them at once (KARARLAR #86).
+            # A per-neuron gain gives the lost spread back, mean 1.
+            g = self.stream("hetero", pr.name).standard_normal(pr.post.n)
+            g = np.exp(het * g - 0.5 * het * het)
+            vals = vals * g[rows]
         pr.topographic = None
         self._pending.append((pr, rows + pr.post.offset, cols + pr.pre.offset, vals))
         self.projs.append(pr)
         return pr
+
+    def rescale_projection(self, pr, w=1.0, lr=1.0, delay=None):
+        """Change a projection of a built network in place, keeping what it
+        has learned: weights, bounds and resting weights are multiplied by
+        ``w`` (so learned differences between synapses stay), the learning
+        rate by ``lr``; ``delay`` sets a new conduction delay (only shorter
+        or equal to the longest delay already in the network). Used to let
+        one brain grow older (H3, KARARLAR #87)."""
+        idx = pr.idx
+        if w != 1.0:
+            self.sw[idx] *= w
+            pr.w *= w
+            pr.w_max *= w
+        if len(self.pl):
+            m = np.isin(self.pl, idx)
+            if w != 1.0:
+                self.pl_wmax[m] *= w
+                self.pl_w0[m] *= w
+            if lr != 1.0:
+                self.pl_lr[m] *= lr
+        if lr != 1.0:
+            pr.lr *= lr
+        if delay is not None:
+            delay = int(min(max(1, delay), self.D - 1))
+            self.sdel[idx] = delay
+            pr.delay = delay
 
     def finalize(self):
         N = self.N
