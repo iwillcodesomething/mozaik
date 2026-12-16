@@ -190,6 +190,13 @@ EXTN_ITC_W = 0.06      # extinction neurons -> ITC -| CeA (Herry 2008; Amano 201
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
+
+# How far the human atlas table gets to pull a connection's weight away from
+# the value the literature gave it (mozaik/veri/atlas.py). 0: nothing changes
+# and the build is bit-identical; 1: the atlas sets the relative strengths
+# outright. Off until the table has been measured against the findings, and
+# the table itself stays out of the repository until Actions fetches it.
+ATLAS_W = 0.0
 # Action learning (actor) vs value learning (critic), KARARLAR #106. The
 # cortico-striatal synapses of the action channels carry D1 receptors of low
 # affinity, so only a large burst drives their potentiation (Dreyer 2010;
@@ -489,6 +496,7 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
 
     from .evreler import EVRELER, uygula, evre_al
     from . import cinsiyet as CS
+    from ..veri import atlas as ATL
     # a measured subject of a sex is one person drawn from that group's
     # distribution (KARARLAR #87); tipik=True gives the group's mean person
     cs = (CS.CINSIYETLER[cinsiyet] if tipik else CS.birey(cinsiyet, seed)) if cinsiyet else None
@@ -498,6 +506,8 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         kw = uygula(ev, pre, post, kw)   # life stage (H3); adult = unchanged
         if cs is not None:
             kw = CS.uygula(cs, pre, post, kw)   # sex (H4); None = unchanged
+        if ATLAS_W:
+            kw = ATL.uygula(pre, post, kw, ATLAS_W)   # 0 = unchanged
         kw.update(ov.get(f"{pre}->{post}", {}))
         if kw.pop("off", False):
             return None
