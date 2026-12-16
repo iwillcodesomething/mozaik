@@ -65,7 +65,7 @@ EXP_W0 = 0.004
 # reward drive to dopamine cells: unexpected reward should raise the
 # population from ~4 Hz to ~15-20 Hz for ~100 ms (Schultz 1998)
 LH_DA_W = 0.15
-EXP_WMAX = 0.2
+EXP_WMAX = 0.3   # 0.2 until KARARLAR #98: with the habenula pallidum on, the expectation saturated and left +2-4 Hz dopamine at the expected reward
 EXP_LR = 2e-5
 EXP_RULE = "pre"
 EXP_DELAY = 100
@@ -90,6 +90,15 @@ EXT_ON = True
 ARKY_ON = True
 STOP_W = 0.2           # rIFG -> STN weight (tuned for the stop task)
 STOP_STRENGTH = 6.0    # drive to the auditory thalamus while the stop tone is on
+HB_EP_ON = True        # habenula-projecting pallidum (EP / GPh): value cues silence it, reward silences it, omission lets it rebound (KARARLAR #97)
+HB_EP_W = 0.2          # EP -> LHb (tuned for E1-01/02, KARARLAR #97)
+HB_LH_EP_W = 0.15      # reward (LH) -| EP, slow GABA-B so the pause outlasts the 100 ms reward (tuned, KARARLAR #97)
+HB_LH_EP_SYN = "gaba_b"
+HB_EP_EXPECT = True    # EP learns the expected reward time from hippocampal time cells (same rule as VTA GABA)
+HB_VS_EP_W = 3.2       # value (striosome / VS) -| EP: reward cues silence EP (Hong & Hikosaka 2008; tuned, KARARLAR #97)
+HB_VP_LHB = True       # ventral pallidum -| LHb (disinhibition route, KARARLAR #87)
+HB_EP_BIAS = 20.0      # EP tonic input: EP / GPh habenula cells fire tonically (Hong & Hikosaka 2008); about 6 Hz at rest here
+HB_LHB_SHIFT = -4.26   # LHb tonic input lowered by this much with EP on, so LHb rests near 20 Hz again
 AUD_STOP_ON = True     # stop signal is a tone: MGN -> A1 -> right IFG
 AUD_IFG_W = 0.1        # A1 -> rIFG weight (tuned for the stop task)
 ARKY_IN_W = 0.03
@@ -99,11 +108,116 @@ EXT_W0 = 0.003
 EXT_WMAX = 0.15
 EXT_LR = 3e-5
 EXT_CA_THRESH = 2.0
+# KARARLAR #88: extinction learning is gated by dopamine (Luo 2018: blocking
+# VTA dopamine during extinction blocks it). "hebb" keeps the old coincidence rule.
+EXT_RULE = "da"
+EXT_LR_DA = 1e-4     # tone -> IL, three-factor (tuned on the tuning seeds, scale 3)
+EXT_ELIG = "pre"
+SHOCK_LHB = 3.0   # shock drive to lateral habenula: aversive events pause most dopamine
+                  # cells (Ungless 2004; Brischoux 2009); at 0,5 the shock did not dip dopamine at all
 EXT_RELAX = 60000.0   # tone -> IL weights drift back over ~1 min unless used (heterosynaptic balance)
+# A tone that warns of a shock should pause dopamine, not raise it
+# (Mirenowicz & Schultz 1996; Matsumoto & Hikosaka 2009). In this model it did
+# the opposite: dopamine stayed 1.5-2 Hz above its tonic level all through the
+# tone, so the tone -> infralimbic synapses that carry extinction grew during
+# conditioning and were near their ceiling before extinction began
+# (KARARLAR #103). The missing piece is the route by which a warning cue
+# reaches the lateral habenula. An earlier try taught that link from dopamine
+# itself and would not settle (KARARLAR #101); here it learns from the shock's
+# own noradrenaline burst, the same teaching signal that already works for the
+# tone -> amygdala fear link.
+FEAR_LHB_ON = True
+FEAR_LHB_W0 = 0.0     # sıfırdan başlar: şoksuz görevlerde hiç girdi vermesin (KARARLAR #111)
+FEAR_LHB_WMAX = 0.08
+FEAR_LHB_LR = 2e-5
+
+# Sönme öğrenmesinin vetosu (KARARLAR #108'in sonraki adımı): ses -> IL bağı
+# sesin kendi uyarılma patlamasıyla koşullanma sırasında da güçleniyordu. Bu
+# düzenekte bağ, ses uygunken sabit bir sürücüyle güçlenir; şokun dopamini
+# çökertmesi (0,3-1,7 Hz, taban ~4,7 Hz) bu güçlenmeyi iptal eder. Yani
+# "şok gelmediyse öğren" kuralı, rahatlama sinyalini beklemeden kurulur.
+EXT_VETO_ON = False
+EXT_VETO_DRIVE = 0.30    # ses uygunken sabit öğrenme sürücüsü
+EXT_VETO_DIP = 0.05      # dopamin çöküşünün ölü bölgesi (tabanın oranı olarak)
+EXT_VETO_TAU_DIP = 200.0 # çöküş ~200 ms'lik bir süzgeçten okunur
+EXT_VETO_BINS = (18, 20)  # şokun beklediği an: 24 kutudan 18. ve 19. (900-1000 ms)
+EXT_VETO_W = 0.004        # zaman hücreleri -> IL başlangıç ağırlığı
+EXT_VETO_LR = 2e-4        # bu bağın öğrenme hızı
+EXT_VETO_TAU_TONIC = 10000.0  # vetonun karşılaştırma tabanının uyum süresi (ms)
+
+# Rahatlama hücreleri: şokun beklendiği anda ateşler, şok geldiyse susar.
+REL_ON = False
+REL_N = 20             # rahatlama hücresi sayısı (ölçekle çarpılır)
+REL_BIAS = -1.0        # girdisiz sessiz dursunlar
+REL_TIME_W = 0.05      # şokun beklendiği andaki zaman hücreleri -> rahatlama (KARARLAR #113)
+REL_RMTG_W = 0.05      # RMTg -| rahatlama: şokun GABA patlaması hücreleri susturur
+REL_DA_W = 0.03        # rahatlama -> dopamin hücreleri
+REL_LHB_W = 0.0        # LHb -> rahatlama; kapı olarak denendi, işe yaramadı (KARARLAR #113)
+REL_TONIC_HZ = 1.0     # "rahatlama" modülatörünün karşılaştırma tabanı
+REL_DEADZONE = 3.0     # ölü bölge: koşullanmadaki 1 Hz sızıntı sinyal saymasın (KARARLAR #114)
+EXTN_REL_MOD = False   # ses -> sönme hücresi bağı dopamin yerine rahatlamayı okusun
+EXTN_PER_CUE = False   # her ipucu için ayrı sönme hücresi kümesi (Herry 2008 seçiciliği)
+EXT_REL_MOD = False    # ses -> IL öğrenmesi dopamin yerine rahatlama hücrelerini okusun
+EXT_REL_LR = 2e-4      # o bağın öğrenme hızı
+# Extinction neurons in the basolateral amygdala (KARARLAR #108). Herry 2008
+# found two kinds of cell there: "fear neurons", whose tone response grows with
+# conditioning, and "extinction neurons", whose tone response appears only
+# after extinction and which need the infralimbic cortex. The old model had no
+# population whose tone response grows during extinction, so the tone -> IL
+# synapses had to carry all of it and were already near their ceiling when
+# conditioning ended (KARARLAR #103). These cells are quiet at rest, wake with
+# infralimbic input, and learn the tone from the relief burst of dopamine at
+# the moment the shock does not come (Salinas-Hernandez 2018).
+EXT_NEURONS = False
+EXTN_N = 40            # extinction neurons (the fear cells are the 80 in BLA)
+EXTN_BIAS = -1.0       # quiet without infralimbic drive
+EXTN_W0 = 0.003
+EXTN_WMAX = 0.15
+EXTN_LR = 1e-4         # tone -> extinction neurons, three-factor on dopamine
+EXTN_TAU_ELIG = 1500.0 # the tone must still be eligible when the shock fails to come
+EXTN_IL_W = 0.06       # IL -> extinction neurons (Senn 2014)
+EXTN_ITC_W = 0.06      # extinction neurons -> ITC -| CeA (Herry 2008; Amano 2010)
 BLA_IL_W = 0.02
 IL_ITC_W = 0.05
 ITC_CEA_W = 0.06
+# Action learning (actor) vs value learning (critic), KARARLAR #106. The
+# cortico-striatal synapses of the action channels carry D1 receptors of low
+# affinity, so only a large burst drives their potentiation (Dreyer 2010;
+# Frank 2005); the value pathway reads smaller changes. With one dead zone for
+# both, a fully predicted reward still taught the action channels, so whichever
+# channel was chosen first kept growing (KARARLAR #95). 0 = the old behaviour.
+DA_DEADZONE_ACT = 1.5
+# Homeostatic balance of the action channels (KARARLAR #106). Each channel is
+# wired alike but drawn separately, so one can rest much louder than the other
+# (seed 3: M1 15.7 Hz against 5.4 Hz); the choice is the loudest motor channel,
+# so such a brain can never pick the quieter side. Real neurons hold their
+# average rate near a set point by changing their own excitability
+# (Turrigiano 2008); here that is done once, while the brain is built: a few
+# rounds of measuring each channel at rest and moving its cells' tonic input
+# toward the channels' mean rate. 0 rounds = off (the earlier behaviour).
+CHAN_HOMEO = 3
+CHAN_HOMEO_MS = 1500      # ms measured per round
+CHAN_HOMEO_GAIN = 0.35    # tonic-input change per Hz of error
+CHAN_HOMEO_POPS = ("M1", "STR_D1", "STR_D2")
 DA_TONIC_HZ = 4.0   # tonic dopamine firing (Grace & Bunney 1984; Schultz 1998)
+# Empathy for pain (E2, KARARLAR #105). Own pain reaches S1 (sensory) and the
+# anterior insula / anterior cingulate (affective); a face showing pain reaches
+# the superior temporal sulcus. STS -> AI / ACC synapses start weak and grow by
+# coincidence (Hebbian) when a pain face is seen while the brain itself hurts,
+# as in early life (Keysers & Gazzola 2014). No output to the rest of the brain
+# yet, so every other finding is unchanged.
+EMP_ON = True
+EMP_FACES = 2            # STS face channels: 0 = pain expression, 1 = neutral face (never paired with pain)
+EMP_W0 = 0.01            # STS -> AI / ACC starting weight
+EMP_WMAX = 0.2
+EMP_LR = 2e-5
+EMP_CA_THRESH = 2.0
+EMP_NOC_S1_W = 0.08      # nociceptive thalamus -> S1
+EMP_NOC_AFF_W = 0.06     # nociceptive thalamus -> AI and ACC
+EMP_LHB_SHIFT_PER_W = -20.0   # LHb tonic input change per unit of EMP_LHB_W (keeps LHb near 22 Hz at rest)
+EMP_LHB_W = 0.0        # E3 trial (off): ACC -> lateral habenula, so seen pain becomes an aversive teaching signal
+EMPATI = 1.0             # trait slider (KARARLAR #105): scales how strongly seen pain is linked to own pain;
+                         # 1 = typical, near 0 = callous (Decety 2013: reduced insula response to others' pain)
 
 import json
 import os
@@ -114,10 +228,36 @@ if os.path.exists(_RATES_FILE):
     RATE_BIAS.update(json.load(open(_RATES_FILE)))
 
 
-def _pop_table(s=1.0):
+def _rates_for(s):
+    """Tonic inputs for network scale ``s``. A larger network gives each neuron
+    more, weaker inputs, so input fluctuations shrink and the tonic input that
+    keeps resting rates unchanged differs: tools/tune_bio_rates.py --scale
+    writes one file per scale (rates_s3.json etc.)."""
+    if s == 1.0:
+        return RATE_BIAS
+    f = os.path.join(os.path.dirname(__file__), f"rates_s{s:g}.json")
+    if not os.path.exists(f):
+        return RATE_BIAS
+    return {**RATE_BIAS, **json.load(open(f))}
+
+
+def _pop_table(s=1.0, vicdan=None):
     """Population table with tonic inputs set by tools/tune_bio_rates.py."""
     t = _default_table(s)
-    return {k: (r, n, c, RATE_BIAS.get(k, b), no) for k, (r, n, c, b, no) in t.items()}
+    rb = _rates_for(s)
+    out = {k: (r, n, c, rb.get(k, b), rb.get(k + "@noise", no)) for k, (r, n, c, b, no) in t.items()}
+    if HB_EP_ON:   # set by hand, not by tools/tune_bio_rates.py (KARARLAR #97)
+        r, n_, c, b, no = out["EP_hb"]
+        out["EP_hb"] = (r, n_, c, rb.get("EP_hb", HB_EP_BIAS), no)
+        r, n_, c, b, no = out["LHb"]
+        out["LHb"] = (r, n_, c, b + HB_LHB_SHIFT, no)
+    w_vic = EMP_LHB_W if vicdan is None else vicdan
+    if EMP_ON and w_vic > 0:
+        # tonic ACC input would raise LHb's resting rate; lower its tonic
+        # input so it rests where it did (measured: -6 at 0.3, tohum 0-1)
+        r, n_, c, b, no = out["LHb"]
+        out["LHb"] = (r, n_, c, b + EMP_LHB_SHIFT_PER_W * w_vic, no)
+    return out
 
 
 # population name -> (region, n, cell, bias, noise)
@@ -149,6 +289,10 @@ def _default_table(s=1.0):
     t["LH"] = ("Lateral hipotalamus", n(40), "RS", 0.5, 2.0)
     t["LHb"] = ("Lateral habenula", n(40), "RS", 2.0, 2.0)
     t["RMTg"] = ("RMTg (VTA kuyruğu, GABA)", n(30), "FS", 1.0, 2.0)
+    if REL_ON:
+        t["Rahatlama"] = ("Rahatlama hücreleri (şok gelmedi sinyali)", n(REL_N), "RS", REL_BIAS, 2.0)
+    if HB_EP_ON:
+        t["EP_hb"] = ("Habenulaya yansıyan pallidum (EP / GPh)", n(30), "RS", 2.0, 2.0)
     t["PVN"] = ("Hipotalamus (PVN, stres)", n(30), "RS", 0.5, 2.0)
     for k in range(N_STIM):
         t[f"HPC_time_{k}"] = ("Hipokampus (zaman hücreleri, CA1)", n(10) * N_BINS, "RS", 0.0, 1.0)
@@ -171,6 +315,22 @@ def _default_table(s=1.0):
     if EXT_ON:
         t["IL"] = ("vmPFC (infralimbik korteks)", n(40), "RS", 0.876, 3.0)
         t["ITC"] = ("Amigdala ara hücreleri (ITC, GABA)", n(30), "FS", 1.465, 2.0)
+        if EXT_NEURONS:
+            if EXTN_PER_CUE:
+                for _k in range(N_STIM):
+                    t[f"BLA_ext_{_k}"] = (f"Amigdala (bazolateral, {_k}. ipucunun sönme hücreleri)",
+                                          n(EXTN_N), "RS", EXTN_BIAS, 3.0)
+            else:
+                t["BLA_ext"] = ("Amigdala (bazolateral, sönme hücreleri)", n(EXTN_N), "RS", EXTN_BIAS, 3.0)
+    if EMP_ON:
+        t["TH_noc"] = ("Talamus (ağrı yolu, VPL / VMpo / MD)", n(30), "TC", -2.0, 2.0)
+        t["S1"] = ("Birincil somatosensoriyel korteks", n(60), "RS", 1.2, 3.0)
+        t["AI"] = ("Ön insula", n(60), "RS", 1.2, 3.0)
+        t["AI_FS"] = ("Ön insula (ara nöronlar)", n(20), "FS", 2.0, 2.0)
+        t["ACC"] = ("Ön singulat / orta singulat (aMCC)", n(60), "RS", 1.2, 3.0)
+        t["ACC_FS"] = ("Ön singulat (ara nöronlar)", n(20), "FS", 2.0, 2.0)
+        for k in range(EMP_FACES):
+            t[f"STS_{k}"] = ("Üst temporal oluk (yüz ifadesi)", n(40), "RS", 0.0, 2.0)
     return t
 
 
@@ -214,7 +374,7 @@ class Skeleton:
         self.pop("BLA").ext += strength
         self.pop("PVN").ext += strength * 0.5
         self.pop("LC").ext += strength * SHOCK_LC
-        self.pop("LHb").ext += strength * 0.5
+        self.pop("LHb").ext += strength * SHOCK_LHB
 
     def stop_signal(self, strength=None):
         strength = STOP_STRENGTH if strength is None else strength
@@ -223,6 +383,15 @@ class Skeleton:
             self.pop("MGN").ext += strength * self._g("MGN")
         else:
             self.pop("rIFG").ext += strength
+
+    def pain(self, strength=6.0):
+        """Own pain for this step: drives the nociceptive thalamus."""
+        self.pop("TH_noc").ext += strength
+
+    def see_face(self, k, strength=6.0):
+        """A face for this step (0 = showing pain, 1 = neutral): drives one
+        STS channel. Face perception itself is not modelled."""
+        self.pop(f"STS_{k}").ext += strength
 
     def motor_rates(self):
         return np.array([self.pop(f"M1_{a}").rate.mean() for a in range(N_ACT)])
@@ -243,19 +412,78 @@ def _chain_masks(n_per, n_bins):
     return [np.arange(b * n_per, (b + 1) * n_per) for b in range(n_bins)]
 
 
+def _balance_channels(sk):
+    """Move each action channel's tonic input so the channels rest at the same
+    rate (KARARLAR #106). Measured with learning off, before the task."""
+    net = sk.net
+    was, net.plasticity = net.plasticity, False
+    # The rounds advance the network, which would shift every task's starting
+    # point and so move findings that have nothing to do with the action
+    # channels. So the random streams are put back where they were and the
+    # network is reset afterwards; only the tonic inputs keep their new values.
+    arrs = ("v", "u", "g", "buf", "spikes", "ext", "trace", "ca", "rate", "refr",
+            "elig", "_noise_buf", "bias")
+    keep = {k: getattr(net, k).copy() for k in arrs}
+    keep_n = {k: v.bit_generator.state for k, v in net._noise_rng.items()}
+    keep_r = net.rng.bit_generator.state
+    keep_t, keep_i = net.t, net._noise_i
+    keep_h = list(net._pre_hist)
+    keep_m = {k: (m.level, m.level_dip, m.baseline) for k, m in net.modulators.items()}
+    for _ in range(CHAN_HOMEO):
+        rates = {}
+        acc = {f"{nm}_{a}": 0.0 for nm in CHAN_HOMEO_POPS for a in range(N_ACT)}
+        for _t in range(CHAN_HOMEO_MS):
+            net.step()
+            for k in acc:
+                acc[k] += net.pops[k].spikes.mean() * 1000.0 / CHAN_HOMEO_MS
+        for nm in CHAN_HOMEO_POPS:
+            rates[nm] = [acc[f"{nm}_{a}"] for a in range(N_ACT)]
+            target = float(np.mean(rates[nm]))
+            for a in range(N_ACT):
+                p = net.pops[f"{nm}_{a}"]
+                d = CHAN_HOMEO_GAIN * (target - rates[nm][a])
+                p.bias += d
+                net.bias[p.sl] += d      # the built network reads its own copy
+    shift = net.bias - keep["bias"]          # all that the rounds leave behind
+    for k, v in keep.items():
+        getattr(net, k)[...] = v
+    net.bias += shift
+    for k, st in keep_n.items():
+        net._noise_rng[k].bit_generator.state = st
+    net.rng.bit_generator.state = keep_r
+    net.t, net._noise_i = keep_t, keep_i
+    net._pre_hist = keep_h
+    for k, (lv, ld, bs) in keep_m.items():
+        m = net.modulators[k]
+        m.level, m.level_dip, m.baseline = lv, ld, bs
+    net.plasticity = was
+
+
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
-                   lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None) -> Skeleton:
+                   lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
+                   evre="yetiskin", cinsiyet=None, tipik=False, empati=None,
+                   vicdan=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
         lr_expect = EXP_LR
-    net = Network(seed=seed)
-    table = _pop_table(scale)
+    net = Network(seed=seed, fan_scale=scale)
+    table = _pop_table(scale, vicdan)
     for name, (region, n, cell, bias, noise) in table.items():
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
     ov = overrides or {}
 
+    from .evreler import EVRELER, uygula, evre_al
+    from . import cinsiyet as CS
+    # a measured subject of a sex is one person drawn from that group's
+    # distribution (KARARLAR #87); tipik=True gives the group's mean person
+    cs = (CS.CINSIYETLER[cinsiyet] if tipik else CS.birey(cinsiyet, seed)) if cinsiyet else None
+    ev = CS.evre_icin(evre, cs) if cs is not None else evre_al(evre)
+
     def C(pre, post, **kw):
+        kw = uygula(ev, pre, post, kw)   # life stage (H3); adult = unchanged
+        if cs is not None:
+            kw = CS.uygula(cs, pre, post, kw)   # sex (H4); None = unchanged
         kw.update(ov.get(f"{pre}->{post}", {}))
         if kw.pop("off", False):
             return None
@@ -281,14 +509,22 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C(f"TH_sens_{k}", "BLA", p=0.1, w=0.01, delay=4, plastic="d1", modulator="ne",
           lr=lr_fear, w_max=0.08, elig_rule="pre", tau_elig=300.0,
           reference="talamus -> lateral amigdala, kısa yol (LeDoux 2000; Johansen 2014)")
+        if FEAR_LHB_ON:
+            C(f"CTX_sens_{k}", "LHb", p=0.15, w=FEAR_LHB_W0, delay=6, plastic="d1",
+              modulator="ne", elig_rule="pre", lr=FEAR_LHB_LR, w_max=FEAR_LHB_WMAX,
+              soft_bounds=True, relax_tau=EXT_RELAX,
+              reference="şoku haber veren ses -> lateral habenula; uyarı ipucu dopamini "
+                        "durdurur (Mirenowicz & Schultz 1996; Matsumoto & Hikosaka 2009)")
         C(f"CTX_sens_{k}", "CB_GrC", p=0.03, w=0.04, delay=6,
           reference="korteks -> pons -> yosunsu lif -> granül (Schmahmann 1997)")
         for a in range(N_ACT):
             C(f"CTX_sens_{k}", f"STR_D1_{a}", p=0.25, w=STR_CTX_W, delay=4, nmda_ratio=0.3,
               plastic="d1", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG, tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT,
+              modulator="da_eylem" if DA_DEADZONE_ACT > 0 else "da",
               reference="kortikostriatal, D1 MSN; dopaminle STDP (Shen 2008; Reynolds 2001)")
             C(f"CTX_sens_{k}", f"STR_D2_{a}", p=0.25, w=STR_CTX_W, delay=4, nmda_ratio=0.3,
               plastic="d2", lr=lr_dorsal, relax_tau=RELAX_MS, elig_rule=STR_ELIG, tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT,
+              modulator="da_eylem" if DA_DEADZONE_ACT > 0 else "da",
               reference="kortikostriatal, D2 MSN; dopamin LTD/LTP tersi (Shen 2008)")
         C(f"CTX_sens_{k}", "STR_FSI", p=0.1, w=0.03, delay=4,
           reference="korteks -> striatal FSI (Mallet 2005)")
@@ -369,6 +605,27 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
           reference="ventral hipokampus -> akumbens; dopaminle öğrenme (Britt 2012); "
                     "basitleştirme: uygunluk izi yalnız presinaptik etkinlikten (Frémaux 2013 TD kuralı)")
         C(f"HPC_time_{k}", "BLA", p=0.02, w=0.02, delay=6, reference="ventral CA1 -> BLA")
+        if EXT_ON and REL_ON and EXT_REL_MOD:
+            C(f"HPC_time_{k}", "IL", p=0.3, w=0.0, delay=6,
+              pre_sel=np.concatenate([masks[b] for b in range(*EXT_VETO_BINS)]),
+              plastic="d1", elig_rule="pre", modulator="rahatlama", lr=EXT_REL_LR,
+              w_max=EXT_WMAX, soft_bounds=True, relax_tau=EXT_RELAX,
+              name=f"HPC_time_{k}_rahat->IL",
+              reference="şokun beklendiği andaki zaman hücreleri -> IL; rahatlama hücreleri "
+                        "ateşlediğinde güçlenir (Milad & Quirk 2002; Salinas-Hernandez 2018)")
+        if EXT_ON and EXT_VETO_ON:
+            _late = np.concatenate([masks[b] for b in range(*EXT_VETO_BINS)])
+            C(f"HPC_time_{k}", "IL", p=0.3, w=EXT_VETO_W, delay=6, pre_sel=_late,
+              plastic="d1", elig_rule="pre", modulator="da_sonme", lr=EXT_VETO_LR,
+              w_max=EXT_WMAX, soft_bounds=True, relax_tau=EXT_RELAX,
+              name=f"HPC_time_{k}_gec->IL",
+              reference="şokun beklediği andaki zaman hücreleri -> IL; şok gelmezse "
+                        "güçlenir, gelirse dopamin çöküşü iptal eder (Milad & Quirk 2002)")
+        if REL_ON:
+            C(f"HPC_time_{k}", "Rahatlama", p=0.3, w=REL_TIME_W, delay=4,
+              pre_sel=np.concatenate([masks[b] for b in range(*EXT_VETO_BINS)]),
+              name=f"HPC_time_{k}_gec->Rahatlama",
+              reference="şokun beklendiği andaki zaman hücreleri -> rahatlama hücreleri")
         C(f"HPC_time_{k}", "VTA_GABA", p=0.15, w=EXP_W0, delay=EXP_DELAY, plastic="d1", lr=lr_expect,
           w_max=EXP_WMAX, elig_rule=EXP_RULE, tau_elig=EXP_TAU_ELIG, soft_bounds=True,
           reference="ödül beklentisi: VTA GABA hücreleri beklenen ödül anında ateşleyip dopamin "
@@ -394,10 +651,42 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     # VP and lifts VP's tonic inhibition of LHb. The route is slower than the
     # direct VP -> VTA route, so dopamine follows the change in value (the
     # TD difference V(t+1) - V(t)) and an expected reward is partly cancelled.
-    C("VP", "LHb", p=0.3, w=LHB_VP_W, syn="gaba_a", delay=LHB_DELAY,
+    if HB_VP_LHB:
+      C("VP", "LHb", p=0.3, w=LHB_VP_W, syn="gaba_a", delay=LHB_DELAY,
       reference="ventral pallidum -> lateral habenula (Knowland 2017; Faget 2018); gecikme: iki ek sinaps ve habenula entegrasyonu")
+    if HB_EP_ON:
+        # Habenula-projecting pallidal neurons (entopeduncular nucleus in
+        # rodents, GPb/GPh in primates) fire at the time an expected reward
+        # should come and are silenced by reward; they excite LHb, so LHb
+        # bursts when an expected reward is omitted and pauses when reward
+        # comes (Hong & Hikosaka 2008; Stephenson-Jones 2016). Expectation is
+        # learned from hippocampal time cells with the same rule and values
+        # as the VTA GABA expectation (no new tuned value).
+        for k in range(N_STIM if HB_EP_EXPECT else 0):
+            C(f"HPC_time_{k}", "EP_hb", p=0.15, w=EXP_W0, delay=EXP_DELAY, plastic="d1", lr=lr_expect,
+              w_max=EXP_WMAX, elig_rule=EXP_RULE, tau_elig=EXP_TAU_ELIG, soft_bounds=True,
+              reference="beklenen ödül anı -> habenulaya yansıyan pallidum (Stephenson-Jones 2016; Hong & Hikosaka 2008); "
+                        "öğrenme kuralı VTA GABA beklentisiyle aynı")
+        if HB_VS_EP_W > 0:
+            C("VS", "EP_hb", p=0.3, w=HB_VS_EP_W, syn="gaba_a", delay=3,
+              reference="striozom / ventral striatum -> habenulaya yansıyan pallidum, GABA (Rajakumar 1993; "
+                        "Stephenson-Jones 2016); ödül ipucu EP'yi susturur (Hong & Hikosaka 2008)")
+        C("LH", "EP_hb", p=0.3, w=HB_LH_EP_W, syn=HB_LH_EP_SYN, delay=3,
+          reference="ödül EP/GPh habenula hücrelerini susturur (Hong & Hikosaka 2008; Stephenson-Jones 2016); "
+                    "basitleştirme: ödül sinyali burada LH'den")
+        C("EP_hb", "LHb", p=0.3, w=HB_EP_W, delay=3,
+          reference="EP/GPh -> lateral habenula, uyarıcı (Shabel 2012; Hong & Hikosaka 2008)")
     C("LHb", "RMTg", p=0.3, w=0.05, delay=3,
       reference="lateral habenula -> RMTg (Jhou 2009; Hong 2011)")
+    if REL_ON:
+        if REL_LHB_W > 0.0:
+            C("LHb", "Rahatlama", p=0.3, w=REL_LHB_W, delay=3,
+              reference="lateral habenula -> rahatlama hücreleri: yalnız şok beklenirken açılsın")
+        C("RMTg", "Rahatlama", p=0.3, w=REL_RMTG_W, syn="gaba_a", delay=2,
+          reference="RMTg -| rahatlama hücreleri: şokun GABA patlaması onları susturur")
+        C("Rahatlama", "VTA_DA", p=0.3, w=REL_DA_W, delay=2,
+          reference="rahatlama hücreleri -> dopamin: beklenen şok gelmeyince patlama "
+                    "(Salinas-Hernandez 2018)")
     C("RMTg", "VTA_DA", p=0.3, w=LHB_RMTG_W, syn="gaba_a", delay=2,
       reference="RMTg -> dopamin nöronları, güçlü GABA (Jhou 2009; Bourdy & Barrot 2012)")
     C("VTA_GABA", "VTA_DA", p=0.3, w=0.2, syn="gaba_a", delay=1,
@@ -444,15 +733,69 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
         C("BLA", "IL", p=0.2, w=BLA_IL_W, delay=6,
           reference="BLA -> infralimbik korteks (Senn 2014; Likhtik 2005)")
         for k in range(N_STIM):
-            C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="hebb", elig_rule="coinc",
-              lr=EXT_LR, w_max=EXT_WMAX, soft_bounds=True, ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
+            da_rule = EXT_RULE == "da"
+            C(f"CTX_sens_{k}", "IL", p=0.15, w=EXT_W0, delay=6, plastic="d1" if da_rule else "hebb",
+              elig_rule=EXT_ELIG if da_rule else "coinc",
+              modulator="da",
+              lr=EXT_LR_DA if da_rule else EXT_LR, w_max=EXT_WMAX, soft_bounds=True,
+              ca_thresh=EXT_CA_THRESH, relax_tau=EXT_RELAX,
               reference="ses -> IL; sönme sırasında IL'de ateşlemeyle birlikte güçlenir "
                         "(Milad & Quirk 2002; Burgos-Robles 2007)")
+        if EXT_NEURONS:
+            for k in range(N_STIM):
+                _ext = f"BLA_ext_{k}" if EXTN_PER_CUE else "BLA_ext"
+                C(f"CTX_sens_{k}", _ext, p=0.15, w=EXTN_W0, delay=6, plastic="d1",
+                  elig_rule="pre", modulator=("rahatlama" if EXTN_REL_MOD else "da"),
+                  lr=EXTN_LR, w_max=EXTN_WMAX,
+                  soft_bounds=True, tau_elig=EXTN_TAU_ELIG, relax_tau=EXT_RELAX,
+                  reference="ses -> sönme hücreleri; şok gelmeyince gelen rahatlama "
+                            "dopaminiyle güçlenir (Herry 2008; Salinas-Hernández 2018)")
+            for _ext in ([f"BLA_ext_{k}" for k in range(N_STIM)] if EXTN_PER_CUE else ["BLA_ext"]):
+                C("IL", _ext, p=0.3, w=EXTN_IL_W, delay=4,
+                  reference="infralimbik korteks -> sönme hücreleri (Senn 2014; Herry 2008)")
+                C(_ext, "ITC", p=0.3, w=EXTN_ITC_W, delay=3,
+                  reference="sönme hücreleri -> ITC (Herry 2008; Amano 2010)")
         C("IL", "ITC", p=0.3, w=IL_ITC_W, delay=4, reference="IL -> amigdala ara hücreleri (Pinard 2012)")
         C("ITC", "CeA", p=0.3, w=ITC_CEA_W, syn="gaba_a", delay=2,
           reference="ITC -> merkezi amigdala inhibisyonu (Pare 2004; Amano 2010)")
 
+    if EMP_ON:   # empathy for pain (KARARLAR #105)
+        tr = EMPATI if empati is None else empati
+        C("TH_noc", "S1", p=0.3, w=EMP_NOC_S1_W, delay=3, reference="VPL -> S1: ağrının yeri ve şiddeti (Apkarian 2005)")
+        C("TH_noc", "AI", p=0.2, w=EMP_NOC_AFF_W, delay=5,
+          reference="VMpo -> arka insula -> ön insula: ağrının duygusal yanı (Craig 2002); tek bağlantıya indirildi")
+        C("TH_noc", "ACC", p=0.2, w=EMP_NOC_AFF_W, delay=5, reference="MD talamus -> ön singulat (Vogt 2005)")
+        C("S1", "AI", p=0.1, w=0.05, delay=3, reference="somatosensoriyel korteks -> insula (Augustine 1996)")
+        C("AI", "ACC", p=0.1, w=0.05, delay=3, reference="ön insula <-> ön singulat, belirginlik ağı (Seeley 2007)")
+        C("ACC", "AI", p=0.1, w=0.05, delay=3, reference="ön insula <-> ön singulat, belirginlik ağı (Seeley 2007)")
+        for loc in ("AI", "ACC"):
+            C(loc, f"{loc}_FS", p=0.2, w=0.03, delay=1)
+            C(f"{loc}_FS", loc, p=0.3, w=0.06, syn="gaba_a", delay=1)
+            for k in range(EMP_FACES):
+                C(f"STS_{k}", loc, p=0.3, w=EMP_W0, delay=4, plastic="hebb", elig_rule="coinc",
+                  lr=EMP_LR * tr, w_max=EMP_W0 + (EMP_WMAX - EMP_W0) * tr, soft_bounds=True,
+                  ca_thresh=EMP_CA_THRESH, tau_elig=30.0,
+                  reference="STS -> insula / singulat (Allison 2000; Keysers & Gazzola 2014); başkasının ağrısını "
+                            "görmek kendi ağrısıyla birlikte yaşandıkça güçlenir")
+        w_vic = EMP_LHB_W if vicdan is None else vicdan
+        if w_vic > 0:
+            C("ACC", "LHb", p=0.2, w=w_vic, delay=4,
+              reference="mPFC / ACC -> lateral habenula (Kim ve Lee 2012; Vertes 2004); zarar görmekten kaçınma "
+                        "ACC'ye bağlı (Hernandez-Lallement 2020)")
+
     net.finalize()
+    if DA_DEADZONE_ACT > 0:
+        net.add_modulator("da_eylem", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE_ACT,
+                          deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
+                          dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
+    if EXT_ON and EXT_VETO_ON:
+        _mv = net.add_modulator("da_sonme", "VTA_DA", DA_TONIC_HZ, deadzone=1e9, tau_tonic=EXT_VETO_TAU_TONIC,
+                                deadzone_dip=EXT_VETO_DIP, tau_dip=EXT_VETO_TAU_DIP,
+                                cap=DA_CAP, dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
+        _mv.offset = EXT_VETO_DRIVE
+    if REL_ON:
+        net.add_modulator("rahatlama", "Rahatlama", REL_TONIC_HZ, deadzone=REL_DEADZONE,
+                          cap=DA_CAP, tau_level=DA_TAU_LEVEL)
     net.add_modulator("da", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE, deadzone_dip=DA_DEADZONE_DIP, tau_dip=DA_TAU_DIP, cap=DA_CAP,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     # only strong locus coeruleus bursts (as after a shock, not the brief
@@ -463,6 +806,11 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
     gains = {name: net.stream("gain", name).uniform(1 - INPUT_SPREAD, 1 + INPUT_SPREAD, net.pops[name].n)
              for name in ["LH"] + [f"TH_sens_{k}" for k in range(N_STIM)]}
     sk = Skeleton(net, scale, chains, gains)
+    sk.evre, sk.cinsiyet = evre, cinsiyet
+    from .evreler import evre_yasi
+    sk.yas = evre_yasi(evre)
+    if CHAN_HOMEO:
+        _balance_channels(sk)
     for name in lesion:
         for pname, p in net.pops.items():
             if pname == name or pname.startswith(name + "_") or p.region == name:

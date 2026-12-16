@@ -32,6 +32,12 @@
 <main>
 <div id="loading">Beyin kuruluyor…</div>
 <div id="app" style="display:none">
+  <div class="card">
+    <div class="row"><b>Beyin:</b> <select id="ayar"></select> <button id="buyut" title="Aynı beyni gelişim takviminde bir sonraki yaşa taşır; öğrendikleri korunur">Büyüt</button>
+      <select id="boyut"><option value="tam">Tam ağ</option><option value="hafif">Hafif ağ (3.650 nöron, yavaş telefonlar için)</option></select>
+      <label id="e2box" style="display:none"><input type="checkbox" id="e2"> düşük östradiol evresi</label></div>
+    <div class="muted" id="ayarnot">Evreler gelişim çalışmalarındaki ortalama farklardan kuruldu: ergende prefrontal kontrol zayıf, uzun yollar yavaş, dopamin öğrenme sinyali güçlü; bebekte bunlar daha belirgin ve öğrenme hızlı. Kadın ve erkek ayarı yalnız tekrarlanmış ortalama farkları içeriyor (olgunlaşma zamanı, östradiolün sönmeye ve dopamine etkisi); iki cinsiyetin beyinleri büyük ölçüde örtüşür ve davranış elle yazılmadı. Listeden seçince beyin o yaşta yeniden kurulur ve öğrendikleri sıfırlanır; <b>Büyüt</b> ise aynı beyni gelişim takviminde bir sonraki yaşa taşır ve öğrendiklerini korur. Seçilen kadın ve erkek ayarı grubun ortalama kişisidir; ölçümlerde her denek örtüşen dağılımlardan çekilen ayrı bir kişidir.</div><div class="muted" id="ayarnot2"></div>
+  </div>
   <div class="tabs" id="tabs">
     <button data-m="bandit" class="on">İki makine</button>
     <button data-m="fear">Korku koşullanması</button>
@@ -43,7 +49,7 @@
     <div class="row" style="justify-content:space-between">
       <div class="row"><button id="play" class="act">Durdur</button>
         <select id="speed"><option value="0.25">0,25×</option><option value="1" selected>gerçek zaman</option><option value="4">4×</option><option value="16">16×</option></select></div>
-      <div class="muted">beyin saati: <span id="clock">0</span> sn</div>
+      <div class="muted">beyin saati: <span id="clock">0</span> sn · <span id="realrate"></span></div>
     </div>
     <canvas id="raster" height="560"></canvas>
     <div class="muted">Son 2 saniye. Satırlar bölgeler; her bölgeden birkaç nöron gösteriliyor.</div>
@@ -65,7 +71,7 @@ const DB = /*__DATA__*/null;
 const DL = /*__DATA_DIL__*/null;
 let D = DB;
 // ---------------------------------------------------------------- engine
-let N, S, POST, W, DEL, PROJ, PREPTR, STYPE, SNMDA, NT = 4, DMAX;
+let N, S, POST, W, DEL, PROJ, PREPTR, STYPE, SNMDA, NT = 4, DMAX, TOT, OFF, OFFN, NMF;
 let V, U, A, B, C, Dd, BIAS, NOISE, G, BUF, REFR, TRACE, RATE, EXT, LES, SPK;
 let CA, CAD = Math.exp(-1 / 100), PLSOFT;
 let PL, PLLR, PLHEBB, PLWMAX, PLPRE, PLDEC, PLMOD, PLRELAX, PLCATH, PLW0, ELIG, PLPOST, PLBYPOST, PLPOSTPTR, PLPREPTR, PLPREIDX;
@@ -87,8 +93,15 @@ async function unpack() {
   const buf = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
   N = D.N; S = D.S; let o = 0;
   const take = (T, n, bytes) => { const a = new T(buf.slice(o, o + n * bytes)); o += n * bytes; return a; };
-  POST = take(Uint16Array, S, 2); W = take(Float32Array, S, 4); DEL = take(Uint8Array, S, 1);
-  PROJ = take(Uint16Array, S, 2); PREPTR = take(Uint32Array, N + 1, 4);
+  // compact form: target steps per presynaptic neuron, one-byte weights,
+  // one-byte projection index (delay and weight scale come from the projection)
+  const stp = take(Uint16Array, S, 2), q = take(Uint8Array, S, 1), pj = take(Uint8Array, S, 1);
+  PREPTR = take(Uint32Array, N + 1, 4);
+  POST = new Uint16Array(S); W = new Float32Array(S); DEL = new Uint8Array(S); PROJ = new Uint16Array(S);
+  for (let i = 0; i < N; i++) { let p = 0;
+    for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) { p = (k === PREPTR[i]) ? stp[k] : p + stp[k]; POST[k] = p; } }
+  for (let k = 0; k < S; k++) { const pr = D.projs[pj[k]]; PROJ[k] = pj[k]; DEL[k] = pr.delay;
+    W[k] = pr.w * (0.75 + 0.5 * q[k] / 255); }
   W0all = new Float32Array(W);
   if (D.w0) { const b0 = Uint8Array.from(atob(D.w0), c => c.charCodeAt(0));
     W0all = new Float32Array(await new Response(new Blob([b0]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
@@ -99,6 +112,7 @@ async function useNet(data) {
   if (W) D._W = new Float32Array(W);
   D = data; for (const k of Object.keys(pop)) delete pop[k];
   await unpack(); setup(); setupRaster(); rasterPts = []; fillLesions(); LES.fill(0); $("lesion").value = "";
+  DEL0 = null; CUR = null;
   $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR");
   $("dacard").style.display = MODS.da ? "" : "none"; $("dagainrow").style.display = MODS.da ? "" : "none";
 }
@@ -111,7 +125,11 @@ function setup() {
   STYPE = new Uint8Array(D.projs.length); SNMDA = new Float32Array(D.projs.length);
   D.projs.forEach((p, k) => { STYPE[k] = synId[p.syn]; SNMDA[k] = p.nmda; });
   DMAX = 0; for (let k = 0; k < S; k++) if (DEL[k] > DMAX) DMAX = DEL[k]; DMAX += 1;
-  G = new Float64Array(NT * N); BUF = new Float32Array(DMAX * NT * N);
+  G = new Float64Array(NT * N); BUF = new Float32Array(DMAX * NT * N); TOT = DMAX * NT * N;
+  // where each synapse lands in the delay ring, relative to the current slot
+  OFF = new Int32Array(S); OFFN = new Int32Array(S); NMF = new Float32Array(S);
+  for (let k = 0; k < S; k++) { const pj = PROJ[k];
+    OFF[k] = (DEL[k] * NT + STYPE[pj]) * N + POST[k]; OFFN[k] = (DEL[k] * NT + 1) * N + POST[k]; NMF[k] = SNMDA[pj]; }
   REFR = new Float32Array(N); TRACE = new Float64Array(N); CA = new Float64Array(N); RATE = new Float64Array(N); EXT = new Float64Array(N);
   LES = new Uint8Array(N); SPK = new Uint8Array(N);
   // plasticity
@@ -144,6 +162,32 @@ function resetState() {
 }
 function forgetAll() { W.set(W0all); resetState(); }
 let DEC = [];
+// H5: switch between stage and sex settings (per-projection changes relative
+// to the exported adult network); learning starts over
+let DEL0, PLLR0, PLWMAX0, W0adult;
+function applySetting(a) {
+  if (!DEL0) { DEL0 = new Uint8Array(DEL); PLLR0 = new Float64Array(PLLR); PLWMAX0 = new Float64Array(PLWMAX); W0adult = new Float32Array(W0all); }
+  for (let k = 0; k < S; k++) { const pj = PROJ[k]; W0all[k] = W0adult[k] * (a ? a.wf[pj] : 1); DEL[k] = a ? a.delay[pj] : DEL0[k];
+    OFF[k] = (DEL[k] * NT + STYPE[pj]) * N + POST[k]; OFFN[k] = (DEL[k] * NT + 1) * N + POST[k]; }
+  for (let j = 0; j < PL.length; j++) { const pj = PROJ[PL[j]]; const f = a ? a.wf[pj] : 1;
+    PLLR[j] = PLLR0[j] * (a ? a.lrf[pj] : 1); PLWMAX[j] = PLWMAX0[j] * f; PLW0[j] = W0all[PL[j]]; }
+  forgetAll(); CUR = a;
+}
+// grow the running brain to an older setting, keeping what it has learned:
+// every weight (learned or not) is multiplied by the change of its
+// projection, delays and learning rates follow the schedule (KARARLAR #87)
+let CUR = null;
+function growTo(a) {
+  if (!DEL0) { DEL0 = new Uint8Array(DEL); PLLR0 = new Float64Array(PLLR); PLWMAX0 = new Float64Array(PLWMAX); W0adult = new Float32Array(W0all); }
+  const c = CUR;
+  for (let k = 0; k < S; k++) { const pj = PROJ[k]; const r = (a.wf[pj] || 1) / (c ? (c.wf[pj] || 1) : 1);
+    W[k] *= r; W0all[k] *= r; DEL[k] = a.delay[pj];
+    OFF[k] = (DEL[k] * NT + STYPE[pj]) * N + POST[k]; OFFN[k] = (DEL[k] * NT + 1) * N + POST[k]; }
+  for (let j = 0; j < PL.length; j++) { const pj = PROJ[PL[j]]; const r = (a.wf[pj] || 1) / (c ? (c.wf[pj] || 1) : 1);
+    PLLR[j] = PLLR0[j] * a.lrf[pj]; PLWMAX[j] *= r; PLW0[j] *= r; }
+  CUR = a;
+}
+
 const TRD = Math.exp(-1 / 20);
 // burst read through the fast filter past the D1 dead zone; a dip only
 // through the slow filter past the D2 dead zone (same as engine.Modulator)
@@ -153,7 +197,7 @@ function signal(m) { const x = (m.level - m.baseline) / m.tonic, xd = (m.level_d
   return m.gain * y + m.offset; }
 const fired = new Int32Array(100000);
 function step() {
-  const slot = t % DMAX, base = slot * NT * N;
+  const slot = t % DMAX, base = slot * NT * N, refr = D.refractory, aP = D.a_plus, aM = D.a_minus;
   for (let q = 0; q < NT * N; q++) { G[q] += BUF[base + q]; BUF[base + q] = 0; }
   let nf = 0;
   for (let i = 0; i < N; i++) {
@@ -168,7 +212,7 @@ function step() {
     for (let h = 0; h < 2; h++) { v = (v + 0.5 * (0.04 * v * v + 5 * v + 140 - u + I + Isyn)) / (1 + 0.5 * Gt); if (v > 35) v = 35; }
     let un = u + A[i] * (B[i] * v - u);
     REFR[i] -= 1;
-    if (v >= 30) { v = C[i]; un += Dd[i]; SPK[i] = 1; fired[nf++] = i; REFR[i] = D.refractory; TRACE[i] = TRACE[i] * TRD + 1; }
+    if (v >= 30) { v = C[i]; un += Dd[i]; SPK[i] = 1; fired[nf++] = i; REFR[i] = refr; TRACE[i] = TRACE[i] * TRD + 1; }
     else { SPK[i] = 0; TRACE[i] *= TRD; }
     V[i] = v; U[i] = un;
     RATE[i] += (SPK[i] * 1000 - RATE[i]) / 50; EXT[i] = 0;
@@ -179,15 +223,15 @@ function step() {
   let newPre = null;
   for (let f = 0; f < nf; f++) {
     const i = fired[f];
-    for (let k = PREPTR[i]; k < PREPTR[i + 1]; k++) {
-      const pj = PROJ[k], sl = (t + DEL[k]) % DMAX, post = POST[k];
-      BUF[(sl * NT + STYPE[pj]) * N + post] += W[k];
-      if (SNMDA[pj] > 0) BUF[(sl * NT + 1) * N + post] += W[k] * SNMDA[pj];
+    for (let k = PREPTR[i], e = PREPTR[i + 1]; k < e; k++) {
+      let x = base + OFF[k]; if (x >= TOT) x -= TOT;
+      BUF[x] += W[k];
+      const nm = NMF[k]; if (nm > 0) { let y = base + OFFN[k]; if (y >= TOT) y -= TOT; BUF[y] += W[k] * nm; }
     }
     if (plOn) {
-      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (PLPRE[j] !== 1) ELIG[j] += D.a_plus * TRACE[PLPREIDX[j]] * (PLPRE[j] === 2 ? Math.max(CA[i] - PLCATH[j], 0) : 1); }
+      for (let q = PLPOSTPTR[i]; q < PLPOSTPTR[i + 1]; q++) { const j = PLBYPOST[q]; if (PLPRE[j] !== 1) ELIG[j] += aP * TRACE[PLPREIDX[j]] * (PLPRE[j] === 2 ? Math.max(CA[i] - PLCATH[j], 0) : 1); }
       for (let j = PLPREPTR[i]; j < PLPREPTR[i + 1]; j++) {
-        if (PLPRE[j] === 1) { (newPre || (newPre = [])).push(j); } else if (PLPRE[j] === 0) ELIG[j] -= D.a_minus * TRACE[PLPOST[j]]; }
+        if (PLPRE[j] === 1) { (newPre || (newPre = [])).push(j); } else if (PLPRE[j] === 0) ELIG[j] -= aM * TRACE[PLPOST[j]]; }
     }
   }
   if (newPre) preHist[t % D.pre_lag] = newPre;
@@ -196,8 +240,12 @@ function step() {
     const r = c / m.p.n * 1000; m.level += (r - m.level) / (m.tau_level || 20); m.level_dip += (r - m.level_dip) / (m.tau_dip || m.tau_level || 20); m.baseline += (r - m.baseline) / m.tau_tonic; }
   if (plOn && t % D.every === 0) {
     const sig = modNames.map(n => MODS[n] ? signal(MODS[n]) : 0);
-    for (let j = 0; j < PL.length; j++) { const k = PL[j]; const mod = PLHEBB[j] ? 1 : sig[PLMOD[j]];
-      let dw = PLLR[j] * mod * ELIG[j] * D.every;
+    const ev = D.every;
+    for (let j = 0, L = PL.length; j < L; j++) { const mod = PLHEBB[j] ? 1 : sig[PLMOD[j]];
+      // no learning signal and no drift back: only the eligibility fades
+      if (mod === 0 && PLRELAX[j] === 0) { ELIG[j] *= PLDEC[j]; continue; }
+      const k = PL[j];
+      let dw = PLLR[j] * mod * ELIG[j] * ev;
       if (PLSOFT[j]) dw *= dw > 0 ? (PLWMAX[j] - W[k]) / PLWMAX[j] : W[k] / PLWMAX[j];
       let w = W[k] + dw + PLRELAX[j] * (PLW0[j] - W[k]);
       W[k] = w < 0 ? 0 : (w > PLWMAX[j] ? PLWMAX[j] : w); ELIG[j] *= PLDEC[j]; }
@@ -400,17 +448,26 @@ function drawDA() {
   const mx = 40; for (let x = 0; x < WIN; x += 4) { const v = daHist[(daPos + x) % WIN]; const px = x / WIN * w, py = h - 4 - Math.min(v, mx) / mx * (h - 8); x ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
   ctx.stroke(); ctx.fillStyle = fg; ctx.globalAlpha = .6; ctx.font = `${10 * devicePixelRatio}px system-ui`; ctx.fillText("40 Hz", 2, 12 * devicePixelRatio); ctx.globalAlpha = 1;
 }
-let running = true, speed = 1, last = performance.now(), acc = 0, daSmooth = 4;
+let running = true, speed = 1, last = performance.now(), acc = 0, daSmooth = 4, stepsThisFrame = 0;
+const rr = { ms: 0, steps: 0 };
 function frame(now) {
   const dt = Math.min(100, now - last); last = now;
+  stepsThisFrame = 0;
   if (running) { acc += dt * speed; let n = 0; const t0 = performance.now();
-    while (acc >= 1 && performance.now() - t0 < 40) { taskStep(); step(); taskAfter(); acc -= 1; n++;
+    while (acc >= 1 && performance.now() - t0 < 40) { taskStep(); step(); taskAfter(); acc -= 1; n++; stepsThisFrame++;
       for (let f = 0; f < N; f++) {} // keep simple
       const dp = pop.VTA_DA; if (dp) { let c = 0; for (let i = dp.offset; i < dp.offset + dp.n; i++) c += SPK[i];
       daSmooth += (c / dp.n * 1000 - daSmooth) / 20; daHist[daPos] = daSmooth; daPos = (daPos + 1) % WIN; }
       for (let i = 0; i < N; i++) if (SPK[i] && rowOf[i] >= 0) rasterPts.push([t, rowOf[i]]); }
     if (acc > 200) acc = 0; }
   drawRaster(); if (MODS.da) drawDA(); $("clock").textContent = (t / 1000).toFixed(1);
+  // how fast this device really runs the brain (10,950 neurons are heavy for
+  // a phone: below 100 % the page shows the brain in slow motion)
+  rr.ms += dt; rr.steps += running ? stepsThisFrame : 0;
+  if (rr.ms > 2000) { const pct = Math.round(100 * rr.steps / rr.ms);
+    $("realrate").textContent = running ? (pct >= 98 ? "gerçek zamanda" : "bu cihazda gerçek zamanın %" + pct + "'i (ağır çekim)") : "";
+    rr.ms = 0; rr.steps = 0; }
+
   requestAnimationFrame(frame);
 }
 async function main() {
@@ -418,8 +475,34 @@ async function main() {
   $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR"); $("built").textContent = D.built || "";
   fillLesions();
   $("lesion").onchange = e => { LES.fill(0); const r = e.target.value; if (r) for (const p of D.pops) if (p.region.split(" (")[0] === r) LES.fill(1, p.offset, p.offset + p.n); };
+  const TAM = { N: DB.N, S: DB.S, pops: DB.pops, projs: DB.projs, mods: DB.mods, blob: DB.blob, ayarlar: DB.ayarlar };
+  $("boyut").onchange = async e => { running = false; $("loading").style.display = ""; $("app").style.display = "none";
+    // the language brain has its own size, so a size change returns to the main brain
+    if (D !== DB) { D = DB; delete DB._W; for (const k of Object.keys(pop)) delete pop[k];
+      mode = "bandit"; learnOn = true;
+      document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x.dataset.m === "bandit")); }
+    Object.assign(DB, e.target.value === "hafif" ? DB.hafif : TAM); DEL0 = null;
+    await unpack(); setup(); setupRaster(); fillLesions(); LES.fill(0); $("lesion").value = "";
+    $("dacard").style.display = MODS.da ? "" : "none"; $("dagainrow").style.display = MODS.da ? "" : "none"; $("nN").textContent = N.toLocaleString("tr-TR"); $("nS").textContent = S.toLocaleString("tr-TR");
+    AY = DB.ayarlar || []; mains = AY.filter(a => !a.ad.includes("düşük östradiol")); pick();
+    rasterPts = []; $("loading").style.display = "none"; $("app").style.display = ""; running = true; $("play").textContent = "Durdur"; };
+  let AY = DB.ayarlar || [];
+  let mains = AY.filter(a => !a.ad.includes("düşük östradiol"));
+  mains.forEach((a, i) => { const o = document.createElement("option"); o.value = i; o.textContent = a.ad; $("ayar").appendChild(o); });
+  const pick = () => { const m = mains[+$("ayar").value]; if (!m || D !== DB) return;
+    const woman = m.cinsiyet === "kadin_yuksek_e2"; $("e2box").style.display = woman ? "" : "none";
+    const a = woman && $("e2").checked ? AY.find(x => x.ad === m.ad + " · düşük östradiol") : m;
+    applySetting(a); for (const k of Object.keys(task)) { if (task[k].hist) task[k].hist = []; if (task[k].log) task[k].log = []; } renderTask(); };
+  const adult = mains.findIndex(a => a.ad === "Yetişkin erkek"); if (adult >= 0) $("ayar").value = adult;
+  $("ayar").onchange = pick; $("e2").onchange = pick;
+  // one brain, one schedule: Bebek -> ... -> Ergen -> ... -> Yetişkin (boys' timing)
+  $("buyut").onclick = () => { if (D !== DB) return; const path = mains.filter(a => !a.cinsiyet.startsWith("kadin")).sort((x, y) => x.yas - y.yas);
+    const now = CUR ? CUR.yas : 30; const nx = path.find(a => a.yas > now + 1e-9); if (!nx) { $("ayarnot2").textContent = "Takvimin sonunda: yetişkin."; return; }
+    growTo(nx); $("ayar").value = mains.indexOf(nx); $("e2box").style.display = "none";
+    $("ayarnot2").textContent = "Büyüdü: şimdi " + nx.ad + " (" + nx.yas + " yaş). Öğrendikleri korundu."; };
   $("dagain").oninput = e => { if (MODS.da) MODS.da.gain = +e.target.value; $("dagainv").textContent = "%" + Math.round(100 * e.target.value); };
   $("reset").onclick = () => { forgetAll(); if (D === DL) { task.konus.log = []; task.konus.utt = []; task.konus.heard = []; task.konus.fresh = true; } for (const k of Object.keys(task)) { if (task[k].hist) task[k].hist = []; if (task[k].log) task[k].log = []; } renderTask(); };
+
   $("play").onclick = () => { running = !running; $("play").textContent = running ? "Durdur" : "Devam"; };
   $("speed").onchange = e => speed = +e.target.value;
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = async () => { document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on")); b.classList.add("on");
