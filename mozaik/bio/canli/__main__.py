@@ -40,7 +40,12 @@ def _net_dict(net) -> dict:
                           rule=pr.elig_rule, tau_e=pr.tau_elig, relax=pr.relax_tau, cath=getattr(pr, "ca_thresh", 0.0),
                           mod=pr.modulator, soft=bool(pr.soft_bounds), ref=pr.reference,
                           w=pr.w, delay=pr.delay))
-    assert net.N < 65536 and len(net.projs) < 256
+    # One projection index per synapse: one byte while the brain has fewer than
+    # 256 projections, two above it (enc 3). The adult brain crossed 256 when
+    # the conscience signal's serotonin route went in (KARARLAR #128), and the
+    # page used to stop at an assertion there.
+    assert net.N < 65536 and len(net.projs) < 65536
+    wide = len(net.projs) >= 256
     # Compact form (about 2 MB compressed for 1.2 million synapses): for each
     # presynaptic neuron its targets as ascending steps, each synapse's
     # projection (its delay and type come from there) and its starting weight
@@ -53,9 +58,17 @@ def _net_dict(net) -> dict:
     new_pre[net.pre_ptr[:-1][net.pre_ptr[:-1] < S_]] = True
     step_[1:] = np.where(new_pre[1:], post[1:], post[1:] - post[:-1])
     wp = np.array([pr.w for pr in net.projs])[net.sproj]
-    q = np.clip(np.round((net.sw / wp - 0.75) / 0.5 * 255), 0, 255)
+    # Twelve projections start at zero weight (they are learned from nothing),
+    # so sw / wp is 0/0 there. The page multiplies by the projection's own
+    # weight and gets zero whatever the byte says, but casting NaN to a byte
+    # is undefined and could differ between runners, which would make the
+    # published page's bytes depend on the machine. So those bytes are zero.
+    q = np.zeros(S_)
+    nz = wp > 0
+    q[nz] = np.clip(np.round((net.sw[nz] / wp[nz] - 0.75) / 0.5 * 255), 0, 255)
     assert (net.sdel == np.array([pr.delay for pr in net.projs])[net.sproj]).all()
-    blobs = [step_.astype("<u2"), q.astype("<u1"), net.sproj.astype("<u1"), net.pre_ptr.astype("<u4")]
+    blobs = [step_.astype("<u2"), q.astype("<u1"),
+             net.sproj.astype("<u2" if wide else "<u1"), net.pre_ptr.astype("<u4")]
     raw = b"".join(b.tobytes() for b in blobs)
     mods = {k: dict(pop=m.pop.name, tonic=m.tonic, deadzone=m.deadzone, cap=m.cap, dip_gain=m.dip_gain, tau_level=m.tau_level,
                     deadzone_dip=m.deadzone_dip, tau_dip=m.tau_dip,
@@ -64,7 +77,7 @@ def _net_dict(net) -> dict:
         N=net.N, S=len(net.sw), pops=pops, projs=projs, mods=mods, syn_types=SYN_TYPES,
         pre_lag=net.pre_lag, refractory=net.refractory, every=net.consolidate_every,
         a_plus=net.a_plus, a_minus=net.a_minus, act_eff=T.ACT_EFF, shock_lc=S.SHOCK_LC, shock_lhb=S.SHOCK_LHB,
-        blob=base64.b64encode(gzip.compress(raw, 9)).decode("ascii"), enc=2,
+        blob=base64.b64encode(gzip.compress(raw, 9)).decode("ascii"), enc=3 if wide else 2,
     )
 
 

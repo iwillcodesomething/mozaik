@@ -95,8 +95,12 @@ async function unpack() {
   N = D.N; S = D.S; let o = 0;
   const take = (T, n, bytes) => { const a = new T(buf.slice(o, o + n * bytes)); o += n * bytes; return a; };
   // compact form: target steps per presynaptic neuron, one-byte weights,
-  // one-byte projection index (delay and weight scale come from the projection)
-  const stp = take(Uint16Array, S, 2), q = take(Uint8Array, S, 1), pj = take(Uint8Array, S, 1);
+  // projection index (delay and weight scale come from the projection)
+  // enc 3: the projection index takes two bytes, because the brain has more
+  // than 255 projections (KARARLAR #128). enc 2 pages keep one byte.
+  const pw = (D.enc || 2) >= 3 ? 2 : 1;
+  const stp = take(Uint16Array, S, 2), q = take(Uint8Array, S, 1),
+        pj = take(pw === 2 ? Uint16Array : Uint8Array, S, pw);
   PREPTR = take(Uint32Array, N + 1, 4);
   POST = new Uint16Array(S); W = new Float32Array(S); DEL = new Uint8Array(S); PROJ = new Uint16Array(S);
   for (let i = 0; i < N; i++) { let p = 0;
