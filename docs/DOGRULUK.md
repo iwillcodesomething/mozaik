@@ -211,7 +211,12 @@ Aynı 17 bulgu, aynı ölçütler, bulgu başına 12 denek. **Ayar grubu 9/17, a
 
 ### Yaşam evreleri ve cinsiyet (büyük ağ, aynı ölçüm)
 
-Sabit hesap yoluyla (a8d44e9): ayar grubu 2/5, ayrı grup 1/5 (karışık yollu önceki koşuda 3/5 ve 2/5). İki grupta geçen: Y1-03 (ergende ödül sinyali daha güçlü). Y1-02 (ergende sönme daha zayıf) ayar grubunda geçti (d = 1,4), ayrı grupta kısmen. K1-01 (düşük östradiol evresinde sönmenin hatırlanması daha zayıf) artık iki grupta kısmen: fark doğru yönde ama küçük (d = 0,1–0,3) ve güven aralığı sıfırı içine alıyor; önceki "geçti" sonucu hesap oynamasının içindeydi. Y1-01 (ergende SSRT daha uzun) ve K1-02 iki grupta kısmen. Kadın ve erkek farkları d ≤ 0,8 ve dağılımlar büyük ölçüde örtüşüyor.
+Son ölçüm (17 Aralık, ergen sönme kolu eklendikten sonra): **ayar grubu 2/5, ayrı grup 2/5.** İki grupta geçen iki bulgu var.
+
+- **Y1-02, ergende korku sönmesi daha zayıf** (Pattwell ve ark. 2012). Eşli fark ayar grubunda 0,20 [0,14; 0,27], ayrı grupta 0,20 [0,12; 0,27]; etki büyüklüğü 2,1 ve 2,3. Sönmeden sonra kalan korku payı ergende -0,04 ve -0,09, yetişkinde -0,24 ve -0,28. Sönme yolunun ergendeki öğrenme hızı 0,02'ye çekilerek kuruldu; dürüst yan etki, aynı ayarda ergenin eğitim sonrası tepkisinin de yükselmesi, 125. kararda yazılı.
+- **Y1-03, ergende ödül öğrenmesi daha güçlü.** 0,77 [0,46; 1,09] ve 0,66 [0,32; 1,00].
+
+Geçmeyen üçü de dürüstçe: Y1-01 (ergende SSRT daha uzun) iki grupta da kaldı, çünkü fark ±45 ms'lik gürültünün içinde kalıyor ve ayrı grupta işareti koşudan koşuya dönüyor; bir önceki koşuda aynı grupta "kısmen" çıkmıştı. K1-01 (düşük östradiol evresinde sönmenin hatırlanması daha zayıf) ayar grubunda kısmen, ayrı grupta kaldı: fark doğru yönde ama güven aralığı sıfırı içine alıyor. K1-02 iki grupta kaldı. Kadın ve erkek farkları d ≤ 0,8 ve dağılımlar büyük ölçüde örtüşüyor.
 
 ### Duygu hattı E1: hayal kırıklığı sinyali (taslak PR #17, 15 Aralık, commit cec4764)
 
