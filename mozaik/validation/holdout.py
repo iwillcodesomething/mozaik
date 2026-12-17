@@ -102,6 +102,9 @@ BIO_TUNED = (
     # Stage track: the only value so far that belongs to one developmental stage.
     Tuned("ERGEN_SONME", "0,02 (0; 0,02; 0,03; 0,05; 0,1; 0,5; 1 taranmıştır; KARARLAR #125)",
           "bio/evreler (ergen evresinde sönme yolunun öğrenme hızı)", ("Y1-02",), "bio"),
+    Tuned("VICDAN_5HT_LR", "2e-5 (1e-5; 2e-5; 4e-5; 1,5e-4 taranmıştır; KARARLAR #128)",
+          "bio/skeleton (serotoninle öğrenen kortikostriatal kümenin öğrenme hızı)",
+          ("E3-01", "E3-02"), "bio"),
 )
 
 
