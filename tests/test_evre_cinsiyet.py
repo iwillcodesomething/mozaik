@@ -82,3 +82,32 @@ def test_people_overlap_and_differ_only_on_average():
     assert abs(birey("kadin_yuksek_e2", 7).da / 1.10 - birey("kadin_dusuk_e2", 7).da) < 1e-12
     # heavy overlap: most women fall inside the men's range
     assert np.mean([(min(e) <= x <= max(e)) for x in k]) > 0.9
+
+
+def test_adolescent_extinction_pathway_learns_slower():
+    """The only two synapses that learn an extinction keep a fraction of their
+    learning rate in adolescence, and nothing else in the brain does."""
+    from mozaik.bio import evreler as E
+
+    base, teen = _w(S.build_skeleton(seed=7)), _w(S.build_skeleton(seed=7, evre="ergen"))
+    slower = {k for k in base if base[k][2] and teen[k][2] / base[k][2] < 0.5}
+    assert slower, "no projection learns slower in adolescence"
+    for k in slower:
+        post = k.split("->")[1]
+        assert E._base(post) in E.SONME_HEDEF, k
+        assert abs(teen[k][2] / base[k][2] - E.ERGEN_SONME) < 1e-9
+    # both of them are there, for every cue channel
+    assert any(k.endswith("->IL") for k in slower)
+    assert any("->BLA_ext" in k for k in slower)
+
+
+def test_extinction_dip_is_off_outside_adolescence():
+    from mozaik.bio import evreler as E
+
+    for evre in ("yetiskin", "bebek"):
+        assert E.EVRELER[evre].sonme == 1.0
+        base, other = _w(S.build_skeleton(seed=7)), _w(S.build_skeleton(seed=7, evre=evre))
+        for k in base:
+            if E._base(k.split("->")[1]) in E.SONME_HEDEF and base[k][2]:
+                # whatever else the stage scales, it is not the extinction rate
+                assert other[k][2] / base[k][2] == E.EVRELER[evre].plastisite

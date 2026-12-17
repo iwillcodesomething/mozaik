@@ -121,11 +121,13 @@ def aggregate(groups, results):
 
 
 def table(rows):
-    out = ["| Kod | Bulgu (kaynak) | A | B | Fark A − B [%95 aralık] | Etki (d) | Örtüşme | Durum |", "|---|---|---|---|---|---|---|---|"]
+    from ..validation.holdout import bio_tuned_ids
+    tuned = bio_tuned_ids()
+    out = ["| Kod | Bulgu (kaynak) | A | B | Fark A − B [%95 aralık] | Etki (d) | Örtüşme | Ayarlı değer | Durum |", "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         o = r["olcum"]
         out.append(f"| {r['id']} | {r['ad']} ({r['kaynak']}) | {r['a_ad']}: {B._fmt(r['ergen'])} | {r['b_ad']}: {B._fmt(r['yetiskin'])} | "
-                   f"{B._fmt(o['ort'])} [{B._fmt(o['alt'])}, {B._fmt(o['ust'])}]{'' if r.get('eslesik', True) else ' (eşsiz)'} | {B._fmt(r.get('etki', float('nan')))} | %{round(100 * r['ortusme']) if np.isfinite(r['ortusme']) else '–'} | {r['durum']} |")
+                   f"{B._fmt(o['ort'])} [{B._fmt(o['alt'])}, {B._fmt(o['ust'])}]{'' if r.get('eslesik', True) else ' (eşsiz)'} | {B._fmt(r.get('etki', float('nan')))} | %{round(100 * r['ortusme']) if np.isfinite(r['ortusme']) else '–'} | {'evet' if r['id'] in tuned else 'hayır'} | {r['durum']} |")
     n = sum(r["durum"] == GECTI for r in rows)
     out.append("")
     out.append(f"**{n}/{len(rows)} geçti.** Kural (ölçümden önce yazıldı): fark ortalaması doğru yönde ve %95 aralığın tamamı "
