@@ -23,20 +23,22 @@ PINNED = "X86_V4,AVX512_ICL,AVX512_SPR"
 # Re-taken when the four arousal populations were put on their published
 # resting rates (KARARLAR #121) and the tone -> IL synapses stopped being
 # tagged by background cortical firing (KARARLAR #122); the network's size
-# did not change.
+# did not change. Re-taken again when the conscience signal's serotonin route
+# was turned on by default (KARARLAR #128): that adds 89,640 synapses
+# (1,363,931 -> 1,453,571), so every hash here moves by design.
 # scale 3, seed 0, 2 conditioning pairs then 1000 ms of free running
-SW_SHA = "51a7399b50d5cf6d228380091dfe80d1"
-SW_SUM = 29650.229870277544
-V_SHA = "a2e2468d1e6ec84996385a5b243974fe"
-ELIG_SHA = "9f80f99834307460c70429d86035e5b1"
+SW_SHA = "08e0a3dff6922509503a1549e07b48d4"
+SW_SUM = 30060.395171981894
+V_SHA = "cf2887c0d8766da02d88eb239c85f9d7"
+ELIG_SHA = "a537444053036e04563bd68a1986649a"
 
 # scale 3, seed 1, 8 bandit trials then 500 ms of free running. This one
 # covers the striatal links, whose weights are pulled back toward their
 # starting value, a path the fear protocol leaves alone.
-BANDIT_SW_SHA = "3561f91016b74cf8cffa0e0a70fa204e"
-BANDIT_SW_SUM = 29474.950483405966
-BANDIT_V_SHA = "05c67795ef9388afc8201c33f96f62f3"
-BANDIT_ELIG_SHA = "76236d9bb0c134c8b647a54b631bd343"
+BANDIT_SW_SHA = "64768a1ba8fbb65e79fd3ee1aca22e73"
+BANDIT_SW_SUM = 29870.695448438637
+BANDIT_V_SHA = "cc04427d632697810b554df9919ce429"
+BANDIT_ELIG_SHA = "0147d753e10445b6f8220f6910c87cec"
 
 
 @pytest.mark.skipif(os.environ.get("NPY_DISABLE_CPU_FEATURES") != PINNED,

@@ -314,6 +314,22 @@ EMP_NOC_S1_W = 0.08      # nociceptive thalamus -> S1
 EMP_NOC_AFF_W = 0.06     # nociceptive thalamus -> AI and ACC
 EMP_LHB_SHIFT_PER_W = -20.0   # LHb tonic input change per unit of EMP_LHB_W (keeps LHb near 22 Hz at rest)
 EMP_LHB_W = 0.0        # E3 trial (off): ACC -> lateral habenula, so seen pain becomes an aversive teaching signal
+# --- vicdan: habenuladan dorsal rafeye serotonin yolu (KARARLAR #128) ---
+# Ölçüm: zarar gören yüz LHb'yi 11 -> 23 Hz, RMTg'yi 7 -> 29 Hz'e çıkarıyor, ama
+# dopamin %3 düşüyor. VTA dopamin hücresi dinlenmede zaten ~4 Hz'de, yani taban
+# seviyesinde; ödül sırasında da 35 Hz'de doymuş. Dolayısıyla ceza sinyalini
+# dopamin duraklamasıyla taşımak bu ölçekte işlemiyor (KARARLAR #128). LHb ayrıca
+# dorsal rafeye yansır (Sego 2014; Zhou 2017) ve serotonin, dopaminin karşıtı
+# olarak ceza öğrenmesini taşır (Daw, Kakade & Dayan 2002; Cools 2008): ceza
+# sinyali seçilen kolun "git" sinapsını buradan zayıflatır.
+# Ölçüm: D2 (kaçınma) yolunu güçlendirmek ters çalıştı, zarar kolu arttı;
+# bu iskelette STN her kolun GPi'sini birden sürdüğü için D2'nin işareti
+# davranışta net değil. D1'i zayıflatmak tek anlamlı kaldıraç (KARARLAR #128).
+VICDAN_5HT_LR = 2e-5     # ayar tohumlarında seçildi (KARARLAR #128)
+DRN_TONIC_HZ = 2.0       # modülatörün karşılaştırma tabanı; DRN zaten iskelette var
+DRN_DEADZONE = 1.0       # ölü bölge: nötr yüzün yarım sinyali geçmesin
+DRN_TAU_LEVEL = 200.0    # serotonin temizlenmesi dopaminden yavaş
+DRN_LHB_W = 0.05         # LHb -> dorsal rafe
 EMPATI = 1.0             # trait slider (KARARLAR #105): scales how strongly seen pain is linked to own pain;
                          # 1 = typical, near 0 = callous (Decety 2013: reduced insula response to others' pain)
 
@@ -566,12 +582,13 @@ def _balance_channels(sk):
 def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                    lr_value=3e-5, lr_fear=4e-6, lr_expect=None, overrides=None,
                    evre="yetiskin", cinsiyet=None, tipik=False, empati=None,
-                   vicdan=None) -> Skeleton:
+                   vicdan=None, vicdan_5ht=None) -> Skeleton:
     """Build the whole-brain skeleton. ``overrides`` maps a projection name
     ("pre->post") to keyword changes, for drugs, lesions and tuning."""
     if lr_expect is None:
         lr_expect = EXP_LR
     net = Network(seed=seed, fan_scale=scale)
+    w_5ht = VICDAN_5HT_LR if vicdan_5ht is None else vicdan_5ht
     table = _pop_table(scale, vicdan)
     for name, (region, n, cell, bias, noise) in table.items():
         net.add(Population(name, n, cell, bias=bias, noise=noise, region=region))
@@ -930,6 +947,25 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
               reference="mPFC / ACC -> lateral habenula (Kim ve Lee 2012; Vertes 2004); zarar görmekten kaçınma "
                         "ACC'ye bağlı (Hernandez-Lallement 2020)")
 
+    if w_5ht > 0:
+        # Habenula bursts reach the serotonin cells of the dorsal raphe, and
+        # serotonin weakens the "go" synapse of the arm that was just chosen
+        # (plastic="d2" inverts the modulator's sign on a D1 target). The
+        # synapses are a second, parallel set on the same pools, so they need
+        # their own name and so their own wiring.
+        C("LHb", "DRN", p=0.3, w=DRN_LHB_W, delay=3,
+          reference="lateral habenula -> dorsal rafe (Sego 2014; Zhou 2017)")
+        for k in range(N_STIM):
+            for a in range(N_ACT):
+                C(f"CTX_sens_{k}", f"STR_D1_{a}", p=0.25, w=STR_CTX_W, delay=4,
+                  nmda_ratio=0.3, name=f"CTX_sens_{k}->STR_D1_{a}:5ht",
+                  plastic="d2", lr=w_5ht, relax_tau=RELAX_MS, elig_rule=STR_ELIG,
+                  tau_elig=STR_TAU_ELIG, soft_bounds=STR_SOFT, modulator="serotonin",
+                  reference="kortikostriatal, D1 MSN, serotoninle öğrenen ikinci küme; "
+                            "ceza öğrenmesi serotonine bağlı (Daw 2002; Cools 2008). "
+                            "plastic=\"d2\": serotonin yükselince seçilen kolun "
+                            "\"git\" sinapsı zayıflasın")
+
     net.finalize()
     if DA_DEADZONE_ACT > 0:
         net.add_modulator("da_eylem", "VTA_DA", DA_TONIC_HZ, deadzone=DA_DEADZONE_ACT,
@@ -947,6 +983,9 @@ def build_skeleton(seed=0, scale=1.0, da_gain=1.0, lesion=(), lr_dorsal=1e-5,
                       dip_gain=DA_DIP_GAIN, tau_level=DA_TAU_LEVEL)
     # only strong locus coeruleus bursts (as after a shock, not the brief
     # orienting response to any new tone) open amygdala plasticity
+    if w_5ht > 0:
+        net.add_modulator("serotonin", "DRN", DRN_TONIC_HZ, deadzone=DRN_DEADZONE,
+                          tau_level=DRN_TAU_LEVEL)
     net.add_modulator("ne", "LC", NE_TONIC_HZ, deadzone=NE_DEADZONE, tau_level=NE_TAU_LEVEL)
     if FRUST_M1_GAIN:
         # the same nucleus read through a slower filter: noradrenaline acts on
