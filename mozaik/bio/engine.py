@@ -35,6 +35,8 @@ import zlib
 
 import numpy as np
 
+from . import hizli
+
 E_EXC, E_INH = 0.0, -80.0
 TAU = {"ampa": 5.0, "nmda": 100.0, "gaba_a": 10.0, "gaba_b": 150.0}
 REV = {"ampa": E_EXC, "nmda": E_EXC, "gaba_a": E_INH, "gaba_b": E_INH}
@@ -435,6 +437,10 @@ class Network:
         o = np.argsort(self.pl_post, kind="stable")
         self.pl_by_post, self.pl_post_ptr = o, np.searchsorted(self.pl_post[o], np.arange(N + 1))
         self.pl_pre_ptr = np.searchsorted(self.pl_pre, np.arange(N + 1))   # pl sorted by pre already
+        # The compiled kernel if there is one, the NumPy path otherwise. Read
+        # once, so a run cannot change paths half way through.
+        self._hizli = hizli.hazir()
+        self._taze = np.empty(len(plast), np.int64)   # scratch for the compiled update
         self._init_rng = {p.name: self.stream("init", p.name) for p in self.pops.values()}
         self._noise_rng = {p.name: self.stream("noise", p.name) for p in self.pops.values()}
         self._noise_block = 500
@@ -475,8 +481,25 @@ class Network:
             for p in self.pops.values():
                 self._noise_buf[:, p.sl] = self._noise_rng[p.name].standard_normal((self._noise_block, p.n))
             self._noise_i = 0
-        I = self.bias + self.ext + self.noise * self._noise_buf[self._noise_i]
+        nb = self._noise_buf[self._noise_i]
         self._noise_i += 1
+        if self._hizli and not self.mod_drive:
+            # Everything each neuron does on its own, in one pass of compiled
+            # code instead of a dozen passes over the arrays: the same
+            # arithmetic in the same order, bit for bit (mozaik/bio/hizli.py,
+            # KARARLAR #127). The NumPy branch below is what it mirrors, and
+            # the one the brain falls back to with no compiler on the machine.
+            s8 = np.empty(self.N, np.uint8)
+            hizli.adim(v, self.u, g, np.exp(-0.062 * v), self.bias, self.ext,
+                       self.noise, nb, self.lesion.view(np.uint8), self.refr,
+                       self.trace, self.rate, self.a, self.b, self.c, self.d,
+                       self._decay5, s8, dt, float(self.refractory))
+            s = s8.view(bool)
+            self.v = v
+            self.spikes = s
+            self._sonra(s, dt)
+            return
+        I = self.bias + self.ext + self.noise * nb
         if self.mod_drive:
             for name, sl, gain in self.mod_drive:
                 m = self.modulators.get(name)
@@ -510,10 +533,18 @@ class Network:
         self.trace *= self._tr_decay
         self.trace[s] += 1.0
         self.rate += (s * (1000.0 / dt) - self.rate) * (dt / 50.0)
+        self.ext[:] = 0.0
+        self._sonra(s, dt)
+
+    def _sonra(self, s, dt):
+        """The rest of the step: synapses, plasticity, modulators, recorders.
+
+        Split out of :meth:`step` because the two paths above it, compiled and
+        NumPy, both end here; nothing in it is per-neuron arithmetic.
+        """
         if self._has_dep:                          # resources come back
             d = self.dep_idx
             self.sres[d] += (1.0 - self.sres[d]) * self.dep_rec
-        self.ext[:] = 0.0
         fired = np.flatnonzero(s)
         if len(self.pl) and self.plasticity:
             self._pre_rule_due()
@@ -532,6 +563,17 @@ class Network:
         for name, rec in self.recorders.items():
             rec.append(np.flatnonzero(s[self.pops[name].sl]))
         self.t += 1
+
+    @property
+    def _decay5(self):
+        """The four synaptic decay factors and the spike trace's, in one array.
+
+        The compiled step wants them contiguous and in one place; NumPy reads
+        them as ``_decay`` and ``_tr_decay``, which are the same numbers.
+        """
+        if not hasattr(self, "_dec5"):
+            self._dec5 = np.append(self._decay.ravel(), self._tr_decay)
+        return self._dec5
 
     @property
     def _decay(self):
@@ -627,6 +669,20 @@ class Network:
         every = self.consolidate_every
         sig = np.array([self.modulators[n].signal() if n in self.modulators else 0.0
                         for n in self.mod_names])
+        if self._hizli:
+            # The same update in one compiled walk over the plastic synapses:
+            # no search for the eligible ones, no gathers, no temporaries.
+            # Bit for bit the NumPy branch below (mozaik/bio/hizli.py).
+            nt = hizli.pekistir(
+                self.pl, self.pl_lr, self.pl_hebb.view(np.uint8), self.pl_mod,
+                sig, self.elig, self.pl_wmax, self.pl_soft.view(np.uint8),
+                self.pl_relax, self.pl_w0, self.pl_rx_flag.view(np.uint8),
+                self._rx_in.view(np.uint8), self._taze, self.sw, float(every))
+            if nt:
+                self._rx_live = np.concatenate((self._rx_live, self._taze[:nt]))
+            self._pekistir_rahatlat()
+            self.elig *= self.pl_decay
+            return
         act = np.flatnonzero(self.elig)
         if len(act):
             i = self.pl[act]
@@ -647,6 +703,16 @@ class Network:
                 if len(fresh):
                     self._rx_in[fresh] = True
                     self._rx_live = np.concatenate((self._rx_live, fresh))
+        self._pekistir_rahatlat()
+        self.elig *= self.pl_decay
+
+    def _pekistir_rahatlat(self):
+        """Pull the synapses on the relax list back toward their start.
+
+        Only the ones whose eligibility is zero: the rest were just moved by
+        the update above, which already includes their relax term. Split out
+        of :meth:`_consolidate` because both paths end here.
+        """
         live = self._rx_live
         if len(live):
             idle = live[self.elig[live] == 0.0]
@@ -662,7 +728,6 @@ class Network:
             if not keep.all():
                 self._rx_in[live[~keep]] = False
                 self._rx_live = live[keep]
-        self.elig *= self.pl_decay
 
     def dopamine(self):
         """Phasic dopamine signal (see Modulator.signal)."""
