@@ -258,8 +258,25 @@ ITC_CEA_W = 0.06
 # How far the human atlas table gets to pull a connection's weight away from
 # the value the literature gave it (mozaik/veri/atlas.py). 0: nothing changes
 # and the build is bit-identical; 1: the atlas sets the relative strengths
-# outright. Off until the table has been measured against the findings, and
-# the table itself stays out of the repository until Actions fetches it.
+# outright among the pairs it is allowed to speak for.
+#
+# It stays at 0, and the reason is measured, not cautious. At 1, with the
+# atlas already restricted to the nine cortical regions it can speak for on
+# its own, the table fell from 17/26 to 13/26 in both groups: seeing another's
+# pain, the two conscience findings and three of the four stopping findings
+# all broke. The damage is one-sided and it has one cause. The atlas measures
+# fibre bundles, and a short, thin or midline-crossing bundle is
+# systematically under-counted, so the four connections it wanted to cut to a
+# quarter were exactly A1 -> rIFG, AI <-> ACC and STS -> ACC: the inputs those
+# three circuits are built on. Our one projection also stands for a whole
+# polysynaptic chain, which no fibre count between its two endpoints can
+# measure. A gain somewhere in between would only be a number fitted to keep
+# our own table green, which is the opposite of the point.
+#
+# So measured human connectivity is a prior for connections the literature
+# does not pin down, not a correction to ones it does. Nothing in the brain is
+# in that state today, which is why the gain is 0; the next region we add
+# without a published weight is where the table earns its keep (KARARLAR #124).
 ATLAS_W = 0.0
 # Action learning (actor) vs value learning (critic), KARARLAR #106. The
 # cortico-striatal synapses of the action channels carry D1 receptors of low
