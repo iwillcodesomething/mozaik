@@ -620,10 +620,17 @@ class Network:
         # Only two kinds of plastic synapse can move: one whose eligibility is
         # not zero, and one that is pulled back toward its starting weight.
         # Every other one would compute w + 0 + 0 and then clip a weight already
-        # inside its bounds, so leaving it out changes no bit and saves most of
-        # the work: at a typical step about a tenth of the plastic synapses are
-        # eligible. The weights start inside their bounds and every update
-        # clips, so the skipped ones need no clipping (KARARLAR #117).
+        # inside its bounds, so leaving it out changes no bit and saves work.
+        # The weights start inside their bounds and every update clips, so the
+        # skipped ones need no clipping (KARARLAR #117).
+        #
+        # How much work it saves was measured later and it is less than #117
+        # assumed: an eligibility trace decays by a factor and so never reaches
+        # zero again, so the share of synapses carrying one climbs from a
+        # twentieth over the first few hundred steps to 39 per cent by the
+        # five-thousandth and stays there. Keeping an index of them instead of
+        # scanning was tried, came out bit-identical and bought nothing
+        # (KARARLAR #126).
         every = self.consolidate_every
         sig = np.array([self.modulators[n].signal() if n in self.modulators else 0.0
                         for n in self.mod_names])
